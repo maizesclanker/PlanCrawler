@@ -803,6 +803,7 @@ impl PlanCrawlerApp {
                                 .changed();
 
                             let depth_changed = if item.kind == TakeoffKind::Volume {
+                                let needs_default = item.depth_m.is_none();
                                 let mut depth = item.depth_m.unwrap_or(0.15);
                                 let changed = ui
                                     .add(
@@ -811,10 +812,10 @@ impl PlanCrawlerApp {
                                             .range(0.001..=10.0),
                                     )
                                     .changed();
-                                if changed || item.depth_m.is_none() {
+                                if changed || needs_default {
                                     item.depth_m = Some(depth);
                                 }
-                                changed || item.depth_m.is_none()
+                                changed || needs_default
                             } else {
                                 false
                             };

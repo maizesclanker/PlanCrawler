@@ -1,0 +1,17 @@
+[package]
+name = "plancrawler-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Native drawing review and takeoff desktop application"
+
+[dependencies]
+eframe.workspace = true
+egui.workspace = true
+image.workspace = true
+pdfium-render.workspace = true
+plancrawler-core = { path = "../../crates/plancrawler-core" }
+rfd.workspace = true
+uuid.workspace = true

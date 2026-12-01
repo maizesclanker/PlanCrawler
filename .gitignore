@@ -1,0 +1,10 @@
+/target
+**/target
+.env
+.env.*
+!.env.example
+*.plan
+*.plancrawler
+*.tmp
+.DS_Store
+Thumbs.db

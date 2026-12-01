@@ -1,0 +1,198 @@
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::model::{PageScale, TakeoffKind};
+
+/// A point in the rendered PDF page's pixel coordinate space.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Point2D {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl Point2D {
+    pub const fn new(x: f64, y: f64) -> Self {
+        Self { x, y }
+    }
+
+    pub fn distance_to(self, other: Self) -> f64 {
+        (self.x - other.x).hypot(self.y - other.y)
+    }
+
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite()
+    }
+}
+
+/// Geometry attached to one takeoff measurement.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum MeasurementGeometry {
+    Line { start: Point2D, end: Point2D },
+    Polyline { points: Vec<Point2D> },
+    Polygon { points: Vec<Point2D> },
+    Count { position: Point2D },
+}
+
+#[derive(Debug, Error, Clone, PartialEq)]
+pub enum GeometryError {
+    #[error("measurement geometry does not match the selected takeoff kind")]
+    KindMismatch,
+    #[error("measurement requires at least {0} points")]
+    NotEnoughPoints(usize),
+    #[error("geometry contains a non-finite coordinate")]
+    NonFiniteCoordinate,
+    #[error("volume takeoff requires a positive depth in meters")]
+    InvalidVolumeDepth,
+    #[error("scale must contain positive finite pixel and real-world distances")]
+    InvalidScale,
+}
+
+pub fn polyline_length_pixels(points: &[Point2D]) -> Result<f64, GeometryError> {
+    if points.len() < 2 {
+        return Err(GeometryError::NotEnoughPoints(2));
+    }
+    ensure_finite(points)?;
+    Ok(points.windows(2).map(|pair| pair[0].distance_to(pair[1])).sum())
+}
+
+pub fn polygon_area_pixels(points: &[Point2D]) -> Result<f64, GeometryError> {
+    if points.len() < 3 {
+        return Err(GeometryError::NotEnoughPoints(3));
+    }
+    ensure_finite(points)?;
+    let sum = points
+        .iter()
+        .zip(points.iter().cycle().skip(1))
+        .take(points.len())
+        .map(|(a, b)| a.x * b.y - b.x * a.y)
+        .sum::<f64>();
+    Ok(sum.abs() * 0.5)
+}
+
+/// Calculate a base-SI quantity. The caller chooses the takeoff kind and supplies
+/// a page scale; this function never guesses a scale or converts a count to length.
+pub fn compute_quantity(
+    geometry: &MeasurementGeometry,
+    scale: PageScale,
+    kind: TakeoffKind,
+    depth_m: Option<f64>,
+) -> Result<f64, GeometryError> {
+    if !scale.reference_pixels.is_finite()
+        || !scale.real_distance_m.is_finite()
+        || scale.reference_pixels <= 0.0
+        || scale.real_distance_m <= 0.0
+    {
+        return Err(GeometryError::InvalidScale);
+    }
+
+    let meters_per_pixel = scale.meters_per_pixel();
+
+    match (kind, geometry) {
+        (TakeoffKind::Linear, MeasurementGeometry::Line { start, end }) => {
+            ensure_finite(&[*start, *end])?;
+            Ok(start.distance_to(*end) * meters_per_pixel)
+        }
+        (TakeoffKind::Linear, MeasurementGeometry::Polyline { points }) => {
+            Ok(polyline_length_pixels(points)? * meters_per_pixel)
+        }
+        (TakeoffKind::Area, MeasurementGeometry::Polygon { points }) => {
+            Ok(polygon_area_pixels(points)? * meters_per_pixel.powi(2))
+        }
+        (TakeoffKind::Count, MeasurementGeometry::Count { position }) => {
+            if !position.is_finite() {
+                return Err(GeometryError::NonFiniteCoordinate);
+            }
+            Ok(1.0)
+        }
+        (TakeoffKind::Volume, MeasurementGeometry::Polygon { points }) => {
+            let depth = depth_m.ok_or(GeometryError::InvalidVolumeDepth)?;
+            if !depth.is_finite() || depth <= 0.0 {
+                return Err(GeometryError::InvalidVolumeDepth);
+            }
+            Ok(polygon_area_pixels(points)? * meters_per_pixel.powi(2) * depth)
+        }
+        _ => Err(GeometryError::KindMismatch),
+    }
+}
+
+fn ensure_finite(points: &[Point2D]) -> Result<(), GeometryError> {
+    if points.iter().all(|point| point.is_finite()) {
+        Ok(())
+    } else {
+        Err(GeometryError::NonFiniteCoordinate)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scale() -> PageScale {
+        PageScale::new(100.0, 10.0).expect("valid test scale")
+    }
+
+    #[test]
+    fn line_quantity_uses_calibrated_page_scale() {
+        let geometry = MeasurementGeometry::Line {
+            start: Point2D::new(0.0, 0.0),
+            end: Point2D::new(300.0, 400.0),
+        };
+        let quantity =
+            compute_quantity(&geometry, scale(), TakeoffKind::Linear, None).unwrap();
+        assert!((quantity - 50.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn polygon_area_uses_square_of_scale_factor() {
+        let geometry = MeasurementGeometry::Polygon {
+            points: vec![
+                Point2D::new(0.0, 0.0),
+                Point2D::new(100.0, 0.0),
+                Point2D::new(100.0, 100.0),
+                Point2D::new(0.0, 100.0),
+            ],
+        };
+        let quantity =
+            compute_quantity(&geometry, scale(), TakeoffKind::Area, None).unwrap();
+        assert!((quantity - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn count_is_one_each_and_does_not_use_scale() {
+        let geometry = MeasurementGeometry::Count {
+            position: Point2D::new(22.0, 18.0),
+        };
+        let quantity =
+            compute_quantity(&geometry, scale(), TakeoffKind::Count, None).unwrap();
+        assert_eq!(quantity, 1.0);
+    }
+
+    #[test]
+    fn volume_requires_positive_depth() {
+        let geometry = MeasurementGeometry::Polygon {
+            points: vec![
+                Point2D::new(0.0, 0.0),
+                Point2D::new(100.0, 0.0),
+                Point2D::new(100.0, 100.0),
+                Point2D::new(0.0, 100.0),
+            ],
+        };
+        let quantity =
+            compute_quantity(&geometry, scale(), TakeoffKind::Volume, Some(0.25)).unwrap();
+        assert!((quantity - 25.0).abs() < 1e-9);
+        assert_eq!(
+            compute_quantity(&geometry, scale(), TakeoffKind::Volume, None),
+            Err(GeometryError::InvalidVolumeDepth)
+        );
+    }
+
+    #[test]
+    fn rejects_non_finite_coordinates() {
+        let points = [Point2D::new(0.0, 0.0), Point2D::new(f64::NAN, 1.0)];
+        assert_eq!(
+            polyline_length_pixels(&points),
+            Err(GeometryError::NonFiniteCoordinate)
+        );
+    }
+}

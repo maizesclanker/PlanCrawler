@@ -1,1 +1,136 @@
 # PlanCrawler
+
+**Open-source construction drawing review and takeoff — built around a Rust measurement core.**
+
+PlanCrawler is an early-stage, native desktop takeoff application. Its goal is to combine the drawing review and markup workflow of tools such as Bluebeam with the calibrated quantity takeoff workflow of tools such as PlanSwift, while keeping project data and AI integration open and extensible.
+
+> **Project status: foundation / MVP (0.1.0).** This repository establishes the first working architecture and a small end-to-end takeoff workflow. It is not yet a feature-complete replacement for PlanSwift or Bluebeam. See the [roadmap](docs/ROADMAP.md).
+
+## What is in this release
+
+- Native Rust desktop application for Windows, Linux, and macOS, built with eframe/egui.
+- Multi-page PDF import and rendering through PDFium.
+- Per-page scale calibration using a known measured distance.
+- On-page linear, area, and count takeoff tools.
+- Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
+- JSON project files that retain drawing references, calibration, takeoff items, and measurements.
+- A separate AI-provider crate with an OpenAI Responses API adapter. It accepts page images and returns typed, reviewable takeoff proposals; it does not silently write measurements into a bid.
+- Automated formatting, lint, and test checks through GitHub Actions.
+
+## Current limitations
+
+This is a deliberately small first milestone. The following are not yet implemented: multi-segment polylines in the UI, drawing layers and markups, dimension snapping, OCR and symbol libraries, automatic legend recognition, takeoff assembly/formula libraries, revision comparison, bid-ready Excel/CSV exports, team collaboration, and a built-in local vision model runtime. The domain model and provider interface are designed to make those features additive rather than require a rewrite.
+
+The desktop UI currently records straight-line, polygon-area, and count measurements. The core geometry module also exposes polyline length calculations for future UI support.
+
+## Quick start
+
+### Requirements
+
+- Rust **1.95 or later** (the eframe 0.38 dependency requires a recent Rust toolchain).
+- A native C/C++ build toolchain supported by Rust.
+- PDFium runtime library for PDF import and rendering. pdfium-render provides Rust bindings, not the PDFium binary itself.
+- On Linux, the windowing/audio development packages required by eframe/winit. See the [eframe platform notes](https://docs.rs/eframe/latest/eframe/).
+
+Install Rust from [rustup.rs](https://rustup.rs/), then obtain the matching PDFium binary from the [pdfium-binaries releases](https://github.com/bblanchon/pdfium-binaries/releases).
+
+The PDFium library must be discoverable by the operating system or placed beside the PlanCrawler executable. Typical library names are:
+
+- Windows: **pdfium.dll**
+- Linux: **libpdfium.so**
+- macOS: **libpdfium.dylib**
+
+### Build and run
+
+~~~bash
+git clone https://github.com/maizesclanker/PlanCrawler.git
+cd PlanCrawler
+cargo run -p plancrawler-desktop
+~~~
+
+Run the test suite and quality checks:
+
+~~~bash
+cargo fmt --all --check
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+~~~
+
+### First takeoff
+
+1. Start PlanCrawler and choose **Import PDF**.
+2. Select a plan set. Each PDF is added as a drawing with its own page list.
+3. Select a page and choose **Calibrate**.
+4. Click the two ends of a dimension or scale bar, then enter the real-world distance in meters. Calibration is stored per page.
+5. Choose a takeoff item and select **Length**, **Area**, or **Count**.
+6. Click the plan to add the geometry. For an area, click each vertex and choose **Finish area**.
+7. Review color overlays and quantities in the takeoff panel. Set a waste percentage on the item to view an adjusted total.
+8. Use **Save project** to create a .plan JSON project file.
+
+Measurements are stored in the rendered page's pixel coordinate space. The scale converts those coordinates into metric quantities. Recalibrate a page if its PDF content or page crop changes.
+
+## OpenAI / AI integration
+
+The AI integration is isolated in plancrawler-ai; the desktop application does not require an API key to use manual takeoff tools.
+
+Set the environment variables below before using the provider crate:
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| OPENAI_API_KEY | API key for the configured endpoint | Required |
+| OPENAI_BASE_URL | API root, without the /responses suffix | https://api.openai.com/v1 |
+| OPENAI_MODEL | Vision-capable model name | gpt-6.2-astra |
+
+The adapter uses the Responses API, image input, and strict JSON-schema output. Example:
+
+~~~rust
+use plancrawler_ai::{OpenAiConfig, OpenAiResponsesClient, PlanPageImage, TakeoffAiProvider};
+
+async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    let provider = OpenAiResponsesClient::new(OpenAiConfig::from_env()?)?;
+    let page = PlanPageImage {
+        drawing_name: "Civil - Site Plan".to_owned(),
+        page_number: 0,
+        image_data_url: "data:image/png;base64,...".to_owned(),
+        scale_note: Some("Scale not yet calibrated".to_owned()),
+    };
+    let suggestions = provider.analyze_page(&page).await?;
+    println!("{suggestions:#?}");
+    Ok(())
+}
+~~~
+
+AI output is **proposal data**, not an authoritative measurement. A user should inspect the page, verify geometry, set or confirm scale, and approve each proposal before it becomes part of a takeoff.
+
+**Privacy:** sending a page image to the default OpenAI endpoint sends that image to OpenAI for processing under the account's API terms and settings. Do not send confidential plans unless your organization permits it. The adapter accepts a configurable API root for an OpenAI-compatible service; that service must implement the Responses API request and response shape used here. Pointing it at a compatible local inference server can keep images on your machine, but this repository does not bundle or launch a local vision model. API keys are read from the process environment and are never written into project files.
+
+See [AI integration notes](docs/AI_INTEGRATION.md).
+
+## Architecture
+
+~~~text
+PlanCrawler/
+├── apps/
+│   └── plancrawler-desktop/   # Native drawing viewer and takeoff UI
+├── crates/
+│   ├── plancrawler-core/      # Project model, geometry, scaling, persistence
+│   └── plancrawler-ai/        # Provider trait and OpenAI Responses adapter
+├── docs/
+└── .github/workflows/         # CI
+~~~
+
+The core crate has no GUI or network dependency. The AI crate depends on the core data model but is optional to the desktop app. Future providers (local model, hosted inference, or custom enterprise endpoint) can implement TakeoffAiProvider without changing project persistence.
+
+See [architecture](docs/ARCHITECTURE.md), [takeoff workflow](docs/TAKEOFF_WORKFLOW.md), and [roadmap](docs/ROADMAP.md).
+
+## Project file format
+
+A .plan file is UTF-8 JSON with a schema version. Drawing PDFs are referenced by their file paths; the PDFs are not copied into the project file. Keep source drawings available when moving a project between computers. Paths are currently stored as provided by the file picker; portable project-relative asset packaging is planned.
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md), open an issue for substantial feature proposals, and include tests for geometry or persistence changes.
+
+## License
+
+PlanCrawler is released under the [MIT License](LICENSE).

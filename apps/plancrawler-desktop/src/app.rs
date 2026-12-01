@@ -297,12 +297,7 @@ impl PlanCrawlerApp {
             return;
         };
 
-        let measurement = Measurement::new(
-            drawing_id,
-            self.active_page,
-            item_id,
-            geometry,
-        );
+        let measurement = Measurement::new(drawing_id, self.active_page, item_id, geometry);
         self.project.add_measurement(measurement.clone());
         self.undo_stack.push(MeasurementHistory::Added(measurement));
         self.redo_stack.clear();
@@ -340,7 +335,8 @@ impl PlanCrawlerApp {
             self.active_item_kind(),
             Some(TakeoffKind::Area | TakeoffKind::Volume)
         ) {
-            self.status = "Select an Area or Volume takeoff item before drawing a polygon.".to_owned();
+            self.status =
+                "Select an Area or Volume takeoff item before drawing a polygon.".to_owned();
             return;
         }
         let points = std::mem::take(&mut self.pending_points);
@@ -361,7 +357,11 @@ impl PlanCrawlerApp {
     }
 
     fn remove_measurement_by_id(&mut self, id: Uuid) -> Option<Measurement> {
-        let index = self.project.measurements.iter().position(|item| item.id == id)?;
+        let index = self
+            .project
+            .measurements
+            .iter()
+            .position(|item| item.id == id)?;
         let removed = self.project.measurements.remove(index);
         self.project.touch();
         Some(removed)
@@ -373,7 +373,8 @@ impl PlanCrawlerApp {
             return;
         };
         if let Some(measurement) = self.remove_measurement_by_id(id) {
-            self.undo_stack.push(MeasurementHistory::Removed(measurement));
+            self.undo_stack
+                .push(MeasurementHistory::Removed(measurement));
             self.redo_stack.clear();
             self.selected_measurement_id = None;
             self.status = "Measurement deleted. Use Undo to restore it.".to_owned();
@@ -434,8 +435,7 @@ impl PlanCrawlerApp {
             .measurements
             .iter()
             .filter(|measurement| {
-                measurement.drawing_id == drawing_id
-                    && measurement.page_index == self.active_page
+                measurement.drawing_id == drawing_id && measurement.page_index == self.active_page
             })
             .map(|measurement| {
                 (
@@ -523,8 +523,8 @@ impl PlanCrawlerApp {
                     self.active_item_kind(),
                     Some(TakeoffKind::Area | TakeoffKind::Volume)
                 ) {
-                    self.status =
-                        "Select an Area or Volume takeoff item before drawing a polygon.".to_owned();
+                    self.status = "Select an Area or Volume takeoff item before drawing a polygon."
+                        .to_owned();
                     return;
                 }
                 self.pending_points.push(point);
@@ -761,11 +761,7 @@ impl PlanCrawlerApp {
                                 NewItemKind::Linear,
                                 "Linear",
                             );
-                            ui.selectable_value(
-                                &mut self.new_item_kind,
-                                NewItemKind::Area,
-                                "Area",
-                            );
+                            ui.selectable_value(&mut self.new_item_kind, NewItemKind::Area, "Area");
                             ui.selectable_value(
                                 &mut self.new_item_kind,
                                 NewItemKind::Count,
@@ -975,12 +971,7 @@ impl PlanCrawlerApp {
         });
     }
 
-    fn paint_measurements(
-        &self,
-        painter: &egui::Painter,
-        rect: Rect,
-        source_size: [usize; 2],
-    ) {
+    fn paint_measurements(&self, painter: &egui::Painter, rect: Rect, source_size: [usize; 2]) {
         let Some(drawing_id) = self.active_drawing_id else {
             return;
         };
@@ -1017,15 +1008,13 @@ impl PlanCrawlerApp {
                     painter.line_segment([to_screen(*start), to_screen(*end)], stroke);
                 }
                 MeasurementGeometry::Polyline { points } => {
-                    let screen_points: Vec<Pos2> =
-                        points.iter().copied().map(to_screen).collect();
+                    let screen_points: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
                     if screen_points.len() >= 2 {
                         painter.add(egui::Shape::line(screen_points, stroke));
                     }
                 }
                 MeasurementGeometry::Polygon { points } => {
-                    let screen_points: Vec<Pos2> =
-                        points.iter().copied().map(to_screen).collect();
+                    let screen_points: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
                     if screen_points.len() >= 3 {
                         painter.add(egui::Shape::closed_line(screen_points, stroke));
                     }
@@ -1054,7 +1043,6 @@ impl PlanCrawlerApp {
             }
         }
     }
-
 }
 
 impl eframe::App for PlanCrawlerApp {
@@ -1066,11 +1054,7 @@ impl eframe::App for PlanCrawlerApp {
     }
 }
 
-fn display_quantity(
-    kind: TakeoffKind,
-    quantity: f64,
-    unit_system: UnitSystem,
-) -> (f64, String) {
+fn display_quantity(kind: TakeoffKind, quantity: f64, unit_system: UnitSystem) -> (f64, String) {
     match unit_system {
         UnitSystem::Metric => (quantity, kind.unit_label().to_owned()),
         UnitSystem::Imperial => match kind {
@@ -1084,9 +1068,7 @@ fn display_quantity(
 
 fn measurement_distance_pixels(geometry: &MeasurementGeometry, point: Point2D) -> f64 {
     match geometry {
-        MeasurementGeometry::Line { start, end } => {
-            distance_to_segment(point, *start, *end)
-        }
+        MeasurementGeometry::Line { start, end } => distance_to_segment(point, *start, *end),
         MeasurementGeometry::Polyline { points } => path_distance(point, points, false),
         MeasurementGeometry::Polygon { points } => path_distance(point, points, true),
         MeasurementGeometry::Count { position } => point.distance_to(*position),
@@ -1120,9 +1102,8 @@ fn distance_to_segment(point: Point2D, start: Point2D, end: Point2D) -> f64 {
         return point.distance_to(start);
     }
 
-    let projection = (((point.x - start.x) * dx + (point.y - start.y) * dy)
-        / length_squared)
-        .clamp(0.0, 1.0);
+    let projection =
+        (((point.x - start.x) * dx + (point.y - start.y) * dy) / length_squared).clamp(0.0, 1.0);
     let closest = Point2D::new(start.x + projection * dx, start.y + projection * dy);
     point.distance_to(closest)
 }
@@ -1161,7 +1142,8 @@ mod tests {
 
     #[test]
     fn imperial_quantity_display_converts_metric_core_values() {
-        let (linear, linear_unit) = display_quantity(TakeoffKind::Linear, 10.0, UnitSystem::Imperial);
+        let (linear, linear_unit) =
+            display_quantity(TakeoffKind::Linear, 10.0, UnitSystem::Imperial);
         assert!((linear - 32.80839895).abs() < 1e-6);
         assert_eq!(linear_unit, "ft");
 
@@ -1169,7 +1151,8 @@ mod tests {
         assert!((area - 107.63910417).abs() < 1e-6);
         assert_eq!(area_unit, "ft²");
 
-        let (volume, volume_unit) = display_quantity(TakeoffKind::Volume, 1.0, UnitSystem::Imperial);
+        let (volume, volume_unit) =
+            display_quantity(TakeoffKind::Volume, 1.0, UnitSystem::Imperial);
         assert!((volume - 1.30795062).abs() < 1e-8);
         assert_eq!(volume_unit, "yd³");
     }

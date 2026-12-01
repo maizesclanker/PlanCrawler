@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::geometry::{compute_quantity, GeometryError, MeasurementGeometry, Point2D};
+use crate::geometry::{GeometryError, MeasurementGeometry, Point2D, compute_quantity};
 
 pub const PROJECT_SCHEMA_VERSION: u32 = 1;
 
@@ -258,12 +258,7 @@ impl Project {
                         }
                     };
 
-                    match compute_quantity(
-                        &measurement.geometry,
-                        scale,
-                        item.kind,
-                        item.depth_m,
-                    ) {
+                    match compute_quantity(&measurement.geometry, scale, item.kind, item.depth_m) {
                         Ok(value) => {
                             quantity += value;
                             measured_count += 1;
@@ -297,8 +292,7 @@ mod tests {
     #[test]
     fn uncalibrated_count_measurements_are_included() {
         let mut project = Project::new("Count test");
-        let drawing_id =
-            project.add_drawing(Drawing::new("Sheet".into(), "sheet.pdf".into(), 1));
+        let drawing_id = project.add_drawing(Drawing::new("Sheet".into(), "sheet.pdf".into(), 1));
         let item_id = project.add_takeoff_item(TakeoffItem::new("Trees", TakeoffKind::Count));
 
         project.add_measurement(Measurement::new(

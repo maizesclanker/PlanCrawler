@@ -7,7 +7,7 @@ use std::{
 use tempfile::NamedTempFile;
 use thiserror::Error;
 
-use crate::model::{Project, PROJECT_SCHEMA_VERSION};
+use crate::model::{PROJECT_SCHEMA_VERSION, Project};
 
 #[derive(Debug, Error)]
 pub enum StorageError {
@@ -15,7 +15,9 @@ pub enum StorageError {
     Io(#[from] std::io::Error),
     #[error("project JSON error: {0}")]
     Json(#[from] serde_json::Error),
-    #[error("unsupported project schema version {0}; this build supports version {PROJECT_SCHEMA_VERSION}")]
+    #[error(
+        "unsupported project schema version {0}; this build supports version {PROJECT_SCHEMA_VERSION}"
+    )]
     UnsupportedSchema(u32),
     #[error("project path is invalid: {0}")]
     InvalidPath(PathBuf),

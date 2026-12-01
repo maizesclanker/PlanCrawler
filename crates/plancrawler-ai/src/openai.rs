@@ -1,11 +1,10 @@
 use std::env;
 
 use reqwest::Client;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::{
-    AiError, NormalizedPoint, PlanPageImage, ProposalKind, TakeoffAiProvider,
-    TakeoffAnalysis,
+    AiError, NormalizedPoint, PlanPageImage, ProposalKind, TakeoffAiProvider, TakeoffAnalysis,
 };
 
 /// OpenAI Responses API configuration. Keep this value out of serialized project files.
@@ -18,10 +17,9 @@ pub struct OpenAiConfig {
 impl OpenAiConfig {
     pub fn from_env() -> Result<Self, AiError> {
         let api_key = env::var("OPENAI_API_KEY").map_err(|_| AiError::MissingApiKey)?;
-        let base_url = env::var("OPENAI_BASE_URL")
-            .unwrap_or_else(|_| "https://api.openai.com/v1".to_owned());
-        let model =
-            env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-6.2-astra".to_owned());
+        let base_url =
+            env::var("OPENAI_BASE_URL").unwrap_or_else(|_| "https://api.openai.com/v1".to_owned());
+        let model = env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-6.2-astra".to_owned());
 
         Ok(Self {
             api_key,

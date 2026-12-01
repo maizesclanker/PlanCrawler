@@ -53,7 +53,10 @@ pub fn polyline_length_pixels(points: &[Point2D]) -> Result<f64, GeometryError> 
         return Err(GeometryError::NotEnoughPoints(2));
     }
     ensure_finite(points)?;
-    Ok(points.windows(2).map(|pair| pair[0].distance_to(pair[1])).sum())
+    Ok(points
+        .windows(2)
+        .map(|pair| pair[0].distance_to(pair[1]))
+        .sum())
 }
 
 pub fn polygon_area_pixels(points: &[Point2D]) -> Result<f64, GeometryError> {
@@ -138,8 +141,7 @@ mod tests {
             start: Point2D::new(0.0, 0.0),
             end: Point2D::new(300.0, 400.0),
         };
-        let quantity =
-            compute_quantity(&geometry, scale(), TakeoffKind::Linear, None).unwrap();
+        let quantity = compute_quantity(&geometry, scale(), TakeoffKind::Linear, None).unwrap();
         assert!((quantity - 50.0).abs() < 1e-9);
     }
 
@@ -153,8 +155,7 @@ mod tests {
                 Point2D::new(0.0, 100.0),
             ],
         };
-        let quantity =
-            compute_quantity(&geometry, scale(), TakeoffKind::Area, None).unwrap();
+        let quantity = compute_quantity(&geometry, scale(), TakeoffKind::Area, None).unwrap();
         assert!((quantity - 100.0).abs() < 1e-9);
     }
 
@@ -163,8 +164,7 @@ mod tests {
         let geometry = MeasurementGeometry::Count {
             position: Point2D::new(22.0, 18.0),
         };
-        let quantity =
-            compute_quantity(&geometry, scale(), TakeoffKind::Count, None).unwrap();
+        let quantity = compute_quantity(&geometry, scale(), TakeoffKind::Count, None).unwrap();
         assert_eq!(quantity, 1.0);
     }
 

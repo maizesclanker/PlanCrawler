@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2};
 use pdfium_render::prelude::*;
 use plancrawler_core::{
-    load_project, save_project, Drawing, Measurement, MeasurementGeometry, PageScale,
-    Point2D, Project, TakeoffItem, TakeoffKind,
+    Drawing, Measurement, MeasurementGeometry, PageScale, Point2D, Project, TakeoffItem,
+    TakeoffKind, load_project, save_project,
 };
 use uuid::Uuid;
 
@@ -76,8 +76,9 @@ impl PlanCrawlerApp {
         };
         app.add_initial_items();
         if app.pdfium.is_none() {
-            app.status = "PDFium was not found. Install the PDFium runtime to import and view PDFs."
-                .to_owned();
+            app.status =
+                "PDFium was not found. Install the PDFium runtime to import and view PDFs."
+                    .to_owned();
         } else {
             app.status = "Ready — import a PDF to begin a takeoff.".to_owned();
         }
@@ -206,7 +207,10 @@ impl PlanCrawlerApp {
 
     fn active_drawing(&self) -> Option<&Drawing> {
         let id = self.active_drawing_id?;
-        self.project.drawings.iter().find(|drawing| drawing.id == id)
+        self.project
+            .drawings
+            .iter()
+            .find(|drawing| drawing.id == id)
     }
 
     fn active_item_kind(&self) -> Option<TakeoffKind> {
@@ -270,8 +274,8 @@ impl PlanCrawlerApp {
             ToolMode::Calibrate => {
                 if self.pending_points.is_empty() {
                     self.pending_points.push(point);
-                    self.status = "Calibration: click the second end of the known distance."
-                        .to_owned();
+                    self.status =
+                        "Calibration: click the second end of the known distance.".to_owned();
                     return;
                 }
 
@@ -317,7 +321,8 @@ impl PlanCrawlerApp {
             }
             ToolMode::Length => {
                 if self.active_item_kind() != Some(TakeoffKind::Linear) {
-                    self.status = "Select a Linear takeoff item before measuring a length.".to_owned();
+                    self.status =
+                        "Select a Linear takeoff item before measuring a length.".to_owned();
                     return;
                 }
                 if self.pending_points.is_empty() {
@@ -331,7 +336,8 @@ impl PlanCrawlerApp {
             }
             ToolMode::Area => {
                 if self.active_item_kind() != Some(TakeoffKind::Area) {
-                    self.status = "Select an Area takeoff item before drawing a polygon.".to_owned();
+                    self.status =
+                        "Select an Area takeoff item before drawing a polygon.".to_owned();
                     return;
                 }
                 self.pending_points.push(point);
@@ -342,7 +348,8 @@ impl PlanCrawlerApp {
             }
             ToolMode::Count => {
                 if self.active_item_kind() != Some(TakeoffKind::Count) {
-                    self.status = "Select a Count takeoff item before placing count markers.".to_owned();
+                    self.status =
+                        "Select a Count takeoff item before placing count markers.".to_owned();
                     return;
                 }
                 self.add_measurement(MeasurementGeometry::Count { position: point });
@@ -355,7 +362,10 @@ impl PlanCrawlerApp {
             self.page_texture = None;
             return;
         };
-        let key = format!("{}:{}:{}", drawing.id, self.active_page, drawing.source_path);
+        let key = format!(
+            "{}:{}:{}",
+            drawing.id, self.active_page, drawing.source_path
+        );
         if self
             .page_texture
             .as_ref()
@@ -376,13 +386,9 @@ impl PlanCrawlerApp {
             Ok(image) => {
                 let rgba = image.to_rgba8();
                 let size = [rgba.width() as usize, rgba.height() as usize];
-                let color_image =
-                    egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
-                let texture = ctx.load_texture(
-                    format!("page-{key}"),
-                    color_image,
-                    TextureOptions::LINEAR,
-                );
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                let texture =
+                    ctx.load_texture(format!("page-{key}"), color_image, TextureOptions::LINEAR);
                 self.page_texture = Some(TextureCache {
                     key,
                     texture,
@@ -432,9 +438,7 @@ impl PlanCrawlerApp {
                     .project
                     .drawings
                     .iter()
-                    .map(|drawing| {
-                        (drawing.id, drawing.title.clone(), drawing.page_count)
-                    })
+                    .map(|drawing| (drawing.id, drawing.title.clone(), drawing.page_count))
                     .collect();
 
                 for (drawing_id, title, page_count) in drawings {
@@ -494,10 +498,7 @@ impl PlanCrawlerApp {
                         }
                         ui.label(format!(
                             "{:.2} {}  (+waste: {:.2} {})",
-                            row.quantity,
-                            row.unit,
-                            row.waste_adjusted_quantity,
-                            row.unit
+                            row.quantity, row.unit, row.waste_adjusted_quantity, row.unit
                         ));
                         if row.unscaled_count > 0 {
                             ui.small(format!(
@@ -518,21 +519,9 @@ impl PlanCrawlerApp {
                         NewItemKind::Count => "Count",
                     })
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.new_item_kind,
-                            NewItemKind::Linear,
-                            "Linear",
-                        );
-                        ui.selectable_value(
-                            &mut self.new_item_kind,
-                            NewItemKind::Area,
-                            "Area",
-                        );
-                        ui.selectable_value(
-                            &mut self.new_item_kind,
-                            NewItemKind::Count,
-                            "Count",
-                        );
+                        ui.selectable_value(&mut self.new_item_kind, NewItemKind::Linear, "Linear");
+                        ui.selectable_value(&mut self.new_item_kind, NewItemKind::Area, "Area");
+                        ui.selectable_value(&mut self.new_item_kind, NewItemKind::Count, "Count");
                     });
                 if ui.button("Add takeoff item").clicked() {
                     self.add_item();
@@ -672,15 +661,13 @@ impl PlanCrawlerApp {
                     painter.line_segment([to_screen(*start), to_screen(*end)], stroke);
                 }
                 MeasurementGeometry::Polyline { points } => {
-                    let screen_points: Vec<Pos2> =
-                        points.iter().copied().map(to_screen).collect();
+                    let screen_points: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
                     if screen_points.len() >= 2 {
                         painter.add(egui::Shape::line(screen_points, stroke));
                     }
                 }
                 MeasurementGeometry::Polygon { points } => {
-                    let screen_points: Vec<Pos2> =
-                        points.iter().copied().map(to_screen).collect();
+                    let screen_points: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
                     if screen_points.len() >= 3 {
                         painter.add(egui::Shape::closed_line(screen_points, stroke));
                     }
@@ -699,10 +686,7 @@ impl PlanCrawlerApp {
                 painter.circle_filled(*point, 4.0, Color32::YELLOW);
             }
             if points.len() >= 2 {
-                painter.add(egui::Shape::line(
-                    points,
-                    Stroke::new(1.5, Color32::YELLOW),
-                ));
+                painter.add(egui::Shape::line(points, Stroke::new(1.5, Color32::YELLOW)));
             }
         }
     }

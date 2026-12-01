@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Windows x64 desktop packaging workflow that builds the native app and bundles the matching PDFium runtime.
+- Windows test-build instructions and packaging notes.
+
+### Changed
+- The main branch is the active development branch; the 0.1.0 foundation is merged.
+
+
 All notable changes to PlanCrawler are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0), and this project follows semantic versioning once public releases begin.

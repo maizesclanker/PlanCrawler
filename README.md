@@ -25,6 +25,17 @@ The desktop UI currently records straight-line, polygon-area, and count measurem
 
 ## Quick start
 
+### Windows test build (recommended)
+
+Download the latest **PlanCrawler-Windows-x64** artifact from the [Build Windows Desktop workflow](https://github.com/maizesclanker/PlanCrawler/actions/workflows/windows-build.yml). Open the successful workflow run, expand **Artifacts**, and download the ZIP.
+
+1. Extract the ZIP to a normal folder (for example, C:\\PlanCrawler).
+2. Keep **PlanCrawler.exe** and **pdfium.dll** together in the same folder.
+3. Double-click **PlanCrawler.exe**.
+4. Choose **Import PDF** to load a drawing, calibrate its page, and test takeoff tools.
+
+The test package includes the PDFium runtime library. No Rust installation is required to run the packaged application. This is an unsigned development build, not an installer or production release. See [Windows build notes](docs/WINDOWS_BUILD.md).
+
 ### Requirements
 
 - Rust **1.95 or later** (the eframe 0.38 dependency requires a recent Rust toolchain).

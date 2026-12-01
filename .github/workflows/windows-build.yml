@@ -1,0 +1,65 @@
+name: Build Windows Desktop
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Build Windows x64 test package
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build desktop application
+        run: cargo build --release --target x86_64-pc-windows-msvc -p plancrawler-desktop
+
+      - name: Download PDFium runtime
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "pdfium-win-x64.tgz"
+          $extract = Join-Path $env:RUNNER_TEMP "pdfium-win-x64"
+          New-Item -ItemType Directory -Path $extract -Force | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-win-x64.tgz" -OutFile $archive
+          tar -xzf $archive -C $extract
+          $dll = Get-ChildItem -Path $extract -Filter "pdfium.dll" -Recurse | Select-Object -First 1
+          if (-not $dll) {
+            throw "pdfium.dll was not found in the downloaded PDFium archive."
+          }
+          "PDFIUM_DLL=$($dll.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:GITHUB_WORKSPACE "dist\PlanCrawler"
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+          Copy-Item "target\x86_64-pc-windows-msvc\release\plancrawler-desktop.exe" (Join-Path $package "PlanCrawler.exe")
+          Copy-Item $env:PDFIUM_DLL (Join-Path $package "pdfium.dll")
+          Copy-Item "README-WINDOWS.md" $package
+          Copy-Item "LICENSE" $package
+          $zip = Join-Path $env:GITHUB_WORKSPACE "dist\PlanCrawler-Windows-x64.zip"
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zip -Force
+          if (-not (Test-Path $zip)) {
+            throw "Windows package ZIP was not created."
+          }
+
+      - name: Upload Windows test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlanCrawler-Windows-x64
+          path: dist/PlanCrawler-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30

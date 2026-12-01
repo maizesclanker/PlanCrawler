@@ -17,13 +17,16 @@ Do not move pdfium.dll out of the application folder. It is the native PDF rende
 - Import and view multi-page PDF drawings.
 - Navigate pages within each drawing.
 - Calibrate individual pages in meters.
-- Record straight-line, polygon-area, and count measurements.
+- Pan, zoom, and fit the drawing to the viewport.
+- Record multi-segment linear paths, closed perimeters, areas, volumes, and counts.
+- Select and delete measurements; undo and redo measurement additions/removals.
+- Switch quantity display between metric and imperial units.
 - Create color-coded takeoff items and set waste percentages.
 - Review quantity totals and save/open .plan project files.
 
 ## Current limitations
 
-This is an MVP test build, not a finished commercial takeoff system. It does not yet include pan/zoom, imperial units, multi-segment measurement tools in the UI, undo/redo, measurement editing, Excel export, drawing markups, revision compare, or the AI proposal review UI. Volume calculations exist in the core engine but are not currently exposed in the desktop UI.
+This is an MVP test build, not a finished commercial takeoff system. It does not yet include Excel export, drawing markups, revision comparison, snapping, multi-zone calibration, or the AI proposal review UI. Undo/redo currently covers measurement additions and deletions in the current session, not arbitrary item edits or calibration changes.
 
 The project stores paths to original PDF files rather than embedding the PDFs. Keep source drawings accessible when reopening a saved project.
 

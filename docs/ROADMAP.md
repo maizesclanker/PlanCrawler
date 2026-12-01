@@ -16,10 +16,12 @@ The roadmap is directional; milestones will change as users test the application
 
 ## Drawing review and takeoff — 0.2.x
 
-- [ ] Pan, zoom, fit-to-page, and page thumbnails.
-- [ ] Multi-segment polyline and perimeter tools.
-- [ ] Undo/redo and measurement editing/deletion.
-- [ ] Area and linear units in both metric and imperial formats.
+- [x] Pan, zoom, and fit-to-page controls.
+- [x] Multi-segment linear paths and closed perimeter takeoff.
+- [x] Measurement selection, deletion, undo, and redo.
+- [x] Metric and imperial quantity display.
+- [x] Volume item depth editor in the desktop UI.
+- [ ] Page thumbnails and keyboard shortcuts.
 - [ ] Multiple calibration zones per page and scale carryover controls.
 - [ ] Takeoff assemblies, depth/thickness editor, and formula-driven quantities.
 - [ ] CSV and Excel schedule export.

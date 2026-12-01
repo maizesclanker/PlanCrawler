@@ -30,7 +30,7 @@ Owns desktop concerns:
 - Measurement tools and visual overlays.
 - Project open/save dialogs.
 
-The desktop app converts pointer positions into the rendered page's pixel coordinate space before creating core measurements. Zooming the view therefore does not change stored geometry.
+The desktop app converts pointer positions through the current viewport transform into the rendered page's pixel coordinate space before creating core measurements. Zooming and panning therefore do not change stored geometry. The UI displays quantities in metric or imperial units while the core stores and computes SI values. Linear measurements may be open line/path geometry or closed polygon perimeters.
 
 ### plancrawler-ai
 
@@ -79,7 +79,7 @@ meters_per_pixel = known_distance_meters / known_distance_pixels
 
 Length is pixel length multiplied by meters per pixel. Area is polygon pixel area multiplied by the square of meters per pixel. Volume is area multiplied by an explicitly supplied depth in meters. Counts are dimensionless.
 
-The calibration is stored on a page, because a PDF set can contain different sheet sizes, crops, and scales. Any workflow that changes the rendered page coordinate system must preserve or deliberately reset calibration.
+The calibration is stored on a page, because a PDF set can contain different sheet sizes, crops, and scales. The viewport transform is presentation-only; it never modifies the calibration or measurement coordinates. Any workflow that changes the rendered page coordinate system must preserve or deliberately reset calibration.
 
 ## Persistence
 

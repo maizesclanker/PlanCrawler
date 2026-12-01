@@ -6,7 +6,7 @@ pub mod storage;
 
 pub use geometry::{
     GeometryError, MeasurementGeometry, Point2D, compute_quantity, polygon_area_pixels,
-    polyline_length_pixels,
+    polygon_perimeter_pixels, polyline_length_pixels,
 };
 pub use model::{
     Drawing, Measurement, PROJECT_SCHEMA_VERSION, PageScale, PlanPage, Project, ProjectScheduleRow,

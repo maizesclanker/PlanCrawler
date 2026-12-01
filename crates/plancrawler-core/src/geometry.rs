@@ -59,6 +59,20 @@ pub fn polyline_length_pixels(points: &[Point2D]) -> Result<f64, GeometryError> 
         .sum())
 }
 
+/// Return the closed perimeter of a polygon in page pixels.
+pub fn polygon_perimeter_pixels(points: &[Point2D]) -> Result<f64, GeometryError> {
+    if points.len() < 3 {
+        return Err(GeometryError::NotEnoughPoints(3));
+    }
+    ensure_finite(points)?;
+    Ok(points
+        .iter()
+        .zip(points.iter().cycle().skip(1))
+        .take(points.len())
+        .map(|(a, b)| a.distance_to(*b))
+        .sum())
+}
+
 pub fn polygon_area_pixels(points: &[Point2D]) -> Result<f64, GeometryError> {
     if points.len() < 3 {
         return Err(GeometryError::NotEnoughPoints(3));
@@ -98,6 +112,9 @@ pub fn compute_quantity(
         }
         (TakeoffKind::Linear, MeasurementGeometry::Polyline { points }) => {
             Ok(polyline_length_pixels(points)? * meters_per_pixel)
+        }
+        (TakeoffKind::Linear, MeasurementGeometry::Polygon { points }) => {
+            Ok(polygon_perimeter_pixels(points)? * meters_per_pixel)
         }
         (TakeoffKind::Area, MeasurementGeometry::Polygon { points }) => {
             Ok(polygon_area_pixels(points)? * meters_per_pixel.powi(2))
@@ -143,6 +160,31 @@ mod tests {
         };
         let quantity = compute_quantity(&geometry, scale(), TakeoffKind::Linear, None).unwrap();
         assert!((quantity - 50.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn polygon_perimeter_includes_the_closing_segment() {
+        let points = vec![
+            Point2D::new(0.0, 0.0),
+            Point2D::new(30.0, 0.0),
+            Point2D::new(30.0, 40.0),
+            Point2D::new(0.0, 40.0),
+        ];
+        assert!((polygon_perimeter_pixels(&points).unwrap() - 140.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn linear_polygon_quantity_calculates_perimeter() {
+        let geometry = MeasurementGeometry::Polygon {
+            points: vec![
+                Point2D::new(0.0, 0.0),
+                Point2D::new(30.0, 0.0),
+                Point2D::new(30.0, 40.0),
+                Point2D::new(0.0, 40.0),
+            ],
+        };
+        let quantity = compute_quantity(&geometry, scale(), TakeoffKind::Linear, None).unwrap();
+        assert!((quantity - 14.0).abs() < 1e-9);
     }
 
     #[test]

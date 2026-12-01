@@ -5,9 +5,15 @@
 ### Added
 - Windows x64 desktop packaging workflow that builds the native app and bundles the matching PDFium runtime.
 - Windows test-build instructions and packaging notes.
+- Drawing canvas fit, zoom, and drag-to-pan controls.
+- Multi-segment linear paths, closed perimeter takeoff, and volume depth entry.
+- Measurement selection, deletion, undo, and redo.
+- Metric and imperial quantity display with SI-based stored calculations.
+- Geometry and UI-helper regression tests.
 
 ### Changed
 - The main branch is the active development branch; the 0.1.0 foundation is merged.
+- Linear takeoff now accepts both open paths and closed polygon perimeters.
 
 
 All notable changes to PlanCrawler are documented here.

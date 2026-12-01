@@ -225,10 +225,10 @@ fn extract_output_text(response: &Value) -> Option<String> {
             continue;
         };
         for block in content {
-            if block.get("type").and_then(Value::as_str) == Some("output_text") {
-                if let Some(text) = block.get("text").and_then(Value::as_str) {
-                    pieces.push(text);
-                }
+            if block.get("type").and_then(Value::as_str) == Some("output_text")
+                && let Some(text) = block.get("text").and_then(Value::as_str)
+            {
+                pieces.push(text);
             }
         }
     }

@@ -6,6 +6,13 @@ Import a PDF from the desktop toolbar. PlanCrawler reads the page count with PDF
 
 The PDF source is not modified. Takeoff geometry is persisted separately in the project file.
 
+## Navigate the sheet
+
+- **Fit page** resets the page to its fitted, centered view.
+- The **Zoom** slider magnifies or reduces the sheet around the viewport center.
+- In **Select / Pan** mode, drag the sheet to move around a large plan.
+- Measurement geometry remains stored in page-image coordinates, so zooming and panning do not change measured quantities.
+
 ## Calibrate a page
 
 1. Select **Calibrate** in the canvas toolbar.
@@ -13,31 +20,31 @@ The PDF source is not modified. Takeoff geometry is persisted separately in the 
 3. Enter the real distance between those points in meters.
 4. PlanCrawler stores the page's pixel reference length and real-world distance.
 
-Choose a known dimension that is legible and spans as much of the sheet as practical. Do not calibrate from a symbol or an approximate graphic scale. If a sheet has multiple scales, calibrate using the region relevant to the takeoff; multiple calibration zones are planned.
+Choose a known dimension that is legible and spans as much of the sheet as practical. Do not calibrate from a symbol or an approximate graphic scale. Calibration is stored per page; multiple calibration zones are planned.
 
 ## Add a takeoff item
 
 Create a named item in the right-hand panel and select its takeoff kind:
 
-- **Linear** — distance along a line segment. The core also supports polyline distance.
+- **Linear** — straight or multi-segment path length.
+- **Perimeter** — closed polygon boundary recorded against a Linear item.
 - **Area** — polygon area.
 - **Count** — discrete point count.
-- **Volume** — polygon area multiplied by the item's configured depth in the core model. The first desktop UI does not yet expose the depth editor.
+- **Volume** — polygon area multiplied by the item's configured depth in meters.
 
-Each item has a color and a waste percentage. The adjusted total is informational and should be reviewed before being used in an estimate.
+Linear and area/volume geometry is drawn as a series of page clicks. Choose the matching **Finish** button to commit the geometry. Volume items require a positive depth; new volume items start at 0.15 m, and this can be changed in the item editor.
 
-## Record measurements
+Each item has a color and a waste percentage. The quantity panel can display either metric or imperial units. Calculations and project storage remain SI-based; the imperial choice changes presentation only.
 
-- **Length:** click a start point and an end point.
-- **Area:** click each polygon vertex, then choose **Finish area**.
-- **Count:** click once for each occurrence.
-- **Calibrate:** click a reference start and end point, then enter its real distance.
+## Select, delete, undo, and redo
 
-The application stores coordinates relative to the rendered page bitmap. It does not currently perform snapping, vector extraction, or automatic edge detection.
+Choose **Select / Pan** and click near a measurement line, path, polygon edge, or count marker. Selected geometry is highlighted. Use **Delete** in the takeoff panel to remove it.
+
+**Undo** and **Redo** track measurement additions and removals in the current application session. The undo history is not yet serialized into the project file; reopening a project starts a fresh history. **Undo point** removes the most recently placed vertex before a path or polygon is finished.
 
 ## Check quantities
 
-The right panel groups measurements by takeoff item. Uncalibrated pages do not contribute physical quantities; calibrate them before relying on the schedule. Review every overlay and compare representative dimensions to known plan dimensions.
+The right panel groups measurements by takeoff item. Uncalibrated pages do not contribute physical quantities; calibrate them before relying on linear, area, or volume schedules. Count markers do not require scale calibration. Review every overlay and compare representative dimensions to known plan dimensions.
 
 ## Save and move a project
 

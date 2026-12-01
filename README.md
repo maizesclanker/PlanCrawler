@@ -11,7 +11,10 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - Native Rust desktop application for Windows, Linux, and macOS, built with eframe/egui.
 - Multi-page PDF import and rendering through PDFium.
 - Per-page scale calibration using a known measured distance.
-- On-page linear, area, and count takeoff tools.
+- Fit-to-page, zoom controls, and drag-to-pan drawing navigation.
+- On-page straight-line and multi-segment linear paths, closed perimeters, area, count, and depth-based volume takeoff.
+- Selectable measurement overlays with deletion, undo, and redo.
+- Metric and imperial quantity display (SI values remain the stored calculation basis).
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
 - JSON project files that retain drawing references, calibration, takeoff items, and measurements.
 - A separate AI-provider crate with an OpenAI Responses API adapter. It accepts page images and returns typed, reviewable takeoff proposals; it does not silently write measurements into a bid.
@@ -19,9 +22,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 
 ## Current limitations
 
-This is a deliberately small first milestone. The following are not yet implemented: multi-segment polylines in the UI, drawing layers and markups, dimension snapping, OCR and symbol libraries, automatic legend recognition, takeoff assembly/formula libraries, revision comparison, bid-ready Excel/CSV exports, team collaboration, and a built-in local vision model runtime. The domain model and provider interface are designed to make those features additive rather than require a rewrite.
-
-The desktop UI currently records straight-line, polygon-area, and count measurements. The core geometry module also exposes polyline length calculations for future UI support.
+This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: drawing layers and markups, dimension snapping, OCR and symbol libraries, automatic legend recognition, takeoff assemblies and formula libraries, revision comparison, bid-ready Excel/CSV exports, and a built-in local vision-model runtime.
 
 ## Quick start
 
@@ -73,9 +74,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 2. Select a plan set. Each PDF is added as a drawing with its own page list.
 3. Select a page and choose **Calibrate**.
 4. Click the two ends of a dimension or scale bar, then enter the real-world distance in meters. Calibration is stored per page.
-5. Choose a takeoff item and select **Length**, **Area**, or **Count**.
-6. Click the plan to add the geometry. For an area, click each vertex and choose **Finish area**.
-7. Review color overlays and quantities in the takeoff panel. Set a waste percentage on the item to view an adjusted total.
+5. Choose a takeoff item. Select **Linear path** and click each vertex, then choose **Finish path**; use **Perimeter** for closed boundaries, **Area / Volume** for polygons, or **Count** for point markers.
+6. Use **Select / Pan** to drag the sheet, adjust the zoom slider, and choose **Fit page** to reset the view. Click an existing overlay to select it; use Delete, Undo, or Redo in the takeoff panel.
+7. Review quantities in the takeoff panel and switch between metric and imperial display. Set a waste percentage; Volume items also require a depth in meters.
 8. Use **Save project** to create a .plan JSON project file.
 
 Measurements are stored in the rendered page's pixel coordinate space. The scale converts those coordinates into metric quantities. Recalibrate a page if its PDF content or page crop changes.

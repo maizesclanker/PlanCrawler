@@ -428,7 +428,7 @@ impl PlanCrawlerApp {
 
     fn show_drawings_panel(&mut self, ui: &mut egui::Ui) {
         egui::Panel::left("drawings_panel")
-            .default_width(235.0)
+            .default_size(235.0)
             .resizable(true)
             .show(ui, |ui| {
                 ui.heading("Drawings");
@@ -483,7 +483,7 @@ impl PlanCrawlerApp {
 
     fn show_takeoff_panel(&mut self, ui: &mut egui::Ui) {
         egui::Panel::right("takeoff_panel")
-            .default_width(275.0)
+            .default_size(275.0)
             .resizable(true)
             .show(ui, |ui| {
                 ui.heading("Takeoff items");

@@ -1,0 +1,97 @@
+# Architecture
+
+## Goals
+
+PlanCrawler separates the takeoff domain from presentation and AI services so the geometry engine can be reused by a desktop app, command-line tools, tests, and future integrations.
+
+## Workspace crates
+
+### plancrawler-core
+
+Owns the durable project model and deterministic calculations:
+
+- Project metadata and schema version.
+- Drawings, pages, and per-page scale calibration.
+- Takeoff item definitions and measurement geometry.
+- Length, area, count, and volume calculations.
+- Quantity schedule aggregation.
+- JSON load/save.
+
+The core crate must not depend on egui, PDFium, a web client, or the operating system's file picker.
+
+### plancrawler-desktop
+
+Owns desktop concerns:
+
+- Native window and panels using eframe/egui.
+- PDF import dialogs and page navigation.
+- PDFium page rendering and texture caching.
+- Pointer-to-page coordinate conversion.
+- Measurement tools and visual overlays.
+- Project open/save dialogs.
+
+The desktop app converts pointer positions into the rendered page's pixel coordinate space before creating core measurements. Zooming the view therefore does not change stored geometry.
+
+### plancrawler-ai
+
+Owns model-provider concerns:
+
+- The TakeoffAiProvider async trait.
+- Image-plus-context request type.
+- Typed analysis and proposal response types.
+- An OpenAI Responses API implementation.
+- Endpoint and model configuration through environment variables.
+
+The AI crate does not mutate a Project. Its response is data for the application to validate and present for approval.
+
+## Data flow
+
+~~~text
+PDF file
+  │
+  ▼
+PDFium renderer ──────► page bitmap
+  │                         │
+  │                         ▼
+  │                    desktop canvas
+  │                         │ pointer coordinates
+  │                         ▼
+  └── page count       plancrawler-core
+                            │
+                ┌───────────┴───────────┐
+                ▼                       ▼
+           project JSON            quantity schedule
+
+page bitmap + drawing context
+  │
+  ▼
+plancrawler-ai / TakeoffAiProvider
+  │
+  ▼
+reviewable proposals ─────► human review ─────► core measurements
+~~~
+
+## Coordinate and scale model
+
+Measurements use page-image pixel coordinates. A PageScale stores a known pixel distance and its real-world distance in meters:
+
+meters_per_pixel = known_distance_meters / known_distance_pixels
+
+Length is pixel length multiplied by meters per pixel. Area is polygon pixel area multiplied by the square of meters per pixel. Volume is area multiplied by an explicitly supplied depth in meters. Counts are dimensionless.
+
+The calibration is stored on a page, because a PDF set can contain different sheet sizes, crops, and scales. Any workflow that changes the rendered page coordinate system must preserve or deliberately reset calibration.
+
+## Persistence
+
+A .plan file is a versioned JSON serialization of the project. Source PDF files remain external and are referenced by path. The current format starts at schema version 1. Future incompatible changes should use explicit migrations rather than silently reinterpret old coordinates or measurement kinds.
+
+## PDF runtime
+
+The Rust application uses pdfium-render bindings. PDFium itself is a native library and is not embedded in the Rust crate. Distributable packages must include the correct PDFium binary for the target OS and architecture, or provide a supported system installation.
+
+## Extension points
+
+- Add a new measurement geometry or quantity kind in the core crate.
+- Add a renderer abstraction if PDF, raster, or CAD sources need a common canvas contract.
+- Implement TakeoffAiProvider for local inference or another cloud provider.
+- Keep approval, scale validation, and project mutations in the application/core boundary rather than in provider code.

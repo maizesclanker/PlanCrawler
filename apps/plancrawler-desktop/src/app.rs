@@ -403,8 +403,8 @@ impl PlanCrawlerApp {
         }
     }
 
-    fn show_top_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("top_bar").show(ctx, |ui| {
+    fn show_top_bar(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::top("top_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
                     self.new_project();
@@ -426,11 +426,11 @@ impl PlanCrawlerApp {
         });
     }
 
-    fn show_drawings_panel(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("drawings_panel")
+    fn show_drawings_panel(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::left("drawings_panel")
             .default_width(235.0)
             .resizable(true)
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.heading("Drawings");
                 ui.separator();
 
@@ -481,11 +481,11 @@ impl PlanCrawlerApp {
             });
     }
 
-    fn show_takeoff_panel(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::right("takeoff_panel")
+    fn show_takeoff_panel(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::right("takeoff_panel")
             .default_width(275.0)
             .resizable(true)
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.heading("Takeoff items");
                 ui.separator();
 
@@ -550,10 +550,11 @@ impl PlanCrawlerApp {
             });
     }
 
-    fn show_canvas(&mut self, ctx: &egui::Context) {
-        self.ensure_page_texture(ctx);
+    fn show_canvas(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.ensure_page_texture(&ctx);
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut self.mode, ToolMode::Select, "Select");
                 ui.selectable_value(&mut self.mode, ToolMode::Calibrate, "Calibrate");
@@ -693,11 +694,11 @@ impl PlanCrawlerApp {
 }
 
 impl eframe::App for PlanCrawlerApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.show_top_bar(ctx);
-        self.show_drawings_panel(ctx);
-        self.show_takeoff_panel(ctx);
-        self.show_canvas(ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.show_top_bar(ui);
+        self.show_drawings_panel(ui);
+        self.show_takeoff_panel(ui);
+        self.show_canvas(ui);
     }
 }
 

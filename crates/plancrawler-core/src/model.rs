@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::geometry::{GeometryError, MeasurementGeometry, Point2D, compute_quantity};
+use crate::geometry::{GeometryError, MeasurementGeometry, compute_quantity};
 
 pub const PROJECT_SCHEMA_VERSION: u32 = 1;
 
@@ -288,6 +288,7 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geometry::Point2D;
 
     #[test]
     fn uncalibrated_count_measurements_are_included() {

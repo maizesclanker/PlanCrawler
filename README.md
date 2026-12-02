@@ -85,7 +85,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 9. Use **File → Save** or **File → Save As** to write a .plan project. **File → Export takeoff schedule (CSV)** exports the current quantity schedule. **Edit** provides Undo, Redo, Cut, Copy, Paste, and Delete for the selected overlay.
 
 
-Selected-object appearance is edited in the right-hand **Object appearance** section. Each measurement and markup stores its own solid, dashed, or dotted line type, line weight, line color and opacity, plus fill color and opacity for closed shapes. Appearance edits are saved in the .plan file and participate in Undo/Redo. These settings affect only the selected object; takeoff item colors remain the default for newly created measurements.
+Selected-object appearance is edited in the right-hand **Properties** panel. Each measurement and markup stores its own solid, dashed, or dotted line type, line weight, line color and opacity, plus fill color and opacity for closed shapes. Appearance edits are saved in the .plan file and participate in Undo/Redo. These settings affect only the selected object; takeoff item colors remain the default for newly created measurements.
 
 Measurements are stored in the rendered page's pixel coordinate space. The scale converts those coordinates into metric quantities. Recalibrate a page if its PDF content or page crop changes.
 

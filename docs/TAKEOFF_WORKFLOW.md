@@ -98,7 +98,7 @@ The PDF itself remains a read-only reference. Direct editing applies to PlanCraw
 
 ### Change an object's appearance
 
-Select a measurement or markup in **Select / Pan** mode. In the right-hand **Object appearance** section, adjust:
+Select a measurement or markup in **Select / Pan** mode. In the right-hand **Properties** panel, adjust:
 
 - **Line type:** Solid, Dashed, or Dotted.
 - **Line weight:** stroke thickness in screen points.

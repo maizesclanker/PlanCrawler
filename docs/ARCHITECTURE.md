@@ -81,7 +81,7 @@ Length is pixel length multiplied by meters per pixel. Area is polygon pixel are
 
 The calibration is stored on a page, because a PDF set can contain different sheet sizes, crops, and scales. The viewport transform is presentation-only; it never modifies the calibration or measurement coordinates. Any workflow that changes the rendered page coordinate system must preserve or deliberately reset calibration.
 
-Each takeoff measurement and page markup also stores an independent `ObjectStyle`: line pattern, weight, optional line color, line opacity, optional fill color, and fill opacity. Optional colors preserve legacy item and markup colors when older .plan files are loaded. The desktop renderer applies these styles without changing geometry or takeoff calculations.
+Each takeoff measurement and page markup also stores an independent `ObjectStyle`: line pattern, weight, optional line color, line opacity, optional fill color, and fill opacity. Optional colors preserve legacy item and markup colors when older .plan files are loaded. The right-hand Properties panel edits these styles per selected object. The desktop renderer applies these styles without changing geometry or takeoff calculations.
 
 ## Persistence
 

@@ -2427,8 +2427,6 @@ impl PlanCrawlerApp {
                             },
                         );
                     });
-                    self.show_object_style_editor(ui);
-
                     ui.horizontal(|ui| {
                         if ui.button("Undo").clicked() {
                             self.undo();
@@ -2437,6 +2435,18 @@ impl PlanCrawlerApp {
                             self.redo();
                         }
                     });
+                });
+            });
+    }
+
+    fn show_properties_panel(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::right("properties_panel")
+            .default_size(250.0)
+            .resizable(true)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    ui.heading("Properties");
+                    self.show_object_style_editor(ui);
                 });
             });
     }
@@ -3274,6 +3284,7 @@ impl eframe::App for PlanCrawlerApp {
         self.show_top_bar(ui);
         self.show_drawings_panel(ui);
         self.show_takeoff_panel(ui);
+        self.show_properties_panel(ui);
         self.show_canvas(ui);
         self.show_dialogs(&ctx);
     }

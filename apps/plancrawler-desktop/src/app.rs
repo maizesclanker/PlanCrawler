@@ -802,7 +802,8 @@ impl PlanCrawlerApp {
     }
 
     fn handle_keyboard_shortcuts(&mut self, ctx: &egui::Context) {
-        if ctx.egui_wants_keyboard_input() || self.confirm_new_project || self.rename_page.is_some() {
+        if ctx.egui_wants_keyboard_input() || self.confirm_new_project || self.rename_page.is_some()
+        {
             return;
         }
 

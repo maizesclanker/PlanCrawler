@@ -1075,6 +1075,14 @@ impl PlanCrawlerApp {
                 self.pending_points.clear();
                 let delta_x = (point.x - start.x).abs();
                 let delta_y = (point.y - start.y).abs();
+                if self.scale_apply_x && !self.scale_apply_y && delta_y > delta_x * 0.05 {
+                    self.status = "For X-only calibration, draw the reference line horizontally.".to_owned();
+                    return;
+                }
+                if self.scale_apply_y && !self.scale_apply_x && delta_x > delta_y * 0.05 {
+                    self.status = "For Y-only calibration, draw the reference line vertically.".to_owned();
+                    return;
+                }
                 let reference_pixels = if self.scale_apply_x && self.scale_apply_y {
                     start.distance_to(point)
                 } else if self.scale_apply_x {

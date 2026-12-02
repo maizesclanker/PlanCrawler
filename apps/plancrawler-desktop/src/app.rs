@@ -131,6 +131,21 @@ impl MarkupColor {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum RightDockTab {
+    TakeoffItems,
+    Properties,
+}
+
+impl RightDockTab {
+    fn title(self) -> &'static str {
+        match self {
+            Self::TakeoffItems => "Takeoff Items",
+            Self::Properties => "Properties",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NewItemKind {
     Linear,
@@ -263,6 +278,10 @@ pub struct PlanCrawlerApp {
     new_item_depth_m: String,
     unit_system: UnitSystem,
     show_page_list: bool,
+    right_dock_tabs: Vec<RightDockTab>,
+    active_right_dock_tab: RightDockTab,
+    dragged_right_dock_tab: Option<RightDockTab>,
+    floating_right_dock_tabs: Vec<RightDockTab>,
     page_clipboard: Vec<Measurement>,
     markup_clipboard: Vec<PageMarkup>,
     element_clipboard: Option<ElementClipboard>,
@@ -328,6 +347,10 @@ impl PlanCrawlerApp {
             new_item_depth_m: "0.15".to_owned(),
             unit_system: UnitSystem::Metric,
             show_page_list: true,
+            right_dock_tabs: vec![RightDockTab::TakeoffItems, RightDockTab::Properties],
+            active_right_dock_tab: RightDockTab::TakeoffItems,
+            dragged_right_dock_tab: None,
+            floating_right_dock_tabs: Vec::new(),
             page_clipboard: Vec::new(),
             markup_clipboard: Vec::new(),
             element_clipboard: None,
@@ -2316,161 +2339,283 @@ impl PlanCrawlerApp {
         ui.label("Select a measurement or markup to edit its appearance.");
     }
 
-    fn show_takeoff_panel(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::right("takeoff_panel")
-            .default_size(285.0)
+    fn show_right_dock(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        egui::Panel::right("right_dock")
+            .default_size(300.0)
             .resizable(true)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    ui.heading("Takeoff items");
-                    ui.small(format!(
-                        "Display units: {} (Preferences)",
-                        self.unit_system.label()
-                    ));
-
-                    for row in self.project.schedule() {
-                        let selected = self.active_item_id == Some(row.item_id);
-                        let (quantity, unit) =
-                            display_quantity(row.kind, row.quantity, self.unit_system);
-                        let (waste_quantity, _) = display_quantity(
-                            row.kind,
-                            row.waste_adjusted_quantity,
-                            self.unit_system,
+                ui.horizontal(|ui| {
+                    let mut drop_target = None;
+                    for (index, tab) in self.right_dock_tabs.clone().iter().copied().enumerate() {
+                        let selected = self.active_right_dock_tab == tab;
+                        let response = ui.add(
+                            egui::Button::new(tab.title())
+                                .selected(selected)
+                                .sense(Sense::click_and_drag()),
                         );
-                        ui.group(|ui| {
-                            if ui.selectable_label(selected, &row.name).clicked() {
-                                self.active_item_id = Some(row.item_id);
-                                self.selected_measurement_id = None;
-                            }
-                            ui.label(format!(
-                                "{:.2} {}  (+waste: {:.2} {})",
-                                quantity, unit, waste_quantity, unit
-                            ));
-                            ui.small(format!("{} measurement(s) included", row.measured_count));
-                            if row.unscaled_count > 0 {
-                                ui.small(format!(
-                                    "{} measurement(s) not counted — page scale missing",
-                                    row.unscaled_count
-                                ));
-                            }
-                        });
+                        if response.clicked() {
+                            self.active_right_dock_tab = tab;
+                        }
+                        if response.drag_started() {
+                            self.dragged_right_dock_tab = Some(tab);
+                        }
+                        if response.hovered()
+                            && self.dragged_right_dock_tab.is_some()
+                            && ctx.input(|input| input.pointer.any_released())
+                        {
+                            drop_target = Some(index);
+                        }
                     }
 
-                    ui.separator();
-                    ui.label("Add item");
-                    ui.text_edit_singleline(&mut self.new_item_name);
-                    egui::ComboBox::from_label("Measurement")
-                        .selected_text(match self.new_item_kind {
-                            NewItemKind::Linear => "Linear",
-                            NewItemKind::Area => "Area",
-                            NewItemKind::Count => "Count",
-                            NewItemKind::Volume => "Volume",
-                        })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(
-                                &mut self.new_item_kind,
-                                NewItemKind::Linear,
-                                "Linear",
-                            );
-                            ui.selectable_value(&mut self.new_item_kind, NewItemKind::Area, "Area");
-                            ui.selectable_value(
-                                &mut self.new_item_kind,
-                                NewItemKind::Count,
-                                "Count",
-                            );
-                            ui.selectable_value(
-                                &mut self.new_item_kind,
-                                NewItemKind::Volume,
-                                "Volume",
-                            );
-                        });
-                    if self.new_item_kind == NewItemKind::Volume {
-                        ui.horizontal(|ui| {
-                            ui.label("Depth (m)");
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.new_item_depth_m)
-                                    .desired_width(70.0),
-                            );
-                        });
-                    }
-                    if ui.button("Add takeoff item").clicked() {
-                        self.add_item();
-                    }
-
-                    if let Some(item_id) = self.active_item_id
-                        && let Some(item) = self
-                            .project
-                            .takeoff_items
-                            .iter_mut()
-                            .find(|item| item.id == item_id)
+                    if ui
+                        .small_button("Float")
+                        .on_hover_text("Move the active panel into a separate floating window.")
+                        .clicked()
                     {
-                        ui.separator();
-                        ui.label(format!("Selected: {}", item.name));
-                        let waste_changed = ui
-                            .add(
-                                egui::Slider::new(&mut item.waste_percent, 0.0..=100.0)
-                                    .text("Waste %"),
-                            )
-                            .changed();
-
-                        let depth_changed = if item.kind == TakeoffKind::Volume {
-                            let needs_default = item.depth_m.is_none();
-                            let mut depth = item.depth_m.unwrap_or(0.15);
-                            let changed = ui
-                                .add(
-                                    egui::DragValue::new(&mut depth)
-                                        .speed(0.01)
-                                        .range(0.001..=10.0),
-                                )
-                                .changed();
-                            if changed || needs_default {
-                                item.depth_m = Some(depth);
+                        let tab = self.active_right_dock_tab;
+                        if let Some(index) =
+                            self.right_dock_tabs.iter().position(|item| *item == tab)
+                        {
+                            self.right_dock_tabs.remove(index);
+                            if !self.floating_right_dock_tabs.contains(&tab) {
+                                self.floating_right_dock_tabs.push(tab);
                             }
-                            changed || needs_default
-                        } else {
-                            false
-                        };
-
-                        if waste_changed || depth_changed {
-                            self.project.touch();
+                            if let Some(next) = self.right_dock_tabs.first().copied() {
+                                self.active_right_dock_tab = next;
+                            }
                         }
                     }
 
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        ui.label("Selected page element");
-                        ui.add_enabled_ui(
-                            self.selected_measurement_id.is_some()
-                                || self.selected_markup_id.is_some(),
-                            |ui| {
-                                if ui.button("Delete").clicked() {
-                                    self.delete_selected_measurement();
-                                }
-                            },
-                        );
-                    });
-                    ui.horizontal(|ui| {
-                        if ui.button("Undo").clicked() {
-                            self.undo();
+                    if let (Some(dragged), Some(target)) =
+                        (self.dragged_right_dock_tab, drop_target)
+                    {
+                        if let Some(from) =
+                            self.right_dock_tabs.iter().position(|tab| *tab == dragged)
+                        {
+                            let tab = self.right_dock_tabs.remove(from);
+                            let adjusted_target = if from < target {
+                                target.saturating_sub(1)
+                            } else {
+                                target
+                            };
+                            let to = adjusted_target.min(self.right_dock_tabs.len());
+                            self.right_dock_tabs.insert(to, tab);
                         }
-                        if ui.button("Redo").clicked() {
-                            self.redo();
-                        }
-                    });
+                        self.dragged_right_dock_tab = None;
+                    } else if ctx.input(|input| input.pointer.any_released()) {
+                        self.dragged_right_dock_tab = None;
+                    }
                 });
+
+                ui.separator();
+                let active_tab = self
+                    .right_dock_tabs
+                    .iter()
+                    .find(|tab| **tab == self.active_right_dock_tab)
+                    .copied();
+                match active_tab {
+                    Some(RightDockTab::TakeoffItems) => self.show_takeoff_panel_contents(ui),
+                    Some(RightDockTab::Properties) => self.show_properties_panel_contents(ui),
+                    None => {
+                        ui.centered_and_justified(|ui| {
+                            ui.label(
+                                "All right-side panels are floating. Use their Dock button to return them here.",
+                            );
+                        });
+                    }
+                }
             });
+
+        self.show_floating_right_dock_panels(&ctx);
     }
 
-    fn show_properties_panel(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::right("properties_panel")
-            .default_size(250.0)
-            .resizable(true)
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    ui.heading("Properties");
-                    self.show_object_style_editor(ui);
+    fn show_floating_right_dock_panels(&mut self, ctx: &egui::Context) {
+        let floating = self.floating_right_dock_tabs.clone();
+        let mut redock = Vec::new();
+
+        for tab in floating {
+            let mut open = true;
+            let mut should_dock = false;
+            egui::Window::new(tab.title())
+                .id(egui::Id::new(("right_dock_floating_panel", tab)))
+                .open(&mut open)
+                .default_size(Vec2::new(320.0, 480.0))
+                .show(ctx, |ui| {
+                    if ui.button("Dock").clicked() {
+                        should_dock = true;
+                    }
+                    ui.separator();
+                    match tab {
+                        RightDockTab::TakeoffItems => self.show_takeoff_panel_contents(ui),
+                        RightDockTab::Properties => self.show_properties_panel_contents(ui),
+                    }
                 });
+
+            if should_dock || !open {
+                redock.push(tab);
+            }
+        }
+
+        for tab in redock {
+            self.floating_right_dock_tabs
+                .retain(|item| *item != tab);
+            if !self.right_dock_tabs.contains(&tab) {
+                self.right_dock_tabs.push(tab);
+            }
+            self.active_right_dock_tab = tab;
+        }
+    }
+
+
+
+    fn show_takeoff_panel_contents(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.heading("Takeoff items");
+            ui.small(format!(
+                "Display units: {} (Preferences)",
+                self.unit_system.label()
+            ));
+
+            for row in self.project.schedule() {
+                let selected = self.active_item_id == Some(row.item_id);
+                let (quantity, unit) =
+                    display_quantity(row.kind, row.quantity, self.unit_system);
+                let (waste_quantity, _) = display_quantity(
+                    row.kind,
+                    row.waste_adjusted_quantity,
+                    self.unit_system,
+                );
+                ui.group(|ui| {
+                    if ui.selectable_label(selected, &row.name).clicked() {
+                        self.active_item_id = Some(row.item_id);
+                        self.selected_measurement_id = None;
+                    }
+                    ui.label(format!(
+                        "{:.2} {}  (+waste: {:.2} {})",
+                        quantity, unit, waste_quantity, unit
+                    ));
+                    ui.small(format!("{} measurement(s) included", row.measured_count));
+                    if row.unscaled_count > 0 {
+                        ui.small(format!(
+                            "{} measurement(s) not counted — page scale missing",
+                            row.unscaled_count
+                        ));
+                    }
+                });
+            }
+
+            ui.separator();
+            ui.label("Add item");
+            ui.text_edit_singleline(&mut self.new_item_name);
+            egui::ComboBox::from_label("Measurement")
+                .selected_text(match self.new_item_kind {
+                    NewItemKind::Linear => "Linear",
+                    NewItemKind::Area => "Area",
+                    NewItemKind::Count => "Count",
+                    NewItemKind::Volume => "Volume",
+                })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut self.new_item_kind,
+                        NewItemKind::Linear,
+                        "Linear",
+                    );
+                    ui.selectable_value(&mut self.new_item_kind, NewItemKind::Area, "Area");
+                    ui.selectable_value(
+                        &mut self.new_item_kind,
+                        NewItemKind::Count,
+                        "Count",
+                    );
+                    ui.selectable_value(
+                        &mut self.new_item_kind,
+                        NewItemKind::Volume,
+                        "Volume",
+                    );
+                });
+            if self.new_item_kind == NewItemKind::Volume {
+                ui.horizontal(|ui| {
+                    ui.label("Depth (m)");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.new_item_depth_m)
+                            .desired_width(70.0),
+                    );
+                });
+            }
+            if ui.button("Add takeoff item").clicked() {
+                self.add_item();
+            }
+
+            if let Some(item_id) = self.active_item_id
+                && let Some(item) = self
+                    .project
+                    .takeoff_items
+                    .iter_mut()
+                    .find(|item| item.id == item_id)
+            {
+                ui.separator();
+                ui.label(format!("Selected: {}", item.name));
+                let waste_changed = ui
+                    .add(
+                        egui::Slider::new(&mut item.waste_percent, 0.0..=100.0)
+                            .text("Waste %"),
+                    )
+                    .changed();
+
+                let depth_changed = if item.kind == TakeoffKind::Volume {
+                    let needs_default = item.depth_m.is_none();
+                    let mut depth = item.depth_m.unwrap_or(0.15);
+                    let changed = ui
+                        .add(
+                            egui::DragValue::new(&mut depth)
+                                .speed(0.01)
+                                .range(0.001..=10.0),
+                        )
+                        .changed();
+                    if changed || needs_default {
+                        item.depth_m = Some(depth);
+                    }
+                    changed || needs_default
+                } else {
+                    false
+                };
+
+                if waste_changed || depth_changed {
+                    self.project.touch();
+                }
+            }
+
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("Selected page element");
+                ui.add_enabled_ui(
+                    self.selected_measurement_id.is_some()
+                        || self.selected_markup_id.is_some(),
+                    |ui| {
+                        if ui.button("Delete").clicked() {
+                            self.delete_selected_measurement();
+                        }
+                    },
+                );
             });
+            ui.horizontal(|ui| {
+                if ui.button("Undo").clicked() {
+                    self.undo();
+                }
+                if ui.button("Redo").clicked() {
+                    self.redo();
+                }
+            });
+
+        });
+    }
+
+    fn show_properties_panel_contents(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.heading("Properties");
+            self.show_object_style_editor(ui);
+
+        });
     }
 
     fn show_canvas(&mut self, ui: &mut egui::Ui) {
@@ -3352,8 +3497,7 @@ impl eframe::App for PlanCrawlerApp {
         self.handle_keyboard_shortcuts(&ctx);
         self.show_top_bar(ui);
         self.show_drawings_panel(ui);
-        self.show_takeoff_panel(ui);
-        self.show_properties_panel(ui);
+        self.show_right_dock(ui);
         self.show_canvas(ui);
         self.show_dialogs(&ctx);
     }

@@ -1,5 +1,10 @@
 # Takeoff workflow
 
+## Organize the right-side workspace
+
+The right-side workspace groups **Takeoff Items** and **Properties** into one tabbed dock. Select a tab to switch its contents. Drag a tab onto another tab to change the tab order. Use **Float** to move the active panel into a separate movable window within the application; choose **Dock** in that window (or close it) to return it to the right-side dock. The dock can be resized independently of the drawing canvas.
+
+
 ## Import and review a drawing
 
 Import a PDF from the desktop toolbar. PlanCrawler reads the page count with PDFium and stores a reference to the source file. Select a drawing and a page from the left panel to display it in the canvas.

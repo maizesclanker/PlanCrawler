@@ -18,6 +18,11 @@
 - Cached low-resolution PDF page thumbnails in the drawing list.
 - Keyboard shortcuts for project commands, takeoff editing, page navigation, and tool selection.
 - Middle-mouse drag to pan and mouse-wheel zoom around the cursor in all tool modes.
+- Standard engineering and architectural page-scale presets based on PDF page dimensions.
+- Custom drawn-length calibration with X-axis, Y-axis, or both-axis selection.
+- Independent horizontal and vertical scale calculations for linear, perimeter, area, and volume takeoff.
+- Freehand pen and revision-cloud drawing markups with selectable colors, persistent storage, page copy/paste, and undo/redo.
+- Excel (.xlsx) summary and detailed takeoff workbooks, plus CSV export, added to the roadmap with bid-ready column and quantity requirements.
 
 ### Changed
 - The main branch is the active development branch; the 0.1.0 foundation is merged.

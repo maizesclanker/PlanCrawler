@@ -103,21 +103,38 @@ pub fn compute_quantity(
         return Err(GeometryError::InvalidScale);
     }
 
-    let meters_per_pixel = scale.meters_per_pixel();
+    let meters_per_pixel_x = scale.meters_per_pixel_x();
+    let meters_per_pixel_y = scale.meters_per_pixel_y();
+    if !meters_per_pixel_x.is_finite()
+        || !meters_per_pixel_y.is_finite()
+        || meters_per_pixel_x <= 0.0
+        || meters_per_pixel_y <= 0.0
+    {
+        return Err(GeometryError::InvalidScale);
+    }
+    let to_meters = |point: Point2D| {
+        Point2D::new(
+            point.x * meters_per_pixel_x,
+            point.y * meters_per_pixel_y,
+        )
+    };
 
     match (kind, geometry) {
         (TakeoffKind::Linear, MeasurementGeometry::Line { start, end }) => {
             ensure_finite(&[*start, *end])?;
-            Ok(start.distance_to(*end) * meters_per_pixel)
+            Ok(to_meters(*start).distance_to(to_meters(*end)))
         }
         (TakeoffKind::Linear, MeasurementGeometry::Polyline { points }) => {
-            Ok(polyline_length_pixels(points)? * meters_per_pixel)
+            let scaled: Vec<Point2D> = points.iter().copied().map(to_meters).collect();
+            Ok(polyline_length_pixels(&scaled)?)
         }
         (TakeoffKind::Linear, MeasurementGeometry::Polygon { points }) => {
-            Ok(polygon_perimeter_pixels(points)? * meters_per_pixel)
+            let scaled: Vec<Point2D> = points.iter().copied().map(to_meters).collect();
+            Ok(polygon_perimeter_pixels(&scaled)?)
         }
         (TakeoffKind::Area, MeasurementGeometry::Polygon { points }) => {
-            Ok(polygon_area_pixels(points)? * meters_per_pixel.powi(2))
+            let scaled: Vec<Point2D> = points.iter().copied().map(to_meters).collect();
+            Ok(polygon_area_pixels(&scaled)?)
         }
         (TakeoffKind::Count, MeasurementGeometry::Count { position }) => {
             if !position.is_finite() {
@@ -130,7 +147,8 @@ pub fn compute_quantity(
             if !depth.is_finite() || depth <= 0.0 {
                 return Err(GeometryError::InvalidVolumeDepth);
             }
-            Ok(polygon_area_pixels(points)? * meters_per_pixel.powi(2) * depth)
+            let scaled: Vec<Point2D> = points.iter().copied().map(to_meters).collect();
+            Ok(polygon_area_pixels(&scaled)? * depth)
         }
         _ => Err(GeometryError::KindMismatch),
     }
@@ -227,6 +245,41 @@ mod tests {
             compute_quantity(&geometry, scale(), TakeoffKind::Volume, None),
             Err(GeometryError::InvalidVolumeDepth)
         );
+    }
+
+    #[test]
+    fn anisotropic_scale_converts_horizontal_and_vertical_distances_independently() {
+        let scale = PageScale::from_axis_meters_per_pixel(0.1, 0.2).unwrap();
+        let horizontal = MeasurementGeometry::Line {
+            start: Point2D::new(0.0, 0.0),
+            end: Point2D::new(100.0, 0.0),
+        };
+        let vertical = MeasurementGeometry::Line {
+            start: Point2D::new(0.0, 0.0),
+            end: Point2D::new(0.0, 100.0),
+        };
+        let diagonal = MeasurementGeometry::Line {
+            start: Point2D::new(0.0, 0.0),
+            end: Point2D::new(100.0, 100.0),
+        };
+        assert!((compute_quantity(&horizontal, scale, TakeoffKind::Linear, None).unwrap() - 10.0).abs() < 1e-9);
+        assert!((compute_quantity(&vertical, scale, TakeoffKind::Linear, None).unwrap() - 20.0).abs() < 1e-9);
+        assert!((compute_quantity(&diagonal, scale, TakeoffKind::Linear, None).unwrap() - 500.0_f64.sqrt()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn anisotropic_scale_uses_x_times_y_for_polygon_area() {
+        let scale = PageScale::from_axis_meters_per_pixel(0.1, 0.2).unwrap();
+        let rectangle = MeasurementGeometry::Polygon {
+            points: vec![
+                Point2D::new(0.0, 0.0),
+                Point2D::new(100.0, 0.0),
+                Point2D::new(100.0, 100.0),
+                Point2D::new(0.0, 100.0),
+            ],
+        };
+        let area = compute_quantity(&rectangle, scale, TakeoffKind::Area, None).unwrap();
+        assert!((area - 200.0).abs() < 1e-9);
     }
 
     #[test]

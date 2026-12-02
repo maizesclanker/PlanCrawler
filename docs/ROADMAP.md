@@ -27,15 +27,24 @@ The roadmap is directional; milestones will change as users test the application
 - [x] Windows release builds use the GUI subsystem (no blank console window).
 - [x] Page thumbnails in the drawing page list.
 - [x] Keyboard shortcuts for project commands, measurement editing, page navigation, and tool selection.
-- [ ] Multiple calibration zones per page and scale carryover controls.
-- [ ] Takeoff assemblies, depth/thickness editor, and formula-driven quantities.
-- [ ] CSV and Excel schedule export.
+- [x] Standard engineering and architectural page-scale presets (engineering 1" = 5' through 200'; architectural 1/16" through 3") calculated from the PDF page dimensions.
+- [x] Custom scale calibration from a user-drawn reference length, with X-axis, Y-axis, or both-axis selection (both enabled by default).
+- [x] Independent X/Y scale factors in geometry calculations, including line, perimeter, area, and volume measurements.
+- [x] Basic freehand pen and rectangular revision-cloud markups with selectable colors.
+- [x] Drawing annotations persist separately from quantity takeoff geometry and are included in page markup copy/paste, clear, undo, and redo.
+- [ ] Multiple calibration zones per page, named scale regions, and scale carryover controls.
+- [ ] Takeoff assemblies for concrete slabs, sidewalks, curb, footings, aggregate base, excavation, and other civil/site scopes.
+- [ ] Assembly components, editable thickness/depth, waste factors, and formula-driven quantity rollups.
+- [ ] CSV export for summary schedules and detailed per-measurement takeoff data.
+- [ ] Excel (.xlsx) workbook export with a bid summary sheet, detailed measurement sheet(s), drawing/page references, units, waste-adjusted totals, and unscaled-item warnings.
+- [ ] Export options for metric/imperial presentation, selected takeoff items, and drawing/page grouping.
 - [ ] Portable project asset packaging and missing-file repair.
 
 ## Plan review — 0.3.x
 
 - [ ] Text search, text selection, and drawing metadata extraction.
-- [ ] Layers, comments, callouts, clouds, stamps, and measurement markups.
+- [ ] Annotation layers, visibility controls, comments, callouts, stamps, arrows, and text boxes.
+- [ ] Markup selection, move/resize, per-markup editing, and richer cloud/shape tools.
 - [ ] Snapping, orthogonal constraints, and precision input.
 - [ ] Revision overlay and drawing comparison.
 - [ ] Bookmarks, hyperlinks, and sheet sets.
@@ -49,6 +58,14 @@ The roadmap is directional; milestones will change as users test the application
 - [ ] Drawing classification and cross-sheet context.
 - [ ] Local model adapter and documented provider capability contract.
 - [ ] Human-verified evaluation set and regression metrics.
+
+## Delivery priority
+
+1. Complete and field-test page scaling and basic markup tools on real civil/site plan sets.
+2. Implement takeoff assemblies for concrete, curb, aggregate base, footings, and excavation.
+3. Deliver bid-ready Excel and CSV exports, including both summary and detailed measurement schedules.
+4. Add precision tools, advanced review/markup capabilities, and revision comparison.
+5. Complete portability, stability, packaging, and release readiness.
 
 ## Production readiness — 1.0
 

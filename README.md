@@ -10,7 +10,8 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 
 - Native Rust desktop application for Windows, Linux, and macOS, built with eframe/egui.
 - Multi-page PDF import and rendering through PDFium.
-- Per-page scale calibration using a known measured distance.
+- Per-page engineering and architectural scale presets, plus custom drawn-length calibration with independent X/Y axis selection.
+- Basic drawing review markups: freehand pen and revision clouds with selectable colors.
 - Fit-to-page, zoom controls, and drag-to-pan drawing navigation.
 - On-page straight-line and multi-segment linear paths, closed perimeters, area, count, and depth-based volume takeoff.
 - Selectable measurement overlays with deletion, undo, and redo.
@@ -18,11 +19,12 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
 - JSON project files that retain drawing references, calibration, takeoff items, and measurements.
 - A separate AI-provider crate with an OpenAI Responses API adapter. It accepts page images and returns typed, reviewable takeoff proposals; it does not silently write measurements into a bid.
+- Persistent drawing annotations (pen and revision clouds) kept separate from calculated takeoff quantities.
 - Automated formatting, lint, and test checks through GitHub Actions.
 
 ## Current limitations
 
-This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: drawing layers and markups, dimension snapping, OCR and symbol libraries, automatic legend recognition, takeoff assemblies and formula libraries, revision comparison, bid-ready Excel/CSV exports, and a built-in local vision-model runtime.
+This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: takeoff assemblies and formula libraries, bid-ready Excel/CSV exports, dimension snapping and precision input, drawing layers and advanced annotation tools, OCR and symbol libraries, automatic legend recognition, revision comparison, and a built-in local vision-model runtime.
 
 ## Quick start
 
@@ -72,12 +74,13 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 1. Start PlanCrawler and choose **Import PDF**.
 2. Select a plan set. Each PDF is added as a drawing with its own page list.
-3. Select a page and choose **Calibrate**.
-4. Click the two ends of a dimension or scale bar, then enter the real-world distance in meters. Calibration is stored per page.
+3. Select a page. Use the **Page scale** drop-down to apply a standard engineering or architectural scale, or choose **Custom**.
+4. For a custom scale, enter a known real-world length and click the two ends of that dimension on the PDF. Use **Apply to: X / Y** to update horizontal, vertical, or both axes; both are selected by default. Standard presets use the physical dimensions recorded in the PDF.
 5. Choose a takeoff item. Select **Linear path** and click each vertex, then choose **Finish path**; use **Perimeter** for closed boundaries, **Area / Volume** for polygons, or **Count** for point markers.
-6. Use **Select / Pan** to drag the sheet, adjust the zoom slider, and choose **Fit page** to reset the view. Click an existing overlay to select it; use Delete, Undo, or Redo in the takeoff panel.
-7. Review quantities in the takeoff panel and switch between metric and imperial display. Set a waste percentage; Volume items also require a depth in meters.
-8. Use **Save project** to create a .plan JSON project file.
+6. Use **Pen** to draw freehand and **Rev cloud** to mark a rectangular revision area. Choose a markup color from the toolbar. These annotations do not contribute to takeoff quantities.
+7. Use **Select / Pan** to drag the sheet, adjust the zoom slider, and choose **Fit page** to reset the view. Click an existing takeoff overlay to select it; use Delete, Undo, or Redo in the takeoff panel.
+8. Review quantities in the takeoff panel and switch between metric and imperial display. Set a waste percentage; Volume items also require a depth in meters.
+9. Use **Save project** to create a .plan JSON project file.
 
 Measurements are stored in the rendered page's pixel coordinate space. The scale converts those coordinates into metric quantities. Recalibrate a page if its PDF content or page crop changes.
 

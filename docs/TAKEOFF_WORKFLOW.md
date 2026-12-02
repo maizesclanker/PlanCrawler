@@ -15,14 +15,28 @@ The PDF source is not modified. Takeoff geometry is persisted separately in the 
 - In **Select / Pan** mode, left-click dragging also pans the sheet.
 - Measurement geometry remains stored in page-image coordinates, so zooming and panning do not change measured quantities.
 
-## Calibrate a page
+## Set a page scale
 
-1. Select **Calibrate** in the canvas toolbar.
-2. Click the two ends of a dimension or scale bar.
-3. Enter the real distance between those points in the unit selected under **Preferences** (meters for Metric, feet for Imperial).
-4. PlanCrawler converts the value to meters internally and stores the page's pixel reference length and real-world distance.
+Choose a page scale from the **Page scale** drop-down in the canvas toolbar.
 
-Choose a known dimension that is legible and spans as much of the sheet as practical. Do not calibrate from a symbol or an approximate graphic scale. Calibration is stored per page; multiple calibration zones are planned.
+- **Engineering presets** include 1" = 5', 10', 20', 30', 40', 50', 60', 100', and 200'.
+- **Architectural presets** include common fractional-inch scales from 1/8" = 1' through 3" = 1'.
+- Standard presets use the PDF's physical page width and height (PDF points are 1/72 inch) and the rendered page dimensions to calculate the scale.
+- **Custom** lets you enter a known real-world length and click the two ends of that dimension on the PDF.
+
+The **Apply to: X / Y** checkboxes control which axis is updated. Both are selected by default. With both selected, the drawn reference uses its full length and creates a uniform scale. With X only, draw a horizontal reference dimension; with Y only, draw a vertical reference dimension. An unchecked axis keeps its previous scale, or uses the newly calculated factor when the page has not been calibrated before.
+
+Horizontal and vertical scale factors are applied independently to linear, perimeter, area, and volume calculations. Existing project files without axis-specific values continue to use their saved uniform page scale.
+
+Use a clear dimension or graphic scale with a known value. Avoid measurements from symbols or approximate graphics. Scales are stored per page; multiple calibration zones and scale carryover are planned.
+
+## Add drawing markups
+
+- **Pen** creates a freehand stroke by holding the left mouse button and drawing on the page.
+- **Rev cloud** creates a revision cloud by clicking two opposite corners of its rectangular extent.
+- Choose Red, Blue, Green, Orange, Purple, or Black from **Markup color** before drawing.
+- Drawing markups are annotations only; they do not contribute to takeoff quantities.
+- Page-level Copy, Paste, and Clear actions include both takeoff measurements and drawing annotations. Undo and Redo track markup creation and clearing within the current session.
 
 ## Keyboard shortcuts
 
@@ -41,6 +55,8 @@ Choose a known dimension that is legible and spans as much of the sheet as pract
 - **A** — Area / Volume tool.
 - **P** — Perimeter tool.
 - **T** — Count tool.
+- **B** — Pen markup tool.
+- **R** — Revision cloud tool.
 
 Shortcuts are ignored while a text field or modal dialog is active. On macOS, use Command where the shortcut says Ctrl/Cmd.
 

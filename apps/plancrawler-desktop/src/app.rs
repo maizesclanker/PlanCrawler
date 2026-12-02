@@ -910,7 +910,8 @@ impl PlanCrawlerApp {
             .collect();
         self.status = format!(
             "Copied {} takeoff measurement(s) and {} drawing markup(s).",
-            self.page_clipboard.len(), self.markup_clipboard.len()
+            self.page_clipboard.len(),
+            self.markup_clipboard.len()
         );
     }
 

@@ -10,6 +10,10 @@
 - Measurement selection, deletion, undo, and redo.
 - Metric and imperial quantity display with SI-based stored calculations.
 - Geometry and UI-helper regression tests.
+- A toggleable PDF page list with page renaming, takeoff-markup copy/paste, and clearing.
+- A top-level Preferences menu for metric/imperial quantity display.
+- A confirmation dialog before creating a new project.
+- Windows release builds without an attached console window.
 
 ### Changed
 - The main branch is the active development branch; the 0.1.0 foundation is merged.

@@ -21,6 +21,10 @@ The roadmap is directional; milestones will change as users test the application
 - [x] Measurement selection, deletion, undo, and redo.
 - [x] Metric and imperial quantity display.
 - [x] Volume item depth editor in the desktop UI.
+- [x] Toggleable PDF page list with page renaming and page-level markup copy/paste.
+- [x] Preferences menu for metric/imperial quantity display.
+- [x] New-project confirmation dialog.
+- [x] Windows release builds use the GUI subsystem (no blank console window).
 - [ ] Page thumbnails and keyboard shortcuts.
 - [ ] Multiple calibration zones per page and scale carryover controls.
 - [ ] Takeoff assemblies, depth/thickness editor, and formula-driven quantities.

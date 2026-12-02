@@ -43,6 +43,15 @@ enum UnitSystem {
     Imperial,
 }
 
+impl UnitSystem {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Metric => "Metric",
+            Self::Imperial => "Imperial",
+        }
+    }
+}
+
 #[derive(Clone)]
 enum MeasurementHistory {
     Added(Measurement),
@@ -69,6 +78,10 @@ pub struct PlanCrawlerApp {
     new_item_kind: NewItemKind,
     new_item_depth_m: String,
     unit_system: UnitSystem,
+    show_page_list: bool,
+    page_clipboard: Vec<Measurement>,
+    rename_page: Option<(Uuid, usize, String)>,
+    confirm_new_project: bool,
     view_zoom: f32,
     view_offset: Vec2,
     undo_stack: Vec<MeasurementHistory>,
@@ -95,6 +108,10 @@ impl PlanCrawlerApp {
             new_item_kind: NewItemKind::Area,
             new_item_depth_m: "0.15".to_owned(),
             unit_system: UnitSystem::Metric,
+            show_page_list: true,
+            page_clipboard: Vec::new(),
+            rename_page: None,
+            confirm_new_project: false,
             view_zoom: 1.0,
             view_offset: Vec2::ZERO,
             undo_stack: Vec::new(),
@@ -136,6 +153,8 @@ impl PlanCrawlerApp {
         self.view_offset = Vec2::ZERO;
         self.undo_stack.clear();
         self.redo_stack.clear();
+        self.page_clipboard.clear();
+        self.rename_page = None;
         self.add_initial_items();
         self.status = "Created a new project.".to_owned();
     }
@@ -556,6 +575,167 @@ impl PlanCrawlerApp {
         }
     }
 
+    fn activate_page(&mut self, drawing_id: Uuid, page_index: usize) {
+        let page_exists = self
+            .project
+            .drawings
+            .iter()
+            .find(|drawing| drawing.id == drawing_id)
+            .is_some_and(|drawing| page_index < drawing.page_count);
+        if !page_exists {
+            return;
+        }
+
+        if self.active_drawing_id != Some(drawing_id) || self.active_page != page_index {
+            self.active_drawing_id = Some(drawing_id);
+            self.active_page = page_index;
+            self.page_texture = None;
+            self.pending_points.clear();
+            self.selected_measurement_id = None;
+            self.view_zoom = 1.0;
+            self.view_offset = Vec2::ZERO;
+        }
+    }
+
+    fn copy_page_markups(&mut self, drawing_id: Uuid, page_index: usize) {
+        self.page_clipboard = self
+            .project
+            .measurements
+            .iter()
+            .filter(|measurement| {
+                measurement.drawing_id == drawing_id && measurement.page_index == page_index
+            })
+            .cloned()
+            .collect();
+        self.status = format!(
+            "Copied {} takeoff markup(s). Paste them onto another page.",
+            self.page_clipboard.len()
+        );
+    }
+
+    fn paste_page_markups(&mut self, drawing_id: Uuid, page_index: usize) {
+        if self.page_clipboard.is_empty() {
+            self.status = "The page clipboard is empty. Copy a page's takeoff markups first."
+                .to_owned();
+            return;
+        }
+
+        let mut pasted = 0usize;
+        for mut measurement in self.page_clipboard.clone() {
+            measurement.id = Uuid::new_v4();
+            measurement.drawing_id = drawing_id;
+            measurement.page_index = page_index;
+            self.project.add_measurement(measurement.clone());
+            self.undo_stack.push(MeasurementHistory::Added(measurement));
+            pasted += 1;
+        }
+        self.redo_stack.clear();
+        self.status = format!("Pasted {pasted} takeoff markup(s). Use Undo to remove them.");
+    }
+
+    fn clear_page_markups(&mut self, drawing_id: Uuid, page_index: usize) {
+        let ids: Vec<Uuid> = self
+            .project
+            .measurements
+            .iter()
+            .filter(|measurement| {
+                measurement.drawing_id == drawing_id && measurement.page_index == page_index
+            })
+            .map(|measurement| measurement.id)
+            .collect();
+
+        for id in &ids {
+            if let Some(measurement) = self.remove_measurement_by_id(*id) {
+                self.undo_stack.push(MeasurementHistory::Removed(measurement));
+            }
+        }
+        if self
+            .selected_measurement_id
+            .is_some_and(|selected| ids.contains(&selected))
+        {
+            self.selected_measurement_id = None;
+        }
+        self.redo_stack.clear();
+        self.status = format!(
+            "Cleared {} takeoff markup(s). Use Undo to restore them.",
+            ids.len()
+        );
+    }
+
+    fn show_dialogs(&mut self, ctx: &egui::Context) {
+        if self.confirm_new_project {
+            let mut create_project = false;
+            let mut cancel = false;
+            egui::Window::new("Create a new project?")
+                .id(egui::Id::new("confirm_new_project"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.label("Creating a new project will close the current project.");
+                    ui.label("Make sure your work is saved before continuing.");
+                    ui.horizontal(|ui| {
+                        if ui.button("Cancel").clicked() {
+                            cancel = true;
+                        }
+                        if ui.button("Create new project").clicked() {
+                            create_project = true;
+                        }
+                    });
+                });
+            if create_project {
+                self.confirm_new_project = false;
+                self.new_project();
+            } else if cancel {
+                self.confirm_new_project = false;
+            }
+        }
+
+        if self.rename_page.is_some() {
+            let mut save_name = false;
+            let mut cancel = false;
+            egui::Window::new("Rename page")
+                .id(egui::Id::new("rename_page"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    if let Some((_, _, name)) = self.rename_page.as_mut() {
+                        ui.label("Page name");
+                        let response = ui.text_edit_singleline(name);
+                        response.request_focus();
+                        ui.horizontal(|ui| {
+                            if ui.button("Cancel").clicked() {
+                                cancel = true;
+                            }
+                            if ui.button("Rename").clicked() {
+                                save_name = true;
+                            }
+                        });
+                    }
+                });
+            if save_name {
+                if let Some((drawing_id, page_index, name)) = self.rename_page.take() {
+                    let title = name.trim().to_owned();
+                    if !title.is_empty()
+                        && let Some(page) = self
+                            .project
+                            .drawings
+                            .iter_mut()
+                            .find(|drawing| drawing.id == drawing_id)
+                            .and_then(|drawing| drawing.page_mut(page_index))
+                    {
+                        page.title = title;
+                        self.project.touch();
+                        self.status = "Page renamed.".to_owned();
+                    }
+                }
+            } else if cancel {
+                self.rename_page = None;
+            }
+        }
+    }
+
     fn ensure_page_texture(&mut self, ctx: &egui::Context) {
         let Some(drawing) = self.active_drawing() else {
             self.page_texture = None;
@@ -606,7 +786,7 @@ impl PlanCrawlerApp {
         egui::Panel::top("top_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui.button("New").clicked() {
-                    self.new_project();
+                    self.confirm_new_project = true;
                 }
                 if ui.button("Open project").clicked() {
                     self.open_project_dialog();
@@ -617,6 +797,12 @@ impl PlanCrawlerApp {
                 if ui.button("Import PDF").clicked() {
                     self.import_pdf_dialog();
                 }
+                ui.menu_button("Preferences", |ui| {
+                    ui.label("Quantity display units");
+                    ui.separator();
+                    ui.radio_value(&mut self.unit_system, UnitSystem::Metric, "Metric");
+                    ui.radio_value(&mut self.unit_system, UnitSystem::Imperial, "Imperial");
+                });
                 ui.separator();
                 ui.label(&self.project.name);
                 ui.separator();
@@ -627,61 +813,117 @@ impl PlanCrawlerApp {
 
     fn show_drawings_panel(&mut self, ui: &mut egui::Ui) {
         egui::Panel::left("drawings_panel")
-            .default_size(235.0)
+            .default_size(255.0)
             .resizable(true)
             .show(ui, |ui| {
                 ui.heading("Drawings");
+                ui.checkbox(&mut self.show_page_list, "List PDF pages");
                 ui.separator();
 
-                let drawings: Vec<(Uuid, String, usize)> = self
+                let drawings: Vec<(Uuid, String, usize, Vec<(usize, String)>)> = self
                     .project
                     .drawings
                     .iter()
-                    .map(|drawing| (drawing.id, drawing.title.clone(), drawing.page_count))
+                    .map(|drawing| {
+                        let pages = (0..drawing.page_count)
+                            .map(|page_index| {
+                                let title = drawing
+                                    .page(page_index)
+                                    .map(|page| page.title.trim())
+                                    .filter(|title| !title.is_empty())
+                                    .map(str::to_owned)
+                                    .unwrap_or_else(|| format!("Page {}", page_index + 1));
+                                (page_index, title)
+                            })
+                            .collect();
+                        (drawing.id, drawing.title.clone(), drawing.page_count, pages)
+                    })
                     .collect();
 
-                for (drawing_id, title, page_count) in drawings {
-                    let selected = self.active_drawing_id == Some(drawing_id);
-                    if ui.selectable_label(selected, title).clicked() {
-                        self.active_drawing_id = Some(drawing_id);
-                        self.active_page = 0;
-                        self.page_texture = None;
-                        self.pending_points.clear();
-                        self.selected_measurement_id = None;
-                        self.view_zoom = 1.0;
-                        self.view_offset = Vec2::ZERO;
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    for (drawing_id, title, page_count, pages) in drawings {
+                        let selected_drawing = self.active_drawing_id == Some(drawing_id);
+                        let heading = ui.selectable_label(selected_drawing, &title);
+                        if heading.clicked() {
+                            self.activate_page(drawing_id, 0);
+                        }
+
+                        if self.show_page_list {
+                            ui.indent(("drawing_pages", drawing_id), |ui| {
+                                for (page_index, page_title) in &pages {
+                                    let selected = selected_drawing && self.active_page == *page_index;
+                                    let label = format!("{:02}  {}", page_index + 1, page_title);
+                                    let response = ui.selectable_label(selected, label);
+                                    if response.clicked() {
+                                        self.activate_page(drawing_id, *page_index);
+                                    }
+                                    if response.secondary_clicked() {
+                                        self.activate_page(drawing_id, *page_index);
+                                    }
+                                    response.on_hover_text(
+                                        "Click to open this page. Right-click for page actions.",
+                                    ).context_menu(|ui| {
+                                        ui.label("Takeoff markups");
+                                        if ui.button("Rename").clicked() {
+                                            self.rename_page = Some((
+                                                drawing_id,
+                                                *page_index,
+                                                page_title.clone(),
+                                            ));
+                                            ui.close();
+                                        }
+                                        if ui.button("Copy").clicked() {
+                                            self.activate_page(drawing_id, *page_index);
+                                            self.copy_page_markups(drawing_id, *page_index);
+                                            ui.close();
+                                        }
+                                        if ui
+                                            .add_enabled(
+                                                !self.page_clipboard.is_empty(),
+                                                egui::Button::new("Paste"),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.activate_page(drawing_id, *page_index);
+                                            self.paste_page_markups(drawing_id, *page_index);
+                                            ui.close();
+                                        }
+                                        ui.separator();
+                                        if ui.button("Clear takeoff markups").clicked() {
+                                            self.activate_page(drawing_id, *page_index);
+                                            self.clear_page_markups(drawing_id, *page_index);
+                                            ui.close();
+                                        }
+                                    });
+                                }
+                            });
+                        } else if selected_drawing {
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add_enabled(self.active_page > 0, egui::Button::new("◀"))
+                                    .clicked()
+                                {
+                                    self.activate_page(drawing_id, self.active_page - 1);
+                                }
+                                ui.label(format!(
+                                    "Page {} of {}",
+                                    self.active_page + 1,
+                                    page_count
+                                ));
+                                if ui
+                                    .add_enabled(
+                                        self.active_page + 1 < page_count,
+                                        egui::Button::new("▶"),
+                                    )
+                                    .clicked()
+                                {
+                                    self.activate_page(drawing_id, self.active_page + 1);
+                                }
+                            });
+                        }
+                        ui.add_space(4.0);
                     }
-                    if selected {
-                        ui.horizontal(|ui| {
-                            if ui
-                                .add_enabled(self.active_page > 0, egui::Button::new("◀"))
-                                .clicked()
-                            {
-                                self.active_page -= 1;
-                                self.page_texture = None;
-                                self.pending_points.clear();
-                                self.selected_measurement_id = None;
-                                self.view_zoom = 1.0;
-                                self.view_offset = Vec2::ZERO;
-                            }
-                            ui.label(format!("Page {} of {}", self.active_page + 1, page_count));
-                            if ui
-                                .add_enabled(
-                                    self.active_page + 1 < page_count,
-                                    egui::Button::new("▶"),
-                                )
-                                .clicked()
-                            {
-                                self.active_page += 1;
-                                self.page_texture = None;
-                                self.pending_points.clear();
-                                self.selected_measurement_id = None;
-                                self.view_zoom = 1.0;
-                                self.view_offset = Vec2::ZERO;
-                            }
-                        });
-                    }
-                }
+                });
 
                 if self.project.drawings.is_empty() {
                     ui.label("Import a PDF to add the first drawing.");
@@ -696,26 +938,10 @@ impl PlanCrawlerApp {
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     ui.heading("Takeoff items");
-                    ui.horizontal(|ui| {
-                        ui.label("Units");
-                        egui::ComboBox::from_label("Quantity units")
-                            .selected_text(match self.unit_system {
-                                UnitSystem::Metric => "Metric",
-                                UnitSystem::Imperial => "Imperial",
-                            })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.unit_system,
-                                    UnitSystem::Metric,
-                                    "Metric",
-                                );
-                                ui.selectable_value(
-                                    &mut self.unit_system,
-                                    UnitSystem::Imperial,
-                                    "Imperial",
-                                );
-                            });
-                    });
+                    ui.small(format!(
+                        "Display units: {} (Preferences)",
+                        self.unit_system.label()
+                    ));
 
                     for row in self.project.schedule() {
                         let selected = self.active_item_id == Some(row.item_id);
@@ -786,13 +1012,13 @@ impl PlanCrawlerApp {
                         self.add_item();
                     }
 
-                    if let Some(item_id) = self.active_item_id {
-                        if let Some(item) = self
+                    if let Some(item_id) = self.active_item_id
+                        && let Some(item) = self
                             .project
                             .takeoff_items
                             .iter_mut()
                             .find(|item| item.id == item_id)
-                        {
+                    {
                             ui.separator();
                             ui.label(format!("Selected: {}", item.name));
                             let waste_changed = ui
@@ -909,8 +1135,7 @@ impl PlanCrawlerApp {
                 let source_height = source_size[1].max(1) as f32;
                 let fit_scale = (available.x / source_width)
                     .min(available.y / source_height)
-                    .min(1.0)
-                    .max(0.05);
+                    .clamp(0.05, 1.0);
                 let display_size = Vec2::new(
                     source_width * fit_scale * self.view_zoom,
                     source_height * fit_scale * self.view_zoom,
@@ -931,23 +1156,22 @@ impl PlanCrawlerApp {
                     self.view_offset += ctx.input(|input| input.pointer.delta());
                 }
 
-                if response.clicked() {
-                    if let Some(position) = response.interact_pointer_pos() {
-                        if image_rect.contains(position) {
-                            let point = Point2D::new(
-                                ((position.x - image_rect.left()) / image_rect.width()
-                                    * source_width) as f64,
-                                ((position.y - image_rect.top()) / image_rect.height()
-                                    * source_height) as f64,
-                            );
+                if response.clicked()
+                    && let Some(position) = response.interact_pointer_pos()
+                    && image_rect.contains(position)
+                {
+                    let point = Point2D::new(
+                        ((position.x - image_rect.left()) / image_rect.width() * source_width)
+                            as f64,
+                        ((position.y - image_rect.top()) / image_rect.height() * source_height)
+                            as f64,
+                    );
 
-                            if self.mode == ToolMode::Select {
-                                let screen_scale = image_rect.width() / source_width;
-                                self.select_measurement_at(point, 12.0 / screen_scale as f64);
-                            } else {
-                                self.handle_page_click(point);
-                            }
-                        }
+                    if self.mode == ToolMode::Select {
+                        let screen_scale = image_rect.width() / source_width;
+                        self.select_measurement_at(point, 12.0 / screen_scale as f64);
+                    } else {
+                        self.handle_page_click(point);
                     }
                 }
 
@@ -1048,10 +1272,12 @@ impl PlanCrawlerApp {
 
 impl eframe::App for PlanCrawlerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         self.show_top_bar(ui);
         self.show_drawings_panel(ui);
         self.show_takeoff_panel(ui);
         self.show_canvas(ui);
+        self.show_dialogs(&ctx);
     }
 }
 

@@ -58,6 +58,9 @@ impl PageScale {
 pub struct PlanPage {
     /// Zero-based PDF page index.
     pub page_index: usize,
+    /// User-editable display name for the page.
+    #[serde(default)]
+    pub title: String,
     pub scale: Option<PageScale>,
 }
 
@@ -65,6 +68,7 @@ impl PlanPage {
     pub fn new(page_index: usize) -> Self {
         Self {
             page_index,
+            title: format!("Page {}", page_index + 1),
             scale: None,
         }
     }

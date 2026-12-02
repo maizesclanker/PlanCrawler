@@ -6,8 +6,9 @@ use std::{
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2};
 use pdfium_render::prelude::*;
 use plancrawler_core::{
-    Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup, PageMarkupGeometry,
-    PageScale, Point2D, Project, TakeoffItem, TakeoffKind, load_project, save_project,
+    Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
+    PageMarkupGeometry, PageScale, Point2D, Project, TakeoffItem, TakeoffKind, load_project,
+    save_project,
 };
 use uuid::Uuid;
 
@@ -608,7 +609,12 @@ impl PlanCrawlerApp {
         };
 
         let mut measurement = Measurement::new(drawing_id, self.active_page, item_id, geometry);
-        if let Some(item) = self.project.takeoff_items.iter().find(|item| item.id == item_id) {
+        if let Some(item) = self
+            .project
+            .takeoff_items
+            .iter()
+            .find(|item| item.id == item_id)
+        {
             measurement.style.line_color = Some(item.color);
         }
         self.project.add_measurement(measurement.clone());
@@ -2252,8 +2258,17 @@ impl PlanCrawlerApp {
         let selected_measurement = self.selected_measurement_id;
         let selected_markup = self.selected_markup_id;
         if let Some(id) = selected_measurement {
-            if let Some(before) = self.project.measurements.iter().find(|m| m.id == id).cloned() {
-                let fallback = self.project.takeoff_items.iter()
+            if let Some(before) = self
+                .project
+                .measurements
+                .iter()
+                .find(|m| m.id == id)
+                .cloned()
+            {
+                let fallback = self
+                    .project
+                    .takeoff_items
+                    .iter()
                     .find(|item| item.id == before.takeoff_item_id)
                     .map(|item| item.color)
                     .unwrap_or([40, 160, 220]);
@@ -2264,7 +2279,8 @@ impl PlanCrawlerApp {
                 edit_object_style(ui, &mut after.style, fallback);
                 if after.style != before.style {
                     self.replace_measurement(after.clone());
-                    self.undo_stack.push(ProjectHistory::MeasurementEdited { before, after });
+                    self.undo_stack
+                        .push(ProjectHistory::MeasurementEdited { before, after });
                     self.redo_stack.clear();
                 }
                 return;
@@ -2283,7 +2299,8 @@ impl PlanCrawlerApp {
                     }
                     after.stroke_width = after.style.line_weight;
                     self.replace_markup(after.clone());
-                    self.undo_stack.push(ProjectHistory::MarkupEdited { before, after });
+                    self.undo_stack
+                        .push(ProjectHistory::MarkupEdited { before, after });
                     self.redo_stack.clear();
                 }
                 return;
@@ -3148,8 +3165,19 @@ impl PlanCrawlerApp {
         {
             let selected = self.selected_markup_id == Some(markup.id);
             let rgb = markup.style.line_color.unwrap_or(markup.color);
-            let color = if selected { Color32::YELLOW } else { styled_color(rgb, markup.style.line_opacity) };
-            let stroke = Stroke::new(if selected { 4.0 } else { markup.style.line_weight.max(0.5) }, color);
+            let color = if selected {
+                Color32::YELLOW
+            } else {
+                styled_color(rgb, markup.style.line_opacity)
+            };
+            let stroke = Stroke::new(
+                if selected {
+                    4.0
+                } else {
+                    markup.style.line_weight.max(0.5)
+                },
+                color,
+            );
             match &markup.geometry {
                 PageMarkupGeometry::Pen { points } => {
                     let screen: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
@@ -3201,7 +3229,9 @@ impl PlanCrawlerApp {
             return;
         };
         let to_screen = |point: Point2D| page_point_to_screen(point, rect, source_size);
-        let item_colors: HashMap<Uuid, [u8; 3]> = self.project.takeoff_items
+        let item_colors: HashMap<Uuid, [u8; 3]> = self
+            .project
+            .takeoff_items
             .iter()
             .map(|item| (item.id, item.color))
             .collect();
@@ -3215,16 +3245,39 @@ impl PlanCrawlerApp {
                 .unwrap_or([40, 160, 220]);
             let selected = self.selected_measurement_id == Some(measurement.id);
             let rgb = measurement.style.line_color.unwrap_or(fallback_color);
-            let color = if selected { Color32::YELLOW } else { styled_color(rgb, measurement.style.line_opacity) };
-            let stroke = Stroke::new(if selected { 4.0 } else { measurement.style.line_weight.max(0.5) }, color);
+            let color = if selected {
+                Color32::YELLOW
+            } else {
+                styled_color(rgb, measurement.style.line_opacity)
+            };
+            let stroke = Stroke::new(
+                if selected {
+                    4.0
+                } else {
+                    measurement.style.line_weight.max(0.5)
+                },
+                color,
+            );
 
             match &measurement.geometry {
                 MeasurementGeometry::Line { start, end } => {
-                    paint_styled_path(painter, &[to_screen(*start), to_screen(*end)], false, stroke, measurement.style.line_type);
+                    paint_styled_path(
+                        painter,
+                        &[to_screen(*start), to_screen(*end)],
+                        false,
+                        stroke,
+                        measurement.style.line_type,
+                    );
                 }
                 MeasurementGeometry::Polyline { points } => {
                     let screen_points: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
-                    paint_styled_path(painter, &screen_points, false, stroke, measurement.style.line_type);
+                    paint_styled_path(
+                        painter,
+                        &screen_points,
+                        false,
+                        stroke,
+                        measurement.style.line_type,
+                    );
                 }
                 MeasurementGeometry::Polygon { points } => {
                     let screen_points: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
@@ -3236,7 +3289,13 @@ impl PlanCrawlerApp {
                                 Stroke::NONE,
                             ));
                         }
-                        paint_styled_path(painter, &screen_points, true, stroke, measurement.style.line_type);
+                        paint_styled_path(
+                            painter,
+                            &screen_points,
+                            true,
+                            stroke,
+                            measurement.style.line_type,
+                        );
                     }
                 }
                 MeasurementGeometry::Count { position } => {
@@ -3336,7 +3395,12 @@ fn edit_object_style(ui: &mut egui::Ui, style: &mut ObjectStyle, fallback: [u8; 
 }
 
 fn styled_color(rgb: [u8; 3], opacity: u8) -> Color32 {
-    Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], ((u16::from(opacity) * 255) / 100) as u8)
+    Color32::from_rgba_unmultiplied(
+        rgb[0],
+        rgb[1],
+        rgb[2],
+        ((u16::from(opacity) * 255) / 100) as u8,
+    )
 }
 
 fn paint_styled_path(
@@ -3346,7 +3410,9 @@ fn paint_styled_path(
     stroke: Stroke,
     line_type: LineType,
 ) {
-    if points.len() < 2 { return; }
+    if points.len() < 2 {
+        return;
+    }
     if line_type == LineType::Solid {
         if closed {
             painter.add(egui::Shape::closed_line(points.to_vec(), stroke));
@@ -3355,7 +3421,11 @@ fn paint_styled_path(
         }
         return;
     }
-    let segment_count = if closed { points.len() } else { points.len() - 1 };
+    let segment_count = if closed {
+        points.len()
+    } else {
+        points.len() - 1
+    };
     let dash = (stroke.width * 4.0).max(5.0);
     let gap = (stroke.width * 2.5).max(3.0);
     for index in 0..segment_count {
@@ -3363,14 +3433,30 @@ fn paint_styled_path(
         let b = points[(index + 1) % points.len()];
         let delta = b - a;
         let length = delta.length();
-        if length <= f32::EPSILON { continue; }
+        if length <= f32::EPSILON {
+            continue;
+        }
         let direction = delta / length;
-        let step = if line_type == LineType::Dotted { gap } else { dash + gap };
+        let step = if line_type == LineType::Dotted {
+            gap
+        } else {
+            dash + gap
+        };
         let mut offset = 0.0;
         while offset < length {
-            let end = (offset + if line_type == LineType::Dotted { 0.0 } else { dash }).min(length);
+            let end = (offset
+                + if line_type == LineType::Dotted {
+                    0.0
+                } else {
+                    dash
+                })
+            .min(length);
             if line_type == LineType::Dotted {
-                painter.circle_filled(a + direction * offset, (stroke.width * 0.5).max(1.0), stroke.color);
+                painter.circle_filled(
+                    a + direction * offset,
+                    (stroke.width * 0.5).max(1.0),
+                    stroke.color,
+                );
             } else if end > offset {
                 painter.line_segment([a + direction * offset, a + direction * end], stroke);
             }

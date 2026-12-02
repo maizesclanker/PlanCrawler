@@ -397,7 +397,8 @@ impl Project {
             .iter()
             .flat_map(|drawing| {
                 drawing.pages.iter().filter_map(move |page| {
-                    page.scale.map(|scale| ((drawing.id, page.page_index), scale))
+                    page.scale
+                        .map(|scale| ((drawing.id, page.page_index), scale))
                 })
             })
             .collect();
@@ -466,8 +467,7 @@ mod tests {
         assert_eq!(style, ObjectStyle::default());
 
         let mut project = Project::new("Style migration");
-        let drawing_id =
-            project.add_drawing(Drawing::new("Sheet".into(), "sheet.pdf".into(), 1));
+        let drawing_id = project.add_drawing(Drawing::new("Sheet".into(), "sheet.pdf".into(), 1));
         let item_id = project.add_takeoff_item(TakeoffItem::new("Concrete", TakeoffKind::Area));
         project.add_measurement(Measurement::new(
             drawing_id,

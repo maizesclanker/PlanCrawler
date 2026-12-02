@@ -2,7 +2,7 @@
 
 ## Organize the right-side workspace
 
-The right-side workspace groups **Takeoff Items** and **Properties** into one tabbed dock. Select a tab to switch its contents. Drag a tab onto another tab to change the tab order. Use **Float** to move the active panel into a separate movable window within the application; choose **Dock** in that window (or close it) to return it to the right-side dock. The dock can be resized independently of the drawing canvas.
+The right-side workspace groups **Takeoff Items** and **Properties** into one tabbed dock. Select a tab to switch its contents. Drag a tab onto another tab to change the tab order. Use **Float** to detach the active panel into its own native operating-system window. That window can be moved, resized, minimized, maximized, and placed on another monitor independently of the PlanCrawler main window. Choose **Dock** in the floating window (or close it) to return it to the right-side dock. The dock can be resized independently of the drawing canvas.
 
 
 ## Import and review a drawing

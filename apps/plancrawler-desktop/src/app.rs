@@ -2435,24 +2435,52 @@ impl PlanCrawlerApp {
         let mut redock = Vec::new();
 
         for tab in floating {
-            let mut open = true;
-            let mut should_dock = false;
-            egui::Window::new(tab.title())
-                .id(egui::Id::new(("right_dock_floating_panel", tab)))
-                .open(&mut open)
-                .default_size(Vec2::new(320.0, 480.0))
-                .show(ctx, |ui| {
-                    if ui.button("Dock").clicked() {
-                        should_dock = true;
-                    }
-                    ui.separator();
-                    match tab {
-                        RightDockTab::TakeoffItems => self.show_takeoff_panel_contents(ui),
-                        RightDockTab::Properties => self.show_properties_panel_contents(ui),
-                    }
-                });
+            let viewport_id = egui::ViewportId::from_hash_of(("plancrawler_floating_panel", tab));
+            let builder = egui::ViewportBuilder::default()
+                .with_title(format!("PlanCrawler — {}", tab.title()))
+                .with_inner_size([360.0, 560.0])
+                .with_min_inner_size([280.0, 240.0])
+                .with_resizable(true);
 
-            if should_dock || !open {
+            let should_dock = ctx.show_viewport_immediate(
+                viewport_id,
+                builder,
+                |ui, viewport_class| {
+                    let mut dock_requested = false;
+                    let close_requested = ui.input(|input| input.viewport().close_requested());
+
+                    let mut show_contents = |ui: &mut egui::Ui| {
+                        ui.horizontal(|ui| {
+                            ui.heading(tab.title());
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui.button("Dock").clicked() {
+                                        dock_requested = true;
+                                    }
+                                },
+                            );
+                        });
+                        ui.separator();
+                        match tab {
+                            RightDockTab::TakeoffItems => self.show_takeoff_panel_contents(ui),
+                            RightDockTab::Properties => self.show_properties_panel_contents(ui),
+                        }
+                    };
+
+                    if viewport_class == egui::ViewportClass::EmbeddedWindow {
+                        egui::Window::new(tab.title())
+                            .id(egui::Id::new(("embedded_floating_panel", tab)))
+                            .show(ui.ctx(), |ui| show_contents(ui));
+                    } else {
+                        egui::CentralPanel::default().show(ui.ctx(), |ui| show_contents(ui));
+                    }
+
+                    dock_requested || close_requested
+                },
+            );
+
+            if should_dock {
                 redock.push(tab);
             }
         }

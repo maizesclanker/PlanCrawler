@@ -19,7 +19,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - File and Edit menus for project save/open/import, takeoff CSV export, undo/redo, and selected-object cut/copy/paste.
 - Metric and imperial quantity display (SI values remain the stored calculation basis).
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
-- A unified right-side dock for Takeoff Items and Properties, with draggable tab ordering and floating panels that can be docked again.
+- A unified right-side dock for Takeoff Items and Properties, with draggable tab ordering and independently movable native OS windows that can be docked again.
 - JSON project files that retain drawing references, calibration, takeoff items, and measurements.
 - A separate AI-provider crate with an OpenAI Responses API adapter. It accepts page images and returns typed, reviewable takeoff proposals; it does not silently write measurements into a bid.
 - Persistent drawing annotations (pen and revision clouds) kept separate from calculated takeoff quantities.

@@ -2257,14 +2257,14 @@ impl PlanCrawlerApp {
     fn show_object_style_editor(&mut self, ui: &mut egui::Ui) {
         let selected_measurement = self.selected_measurement_id;
         let selected_markup = self.selected_markup_id;
-        if let Some(id) = selected_measurement {
-            if let Some(before) = self
+        if let Some(id) = selected_measurement
+            && let Some(before) = self
                 .project
                 .measurements
                 .iter()
                 .find(|m| m.id == id)
                 .cloned()
-            {
+        {
                 let fallback = self
                     .project
                     .takeoff_items
@@ -2286,17 +2286,16 @@ impl PlanCrawlerApp {
                 return;
             }
         }
-        if let Some(id) = selected_markup {
-            if let Some(before) = self.project.markups.iter().find(|m| m.id == id).cloned() {
+        if let Some(id) = selected_markup
+            && let Some(before) = self.project.markups.iter().find(|m| m.id == id).cloned()
+        {
                 let mut after = before.clone();
                 ui.separator();
                 ui.heading("Object appearance");
                 ui.small("Applies only to the selected markup.");
                 edit_object_style(ui, &mut after.style, before.color);
                 if after.style != before.style {
-                    if let Some(color) = after.style.line_color {
-                        after.color = color;
-                    }
+                    after.color = after.style.line_color.unwrap_or(after.color);
                     after.stroke_width = after.style.line_weight;
                     self.replace_markup(after.clone());
                     self.undo_stack
@@ -3300,8 +3299,13 @@ impl PlanCrawlerApp {
                 }
                 MeasurementGeometry::Count { position } => {
                     let center = to_screen(*position);
-                    painter.circle_filled(center, 5.0, color);
-                    painter.circle_stroke(center, 8.0, Stroke::new(1.5, Color32::WHITE));
+                    let marker_fill = measurement
+                        .style
+                        .fill_color
+                        .map(|fill| styled_color(fill, measurement.style.fill_opacity))
+                        .unwrap_or(color);
+                    painter.circle_filled(center, 5.0, marker_fill);
+                    painter.circle_stroke(center, 8.0, stroke);
                 }
             }
             if selected {

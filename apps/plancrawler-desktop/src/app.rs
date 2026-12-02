@@ -294,19 +294,9 @@ impl PlanCrawlerApp {
             .active_drawing()
             .and_then(|drawing| drawing.page(self.active_page))
             .and_then(|page| page.scale)
-            .map(|scale| {
-                (
-                    scale.meters_per_pixel_x(),
-                    scale.meters_per_pixel_y(),
-                )
-            })
+            .map(|scale| (scale.meters_per_pixel_x(), scale.meters_per_pixel_y()))
             .unwrap_or((1.0, 1.0));
-        snap_point_to_45_degrees(
-            origin,
-            point,
-            meters_per_pixel_x,
-            meters_per_pixel_y,
-        )
+        snap_point_to_45_degrees(origin, point, meters_per_pixel_x, meters_per_pixel_y)
     }
 
     pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
@@ -761,8 +751,7 @@ impl PlanCrawlerApp {
             .measurements
             .iter()
             .filter(|measurement| {
-                measurement.drawing_id == drawing_id
-                    && measurement.page_index == self.active_page
+                measurement.drawing_id == drawing_id && measurement.page_index == self.active_page
             })
             .map(|measurement| {
                 (
@@ -814,11 +803,7 @@ impl PlanCrawlerApp {
                     .iter()
                     .find(|measurement| measurement.id == id)
                     .and_then(|measurement| {
-                        nearest_measurement_vertex(
-                            &measurement.geometry,
-                            point,
-                            tolerance_pixels,
-                        )
+                        nearest_measurement_vertex(&measurement.geometry, point, tolerance_pixels)
                     })
                     .map(|(index, _)| index);
                 self.status =
@@ -947,7 +932,7 @@ impl PlanCrawlerApp {
                 {
                     self.project.touch();
                     self.undo_stack
-                .push(ProjectHistory::MeasurementEdited { before, after });
+                        .push(ProjectHistory::MeasurementEdited { before, after });
                     self.redo_stack.clear();
                     self.status = "Takeoff element updated. Undo is available.".to_owned();
                 }
@@ -963,7 +948,7 @@ impl PlanCrawlerApp {
                 {
                     self.project.touch();
                     self.undo_stack
-                .push(ProjectHistory::MarkupEdited { before, after });
+                        .push(ProjectHistory::MarkupEdited { before, after });
                     self.redo_stack.clear();
                     self.status = "Drawing markup updated. Undo is available.".to_owned();
                 }
@@ -1010,13 +995,7 @@ impl PlanCrawlerApp {
             self.add_vector_point_mode = false;
             self.status = "Vector point added. Drag the highlighted point to adjust it.".to_owned();
         } else if let Some(id) = self.selected_markup_id {
-            let Some(before) = self
-                .project
-                .markups
-                .iter()
-                .find(|m| m.id == id)
-                .cloned()
-            else {
+            let Some(before) = self.project.markups.iter().find(|m| m.id == id).cloned() else {
                 return;
             };
             let mut after = before.clone();
@@ -1044,7 +1023,13 @@ impl PlanCrawlerApp {
             return;
         };
         if let Some(id) = self.selected_measurement_id {
-            let Some(before) = self.project.measurements.iter().find(|m| m.id == id).cloned() else {
+            let Some(before) = self
+                .project
+                .measurements
+                .iter()
+                .find(|m| m.id == id)
+                .cloned()
+            else {
                 return;
             };
             let mut after = before.clone();
@@ -1134,9 +1119,7 @@ impl PlanCrawlerApp {
                 .iter()
                 .find(|markup| markup.id == id)
                 .is_some_and(|markup| match &markup.geometry {
-                    PageMarkupGeometry::Pen { points } => {
-                        points.len() > 2 && index < points.len()
-                    }
+                    PageMarkupGeometry::Pen { points } => points.len() > 2 && index < points.len(),
                     PageMarkupGeometry::RevisionCloud { .. } => false,
                 });
         }
@@ -1146,7 +1129,8 @@ impl PlanCrawlerApp {
     fn delete_selected_measurement(&mut self) {
         if let Some(id) = self.selected_measurement_id {
             if let Some(measurement) = self.remove_measurement_by_id(id) {
-                self.undo_stack.push(ProjectHistory::MeasurementRemoved(measurement));
+                self.undo_stack
+                    .push(ProjectHistory::MeasurementRemoved(measurement));
                 self.redo_stack.clear();
                 self.selected_measurement_id = None;
                 self.selected_vertex = None;
@@ -1236,14 +1220,16 @@ impl PlanCrawlerApp {
                 markup.page_index = self.active_page;
                 translate_markup_geometry(&mut markup.geometry, offset);
                 self.project.add_markup(markup.clone());
-                self.undo_stack.push(ProjectHistory::MarkupAdded(markup.clone()));
+                self.undo_stack
+                    .push(ProjectHistory::MarkupAdded(markup.clone()));
                 self.selected_markup_id = Some(markup.id);
                 self.selected_measurement_id = None;
             }
         }
         self.selected_vertex = None;
         self.redo_stack.clear();
-        self.status = "Element pasted with a small page-space offset. Undo is available.".to_owned();
+        self.status =
+            "Element pasted with a small page-space offset. Undo is available.".to_owned();
     }
 
     fn undo(&mut self) {
@@ -3058,12 +3044,8 @@ impl PlanCrawlerApp {
             }
             ToolMode::Length | ToolMode::Area | ToolMode::Perimeter => {
                 if !self.pending_points.is_empty() {
-                    let mut points: Vec<Pos2> = self
-                        .pending_points
-                        .iter()
-                        .copied()
-                        .map(to_screen)
-                        .collect();
+                    let mut points: Vec<Pos2> =
+                        self.pending_points.iter().copied().map(to_screen).collect();
                     points.push(cursor_screen);
                     for point in points.iter().take(points.len().saturating_sub(1)) {
                         painter.circle_filled(*point, 3.5, Color32::YELLOW);
@@ -3142,11 +3124,7 @@ impl PlanCrawlerApp {
                         Color32::WHITE
                     };
                     painter.circle_filled(to_screen(*point), 6.0, handle_color);
-                    painter.circle_stroke(
-                        to_screen(*point),
-                        6.0,
-                        Stroke::new(1.5, Color32::BLACK),
-                    );
+                    painter.circle_stroke(to_screen(*point), 6.0, Stroke::new(1.5, Color32::BLACK));
                 }
             }
         }
@@ -3286,10 +3264,10 @@ fn snap_point_to_45_degrees(
 
 fn screen_point_to_page(position: Pos2, image_rect: Rect, source_size: [usize; 2]) -> Point2D {
     Point2D::new(
-        ((position.x - image_rect.left()) / image_rect.width()
-            * source_size[0].max(1) as f32) as f64,
-        ((position.y - image_rect.top()) / image_rect.height()
-            * source_size[1].max(1) as f32) as f64,
+        ((position.x - image_rect.left()) / image_rect.width() * source_size[0].max(1) as f32)
+            as f64,
+        ((position.y - image_rect.top()) / image_rect.height() * source_size[1].max(1) as f32)
+            as f64,
     )
 }
 
@@ -3346,11 +3324,7 @@ fn append_cloud_side(points: &mut Vec<Pos2>, start: Pos2, end: Pos2, outward: Ve
 }
 
 fn csv_escape_field(value: &str) -> String {
-    if value.contains(',')
-        || value.contains('"')
-        || value.contains('\n')
-        || value.contains('\r')
-    {
+    if value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r') {
         format!("\"{}\"", value.replace('"', "\"\""))
     } else {
         value.to_owned()
@@ -3379,7 +3353,7 @@ fn measurement_distance_pixels(geometry: &MeasurementGeometry, point: Point2D) -
             } else {
                 path_distance(point, points, true)
             }
-        },
+        }
         MeasurementGeometry::Count { position } => point.distance_to(*position),
     }
 }
@@ -3508,7 +3482,9 @@ fn insert_point_into_path(
     if closed && points.len() >= 3 {
         let index = points.len() - 1;
         let first = points[0];
-        let last = *points.last().expect("closed path has at least three points");
+        let last = *points
+            .last()
+            .expect("closed path has at least three points");
         let distance = distance_to_segment(point, last, first);
         if best.is_none_or(|(_, best_distance)| distance < best_distance) {
             best = Some((index, distance));
@@ -3652,9 +3628,7 @@ fn translate_markup_geometry(geometry: &mut PageMarkupGeometry, delta: Point2D) 
 
 fn markup_distance_pixels(geometry: &PageMarkupGeometry, point: Point2D) -> f64 {
     match geometry {
-        PageMarkupGeometry::Pen { points } if points.len() == 1 => {
-            point.distance_to(points[0])
-        }
+        PageMarkupGeometry::Pen { points } if points.len() == 1 => point.distance_to(points[0]),
         PageMarkupGeometry::Pen { points } => path_distance(point, points, false),
         PageMarkupGeometry::RevisionCloud { bounds } => {
             if point.x >= bounds.min.x
@@ -3679,8 +3653,7 @@ fn point_in_polygon(point: Point2D, points: &[Point2D]) -> bool {
     for current in points.iter().copied() {
         let crosses = (current.y > point.y) != (previous.y > point.y)
             && point.x
-                < (previous.x - current.x) * (point.y - current.y)
-                    / (previous.y - current.y)
+                < (previous.x - current.x) * (point.y - current.y) / (previous.y - current.y)
                     + current.x;
         if crosses {
             inside = !inside;
@@ -3743,39 +3716,18 @@ mod tests {
     #[test]
     fn shift_snapping_constrains_segments_to_45_degree_increments() {
         let origin = Point2D::new(10.0, 10.0);
-        let horizontal = snap_point_to_45_degrees(
-            origin,
-            Point2D::new(90.0, 20.0),
-            1.0,
-            1.0,
-        );
+        let horizontal = snap_point_to_45_degrees(origin, Point2D::new(90.0, 20.0), 1.0, 1.0);
         assert!((horizontal.y - origin.y).abs() < 1e-9);
 
-        let diagonal = snap_point_to_45_degrees(
-            origin,
-            Point2D::new(80.0, 80.0),
-            1.0,
-            1.0,
-        );
+        let diagonal = snap_point_to_45_degrees(origin, Point2D::new(80.0, 80.0), 1.0, 1.0);
         assert!(((diagonal.x - origin.x) - (diagonal.y - origin.y)).abs() < 1e-9);
 
-        let vertical = snap_point_to_45_degrees(
-            origin,
-            Point2D::new(20.0, 95.0),
-            1.0,
-            1.0,
-        );
+        let vertical = snap_point_to_45_degrees(origin, Point2D::new(20.0, 95.0), 1.0, 1.0);
         assert!((vertical.x - origin.x).abs() < 1e-9);
 
-        let anisotropic = snap_point_to_45_degrees(
-            origin,
-            Point2D::new(90.0, 40.0),
-            0.1,
-            0.2,
-        );
+        let anisotropic = snap_point_to_45_degrees(origin, Point2D::new(90.0, 40.0), 0.1, 0.2);
         assert!(
-            (((anisotropic.x - origin.x) * 0.1) - ((anisotropic.y - origin.y) * 0.2)).abs()
-                < 1e-9
+            (((anisotropic.x - origin.x) * 0.1) - ((anisotropic.y - origin.y) * 0.2)).abs() < 1e-9
         );
     }
 
@@ -3800,7 +3752,10 @@ mod tests {
     #[test]
     fn csv_fields_quote_delimiters_quotes_and_newlines() {
         assert_eq!(csv_escape_field("Concrete"), "Concrete");
-        assert_eq!(csv_escape_field("Concrete, 3000 PSI"), "\"Concrete, 3000 PSI\"");
+        assert_eq!(
+            csv_escape_field("Concrete, 3000 PSI"),
+            "\"Concrete, 3000 PSI\""
+        );
         assert_eq!(csv_escape_field("Curb \"A\""), "\"Curb \"\"A\"\"\"");
     }
 
@@ -3878,10 +3833,7 @@ mod tests {
             points: vec![Point2D::new(12.0, 18.0)],
         };
         assert_eq!(markup_distance_pixels(&dot, Point2D::new(12.0, 18.0)), 0.0);
-        assert_eq!(
-            markup_distance_pixels(&dot, Point2D::new(15.0, 22.0)),
-            5.0
-        );
+        assert_eq!(markup_distance_pixels(&dot, Point2D::new(15.0, 22.0)), 5.0);
     }
 
     #[test]
@@ -3892,7 +3844,10 @@ mod tests {
                 Point2D::new(110.0, 120.0),
             ),
         };
-        assert_eq!(markup_distance_pixels(&cloud, Point2D::new(60.0, 70.0)), 0.0);
+        assert_eq!(
+            markup_distance_pixels(&cloud, Point2D::new(60.0, 70.0)),
+            0.0
+        );
         assert_eq!(
             nearest_markup_vertex(&cloud, Point2D::new(10.0, 20.0), 0.01).map(|value| value.0),
             Some(0)

@@ -714,21 +714,21 @@ impl PlanCrawlerApp {
                         });
                     }
                 });
-            if save_name {
-                if let Some((drawing_id, page_index, name)) = self.rename_page.take() {
-                    let title = name.trim().to_owned();
-                    if !title.is_empty()
-                        && let Some(page) = self
-                            .project
-                            .drawings
-                            .iter_mut()
-                            .find(|drawing| drawing.id == drawing_id)
-                            .and_then(|drawing| drawing.page_mut(page_index))
-                    {
-                        page.title = title;
-                        self.project.touch();
-                        self.status = "Page renamed.".to_owned();
-                    }
+            if save_name
+                && let Some((drawing_id, page_index, name)) = self.rename_page.take()
+            {
+                let title = name.trim().to_owned();
+                if !title.is_empty()
+                    && let Some(page) = self
+                        .project
+                        .drawings
+                        .iter_mut()
+                        .find(|drawing| drawing.id == drawing_id)
+                        .and_then(|drawing| drawing.page_mut(page_index))
+                {
+                    page.title = title;
+                    self.project.touch();
+                    self.status = "Page renamed.".to_owned();
                 }
             } else if cancel {
                 self.rename_page = None;
@@ -1049,7 +1049,6 @@ impl PlanCrawlerApp {
                             if waste_changed || depth_changed {
                                 self.project.touch();
                             }
-                        }
                     }
 
                     ui.separator();

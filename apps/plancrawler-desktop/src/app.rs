@@ -183,12 +183,37 @@ impl UnitSystem {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SelectedElement {
+    Measurement(Uuid),
+    Markup(Uuid),
+}
+
+#[derive(Clone)]
+enum DragState {
+    Pan,
+    Measurement {
+        id: Uuid,
+        vertex_index: Option<usize>,
+        before: Measurement,
+        last_point: Point2D,
+    },
+    Markup {
+        id: Uuid,
+        vertex_index: Option<usize>,
+        before: PageMarkup,
+        last_point: Point2D,
+    },
+}
+
 #[derive(Clone)]
 enum ProjectHistory {
     MeasurementAdded(Measurement),
     MeasurementRemoved(Measurement),
+    MeasurementEdited { before: Measurement, after: Measurement },
     MarkupAdded(PageMarkup),
     MarkupRemoved(PageMarkup),
+    MarkupEdited { before: PageMarkup, after: PageMarkup },
 }
 
 struct TextureCache {
@@ -204,6 +229,10 @@ pub struct PlanCrawlerApp {
     active_page: usize,
     active_item_id: Option<Uuid>,
     selected_measurement_id: Option<Uuid>,
+    selected_markup_id: Option<Uuid>,
+    selected_vertex: Option<usize>,
+    add_vector_point_mode: bool,
+    active_drag: Option<DragState>,
     mode: ToolMode,
     pending_points: Vec<Point2D>,
     calibration_distance_m: f64,
@@ -243,6 +272,10 @@ impl PlanCrawlerApp {
             active_page: 0,
             active_item_id: None,
             selected_measurement_id: None,
+            selected_markup_id: None,
+            selected_vertex: None,
+            add_vector_point_mode: false,
+            active_drag: None,
             mode: ToolMode::Select,
             pending_points: Vec::new(),
             calibration_distance_m: 10.0,
@@ -298,6 +331,10 @@ impl PlanCrawlerApp {
         self.active_page = 0;
         self.active_item_id = None;
         self.selected_measurement_id = None;
+        self.selected_markup_id = None;
+        self.selected_vertex = None;
+        self.add_vector_point_mode = false;
+        self.active_drag = None;
         self.pending_points.clear();
         self.page_texture = None;
         self.page_thumbnail_cache.clear();
@@ -339,6 +376,10 @@ impl PlanCrawlerApp {
                 self.markup_clipboard.clear();
                 self.markup_drag_active = false;
                 self.selected_measurement_id = None;
+                self.selected_markup_id = None;
+                self.selected_vertex = None;
+                self.add_vector_point_mode = false;
+                self.active_drag = None;
                 self.page_texture = None;
                 self.page_thumbnail_cache.clear();
                 self.view_zoom = 1.0;
@@ -434,6 +475,9 @@ impl PlanCrawlerApp {
         self.page_texture = None;
         self.pending_points.clear();
         self.selected_measurement_id = None;
+        self.selected_markup_id = None;
+        self.selected_vertex = None;
+        self.active_drag = None;
         self.view_zoom = 1.0;
         self.view_offset = Vec2::ZERO;
         self.status = format!("Imported PDF with {page_count} page(s). Calibrate the active page.");
@@ -594,20 +638,334 @@ impl PlanCrawlerApp {
         Some(removed)
     }
 
-    fn delete_selected_measurement(&mut self) {
-        let Some(id) = self.selected_measurement_id else {
-            self.status = "Select a measurement before deleting it.".to_owned();
+
+    fn replace_measurement(&mut self, value: Measurement) {
+        if let Some(slot) = self
+            .project
+            .measurements
+            .iter_mut()
+            .find(|measurement| measurement.id == value.id)
+        {
+            *slot = value;
+            self.project.touch();
+        }
+    }
+
+    fn replace_markup(&mut self, value: PageMarkup) {
+        if let Some(slot) = self
+            .project
+            .markups
+            .iter_mut()
+            .find(|markup| markup.id == value.id)
+        {
+            *slot = value;
+            self.project.touch();
+        }
+    }
+
+    fn select_element_at(
+        &mut self,
+        point: Point2D,
+        tolerance_pixels: f64,
+    ) -> Option<SelectedElement> {
+        let Some(drawing_id) = self.active_drawing_id else {
+            self.selected_measurement_id = None;
+            self.selected_markup_id = None;
+            self.selected_vertex = None;
+            return None;
+        };
+
+        let measurement_hit = self
+            .project
+            .measurements
+            .iter()
+            .filter(|measurement| {
+                measurement.drawing_id == drawing_id
+                    && measurement.page_index == self.active_page
+            })
+            .map(|measurement| {
+                (
+                    SelectedElement::Measurement(measurement.id),
+                    measurement_distance_pixels(&measurement.geometry, point),
+                )
+            })
+            .filter(|(_, distance)| *distance <= tolerance_pixels)
+            .min_by(|left, right| left.1.total_cmp(&right.1));
+
+        let markup_hit = self
+            .project
+            .markups
+            .iter()
+            .filter(|markup| {
+                markup.drawing_id == drawing_id && markup.page_index == self.active_page
+            })
+            .map(|markup| {
+                (
+                    SelectedElement::Markup(markup.id),
+                    markup_distance_pixels(&markup.geometry, point),
+                )
+            })
+            .filter(|(_, distance)| *distance <= tolerance_pixels)
+            .min_by(|left, right| left.1.total_cmp(&right.1));
+
+        let selected = match (measurement_hit, markup_hit) {
+            (Some(measurement), Some(markup)) => {
+                if measurement.1 <= markup.1 { Some(measurement.0) } else { Some(markup.0) }
+            }
+            (Some(measurement), None) => Some(measurement.0),
+            (None, Some(markup)) => Some(markup.0),
+            (None, None) => None,
+        };
+
+        self.selected_measurement_id = None;
+        self.selected_markup_id = None;
+        self.selected_vertex = None;
+        match selected {
+            Some(SelectedElement::Measurement(id)) => {
+                self.selected_measurement_id = Some(id);
+                self.selected_vertex = self
+                    .project
+                    .measurements
+                    .iter()
+                    .find(|measurement| measurement.id == id)
+                    .and_then(|measurement| nearest_measurement_vertex(&measurement.geometry, point, tolerance_pixels))
+                    .map(|(index, _)| index);
+                self.status = "Takeoff element selected. Drag it or one of its points to edit.".to_owned();
+            }
+            Some(SelectedElement::Markup(id)) => {
+                self.selected_markup_id = Some(id);
+                self.selected_vertex = self
+                    .project
+                    .markups
+                    .iter()
+                    .find(|markup| markup.id == id)
+                    .and_then(|markup| nearest_markup_vertex(&markup.geometry, point, tolerance_pixels))
+                    .map(|(index, _)| index);
+                self.status = "Drawing markup selected. Drag it or one of its points to edit.".to_owned();
+            }
+            None => {
+                self.status = "No PlanCrawler element at that location.".to_owned();
+            }
+        }
+        selected
+    }
+
+    fn begin_element_drag(&mut self, point: Point2D, tolerance_pixels: f64) {
+        let Some(selected) = self.select_element_at(point, tolerance_pixels) else {
+            self.active_drag = Some(DragState::Pan);
             return;
         };
-        if let Some(measurement) = self.remove_measurement_by_id(id) {
-            self.undo_stack
-                .push(ProjectHistory::MeasurementRemoved(measurement));
+        self.active_drag = match selected {
+            SelectedElement::Measurement(id) => self
+                .project
+                .measurements
+                .iter()
+                .find(|measurement| measurement.id == id)
+                .cloned()
+                .map(|before| DragState::Measurement {
+                    id,
+                    vertex_index: self.selected_vertex,
+                    before,
+                    last_point: point,
+                }),
+            SelectedElement::Markup(id) => self
+                .project
+                .markups
+                .iter()
+                .find(|markup| markup.id == id)
+                .cloned()
+                .map(|before| DragState::Markup {
+                    id,
+                    vertex_index: self.selected_vertex,
+                    before,
+                    last_point: point,
+                }),
+        };
+    }
+
+    fn update_element_drag(&mut self, point: Point2D) {
+        let Some(mut drag) = self.active_drag.take() else {
+            return;
+        };
+        match &mut drag {
+            DragState::Pan => {}
+            DragState::Measurement { id, vertex_index, last_point, .. } => {
+                let delta = point_delta(point, *last_point);
+                if let Some(measurement) = self
+                    .project
+                    .measurements
+                    .iter_mut()
+                    .find(|measurement| measurement.id == *id)
+                {
+                    if let Some(index) = vertex_index {
+                        set_measurement_vertex(&mut measurement.geometry, *index, point);
+                    } else {
+                        translate_measurement_geometry(&mut measurement.geometry, delta);
+                    }
+                }
+                *last_point = point;
+            }
+            DragState::Markup { id, vertex_index, last_point, .. } => {
+                let delta = point_delta(point, *last_point);
+                if let Some(markup) = self
+                    .project
+                    .markups
+                    .iter_mut()
+                    .find(|markup| markup.id == *id)
+                {
+                    if let Some(index) = vertex_index {
+                        set_markup_vertex(&mut markup.geometry, *index, point);
+                    } else {
+                        translate_markup_geometry(&mut markup.geometry, delta);
+                    }
+                }
+                *last_point = point;
+            }
+        }
+        self.active_drag = Some(drag);
+    }
+
+    fn finish_element_drag(&mut self) {
+        let Some(drag) = self.active_drag.take() else {
+            return;
+        };
+        match drag {
+            DragState::Pan => {}
+            DragState::Measurement { id, before, .. } => {
+                if let Some(after) = self
+                    .project
+                    .measurements
+                    .iter()
+                    .find(|measurement| measurement.id == id)
+                    .cloned()
+                    && before.geometry != after.geometry
+                {
+                    self.project.touch();
+                    self.undo_stack.push(ProjectHistory::MeasurementEdited { before, after });
+                    self.redo_stack.clear();
+                    self.status = "Takeoff element updated. Undo is available.".to_owned();
+                }
+            }
+            DragState::Markup { id, before, .. } => {
+                if let Some(after) = self
+                    .project
+                    .markups
+                    .iter()
+                    .find(|markup| markup.id == id)
+                    .cloned()
+                    && before.geometry != after.geometry
+                {
+                    self.project.touch();
+                    self.undo_stack.push(ProjectHistory::MarkupEdited { before, after });
+                    self.redo_stack.clear();
+                    self.status = "Drawing markup updated. Undo is available.".to_owned();
+                }
+            }
+        }
+    }
+
+    fn cancel_element_drag(&mut self) {
+        match self.active_drag.take() {
+            Some(DragState::Measurement { before, .. }) => self.replace_measurement(before),
+            Some(DragState::Markup { before, .. }) => self.replace_markup(before),
+            Some(DragState::Pan) | None => {}
+        }
+    }
+
+    fn add_vector_point_at(&mut self, point: Point2D, tolerance_pixels: f64) {
+        if let Some(id) = self.selected_measurement_id {
+            let Some(before) = self.project.measurements.iter().find(|m| m.id == id).cloned() else {
+                return;
+            };
+            let mut after = before.clone();
+            let Some(index) = insert_measurement_vertex(&mut after.geometry, point, tolerance_pixels) else {
+                self.status = "Click near a segment of the selected path to add a point.".to_owned();
+                return;
+            };
+            self.replace_measurement(after.clone());
+            self.undo_stack.push(ProjectHistory::MeasurementEdited { before, after });
             self.redo_stack.clear();
-            self.selected_measurement_id = None;
-            self.status = "Measurement deleted. Use Undo to restore it.".to_owned();
+            self.selected_vertex = Some(index);
+            self.add_vector_point_mode = false;
+            self.status = "Vector point added. Drag the highlighted point to adjust it.".to_owned();
+        } else if let Some(id) = self.selected_markup_id {
+            let Some(before) = self.project.markups.iter().find(|m| m.id == id).cloned() else {
+                return;
+            };
+            let mut after = before.clone();
+            let Some(index) = insert_markup_vertex(&mut after.geometry, point, tolerance_pixels) else {
+                self.status = "Click near a pen-stroke segment to add a point.".to_owned();
+                return;
+            };
+            self.replace_markup(after.clone());
+            self.undo_stack.push(ProjectHistory::MarkupEdited { before, after });
+            self.redo_stack.clear();
+            self.selected_vertex = Some(index);
+            self.add_vector_point_mode = false;
+            self.status = "Vector point added. Drag the highlighted point to adjust it.".to_owned();
         } else {
-            self.selected_measurement_id = None;
-            self.status = "The selected measurement no longer exists.".to_owned();
+            self.status = "Select a path or pen stroke before adding a vector point.".to_owned();
+            self.add_vector_point_mode = false;
+        }
+    }
+
+    fn remove_selected_vector_point(&mut self) {
+        let Some(index) = self.selected_vertex else {
+            self.status = "Select a vector point handle before removing it.".to_owned();
+            return;
+        };
+        if let Some(id) = self.selected_measurement_id {
+            let Some(before) = self.project.measurements.iter().find(|m| m.id == id).cloned() else {
+                return;
+            };
+            let mut after = before.clone();
+            if !remove_measurement_vertex(&mut after.geometry, index) {
+                self.status = "This element needs at least two path points or three polygon points.".to_owned();
+                return;
+            }
+            self.replace_measurement(after.clone());
+            self.undo_stack.push(ProjectHistory::MeasurementEdited { before, after });
+            self.redo_stack.clear();
+            self.selected_vertex = None;
+            self.status = "Vector point removed. Undo is available.".to_owned();
+        } else if let Some(id) = self.selected_markup_id {
+            let Some(before) = self.project.markups.iter().find(|m| m.id == id).cloned() else {
+                return;
+            };
+            let mut after = before.clone();
+            if !remove_markup_vertex(&mut after.geometry, index) {
+                self.status = "This pen stroke needs at least two points.".to_owned();
+                return;
+            }
+            self.replace_markup(after.clone());
+            self.undo_stack.push(ProjectHistory::MarkupEdited { before, after });
+            self.redo_stack.clear();
+            self.selected_vertex = None;
+            self.status = "Vector point removed. Undo is available.".to_owned();
+        } else {
+            self.status = "Select a vector element first.".to_owned();
+        }
+    }
+
+    fn delete_selected_measurement(&mut self) {
+        if let Some(id) = self.selected_measurement_id {
+            if let Some(measurement) = self.remove_measurement_by_id(id) {
+                self.undo_stack.push(ProjectHistory::MeasurementRemoved(measurement));
+                self.redo_stack.clear();
+                self.selected_measurement_id = None;
+                self.selected_vertex = None;
+                self.status = "Takeoff element deleted. Undo is available.".to_owned();
+            }
+        } else if let Some(id) = self.selected_markup_id {
+            if let Some(markup) = self.remove_markup_by_id(id) {
+                self.undo_stack.push(ProjectHistory::MarkupRemoved(markup));
+                self.redo_stack.clear();
+                self.selected_markup_id = None;
+                self.selected_vertex = None;
+                self.status = "Drawing markup deleted. Undo is available.".to_owned();
+            }
+        } else {
+            self.status = "Select an element before deleting it.".to_owned();
         }
     }
 
@@ -621,16 +979,34 @@ impl PlanCrawlerApp {
             ProjectHistory::MeasurementAdded(measurement) => {
                 self.remove_measurement_by_id(measurement.id);
                 self.selected_measurement_id = None;
+                self.selected_markup_id = None;
+                self.selected_vertex = None;
             }
             ProjectHistory::MeasurementRemoved(measurement) => {
                 self.project.add_measurement(measurement.clone());
                 self.selected_measurement_id = Some(measurement.id);
+                self.selected_markup_id = None;
+            }
+            ProjectHistory::MeasurementEdited { before, .. } => {
+                self.replace_measurement(before.clone());
+                self.selected_measurement_id = Some(before.id);
+                self.selected_markup_id = None;
+            }
+            ProjectHistory::MarkupEdited { before, .. } => {
+                self.replace_markup(before.clone());
+                self.selected_markup_id = Some(before.id);
+                self.selected_measurement_id = None;
             }
             ProjectHistory::MarkupAdded(markup) => {
                 self.remove_markup_by_id(markup.id);
+                self.selected_markup_id = None;
+                self.selected_measurement_id = None;
+                self.selected_vertex = None;
             }
             ProjectHistory::MarkupRemoved(markup) => {
                 self.project.add_markup(markup.clone());
+                self.selected_markup_id = Some(markup.id);
+                self.selected_measurement_id = None;
             }
         }
         self.redo_stack.push(change);
@@ -647,51 +1023,36 @@ impl PlanCrawlerApp {
             ProjectHistory::MeasurementAdded(measurement) => {
                 self.project.add_measurement(measurement.clone());
                 self.selected_measurement_id = Some(measurement.id);
+                self.selected_markup_id = None;
+            }
+            ProjectHistory::MeasurementEdited { after, .. } => {
+                self.replace_measurement(after.clone());
+                self.selected_measurement_id = Some(after.id);
+                self.selected_markup_id = None;
+            }
+            ProjectHistory::MarkupEdited { after, .. } => {
+                self.replace_markup(after.clone());
+                self.selected_markup_id = Some(after.id);
+                self.selected_measurement_id = None;
             }
             ProjectHistory::MeasurementRemoved(measurement) => {
                 self.remove_measurement_by_id(measurement.id);
                 self.selected_measurement_id = None;
+                self.selected_vertex = None;
             }
             ProjectHistory::MarkupAdded(markup) => {
                 self.project.add_markup(markup.clone());
+                self.selected_markup_id = Some(markup.id);
+                self.selected_measurement_id = None;
             }
             ProjectHistory::MarkupRemoved(markup) => {
                 self.remove_markup_by_id(markup.id);
+                self.selected_markup_id = None;
+                self.selected_vertex = None;
             }
         }
         self.undo_stack.push(change);
         self.status = "Redo complete.".to_owned();
-    }
-
-    fn select_measurement_at(&mut self, point: Point2D, tolerance_pixels: f64) {
-        let Some(drawing_id) = self.active_drawing_id else {
-            self.selected_measurement_id = None;
-            return;
-        };
-
-        let selected = self
-            .project
-            .measurements
-            .iter()
-            .filter(|measurement| {
-                measurement.drawing_id == drawing_id && measurement.page_index == self.active_page
-            })
-            .map(|measurement| {
-                (
-                    measurement.id,
-                    measurement_distance_pixels(&measurement.geometry, point),
-                )
-            })
-            .filter(|(_, distance)| *distance <= tolerance_pixels)
-            .min_by(|left, right| left.1.total_cmp(&right.1))
-            .map(|(id, _)| id);
-
-        self.selected_measurement_id = selected;
-        self.status = if selected.is_some() {
-            "Measurement selected. Delete, Undo, or continue measuring.".to_owned()
-        } else {
-            "No measurement selected.".to_owned()
-        };
     }
 
     fn handle_page_click(&mut self, point: Point2D) {
@@ -888,6 +1249,9 @@ impl PlanCrawlerApp {
             self.page_texture = None;
             self.pending_points.clear();
             self.selected_measurement_id = None;
+            self.selected_markup_id = None;
+            self.selected_vertex = None;
+            self.active_drag = None;
             self.view_zoom = 1.0;
             self.view_offset = Vec2::ZERO;
         }
@@ -1161,6 +1525,10 @@ impl PlanCrawlerApp {
         if escape {
             self.pending_points.clear();
             self.selected_measurement_id = None;
+            self.selected_markup_id = None;
+            self.selected_vertex = None;
+            self.add_vector_point_mode = false;
+            self.active_drag = None;
             self.rename_page = None;
             self.status = "Selection cleared.".to_owned();
         }
@@ -1643,12 +2011,15 @@ impl PlanCrawlerApp {
 
                     ui.separator();
                     ui.horizontal(|ui| {
-                        ui.label("Selected measurement");
-                        ui.add_enabled_ui(self.selected_measurement_id.is_some(), |ui| {
-                            if ui.button("Delete").clicked() {
-                                self.delete_selected_measurement();
-                            }
-                        });
+                        ui.label("Selected page element");
+                        ui.add_enabled_ui(
+                            self.selected_measurement_id.is_some() || self.selected_markup_id.is_some(),
+                            |ui| {
+                                if ui.button("Delete").clicked() {
+                                    self.delete_selected_measurement();
+                                }
+                            },
+                        );
                     });
                     ui.horizontal(|ui| {
                         if ui.button("Undo").clicked() {
@@ -1688,6 +2059,8 @@ impl PlanCrawlerApp {
                 if old_mode != self.mode {
                     self.pending_points.clear();
                     self.markup_drag_active = false;
+                    self.cancel_element_drag();
+                    self.add_vector_point_mode = false;
                     if self.mode == ToolMode::Calibrate {
                         self.scale_preset = ScalePreset::Custom;
                     }
@@ -1705,6 +2078,25 @@ impl PlanCrawlerApp {
                 if ui.button("Undo point").clicked() && !self.pending_points.is_empty() {
                     self.pending_points.pop();
                 }
+                ui.add_enabled_ui(
+                    self.selected_measurement_id.is_some() || self.selected_markup_id.is_some(),
+                    |ui| {
+                        if ui.button(if self.add_vector_point_mode { "Click segment…" } else { "Add point" }).clicked() {
+                            self.add_vector_point_mode = !self.add_vector_point_mode;
+                            self.status = if self.add_vector_point_mode {
+                                "Click near a segment of the selected path or pen stroke to insert a point.".to_owned()
+                            } else {
+                                "Add-point mode cancelled.".to_owned()
+                            };
+                        }
+                        if ui.add_enabled(self.selected_vertex.is_some(), egui::Button::new("Remove point")).clicked() {
+                            self.remove_selected_vector_point();
+                        }
+                        if ui.button("Delete selected").clicked() {
+                            self.delete_selected_measurement();
+                        }
+                    },
+                );
                 ui.separator();
                 let old_preset = self.scale_preset;
                 let mut preset_clicked = false;
@@ -1849,12 +2241,18 @@ impl PlanCrawlerApp {
                     Color32::WHITE,
                 );
 
+                let screen_to_page = |position: Pos2| {
+                    Point2D::new(
+                        ((position.x - image_rect.left()) / image_rect.width() * source_width) as f64,
+                        ((position.y - image_rect.top()) / image_rect.height() * source_height) as f64,
+                    )
+                };
+                let screen_scale = image_rect.width() / source_width;
+
                 let middle_button_down = ctx.input(|input| {
                     input.pointer.button_down(egui::PointerButton::Middle)
                 });
                 if response.hovered() && middle_button_down {
-                    self.view_offset += ctx.input(|input| input.pointer.delta());
-                } else if self.mode == ToolMode::Select && response.dragged() {
                     self.view_offset += ctx.input(|input| input.pointer.delta());
                 }
 
@@ -1872,15 +2270,42 @@ impl PlanCrawlerApp {
                     self.view_zoom = next_zoom;
                 }
 
+                if self.mode == ToolMode::Select && !middle_button_down {
+                    if response.drag_started()
+                        && let Some(position) = response.interact_pointer_pos()
+                    {
+                        if image_rect.contains(position) {
+                            self.begin_element_drag(
+                                screen_to_page(position),
+                                10.0 / screen_scale.max(0.001) as f64,
+                            );
+                        } else {
+                            self.active_drag = Some(DragState::Pan);
+                        }
+                    }
+
+                    if response.dragged() {
+                        if self.active_drag.as_ref().is_some_and(|drag| matches!(drag, DragState::Pan)) {
+                            self.view_offset += ctx.input(|input| input.pointer.delta());
+                        } else if self.active_drag.is_some() {
+                            if let Some(position) = ctx.input(|input| input.pointer.interact_pos()) {
+                                self.update_element_drag(screen_to_page(position));
+                            }
+                        } else {
+                            self.view_offset += ctx.input(|input| input.pointer.delta());
+                        }
+                    }
+                    if response.drag_stopped() {
+                        self.finish_element_drag();
+                    }
+                }
+
                 let primary_down = ctx.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
                 if self.mode == ToolMode::Pen && primary_down && response.hovered()
                     && let Some(position) = ctx.input(|i| i.pointer.interact_pos())
                     && image_rect.contains(position)
                 {
-                    let point = Point2D::new(
-                        ((position.x - image_rect.left()) / image_rect.width() * source_width) as f64,
-                        ((position.y - image_rect.top()) / image_rect.height() * source_height) as f64,
-                    );
+                    let point = screen_to_page(position);
                     if self.pending_points.last().is_none_or(|last| last.distance_to(point) >= 2.0) {
                         self.pending_points.push(point);
                     }
@@ -1889,22 +2314,36 @@ impl PlanCrawlerApp {
                     self.finish_pen_markup();
                 }
 
-                if self.mode != ToolMode::Pen && response.clicked_by(egui::PointerButton::Primary)
+                if response.clicked_by(egui::PointerButton::Primary)
                     && let Some(position) = response.interact_pointer_pos()
                     && image_rect.contains(position)
                 {
-                    let point = Point2D::new(
-                        ((position.x - image_rect.left()) / image_rect.width() * source_width) as f64,
-                        ((position.y - image_rect.top()) / image_rect.height() * source_height) as f64,
-                    );
+                    let point = screen_to_page(position);
                     if self.mode == ToolMode::Select {
-                        let screen_scale = image_rect.width() / source_width;
-                        self.select_measurement_at(point, 12.0 / screen_scale as f64);
-                    } else { self.handle_page_click(point); }
+                        let tolerance = 10.0 / screen_scale.max(0.001) as f64;
+                        if self.add_vector_point_mode {
+                            self.add_vector_point_at(point, tolerance);
+                        } else {
+                            self.select_element_at(point, tolerance);
+                        }
+                    } else if self.mode != ToolMode::Pen {
+                        self.handle_page_click(point);
+                    }
+                }
+
+                let cursor_page = ctx
+                    .input(|input| input.pointer.hover_pos())
+                    .filter(|position| image_rect.contains(*position))
+                    .map(screen_to_page);
+                if cursor_page.is_some()
+                    && (!self.pending_points.is_empty() || self.add_vector_point_mode)
+                {
+                    ctx.request_repaint();
                 }
 
                 self.paint_markups(&painter, image_rect, source_size);
                 self.paint_measurements(&painter, image_rect, source_size);
+                self.paint_tool_previews(&painter, image_rect, source_size, cursor_page);
             } else if self.active_drawing_id.is_none() {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
@@ -1925,6 +2364,100 @@ impl PlanCrawlerApp {
         });
     }
 
+    fn paint_tool_previews(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        source_size: [usize; 2],
+        cursor_page: Option<Point2D>,
+    ) {
+        let Some(cursor) = cursor_page else {
+            return;
+        };
+        let width = source_size[0].max(1) as f64;
+        let height = source_size[1].max(1) as f64;
+        let to_screen = |point: Point2D| {
+            Pos2::new(
+                rect.left() + (point.x / width) as f32 * rect.width(),
+                rect.top() + (point.y / height) as f32 * rect.height(),
+            )
+        };
+        let cursor_screen = to_screen(cursor);
+        match self.mode {
+            ToolMode::Calibrate => {
+                if let Some(start) = self.pending_points.first().copied() {
+                    let start_screen = to_screen(start);
+                    painter.line_segment(
+                        [start_screen, cursor_screen],
+                        Stroke::new(2.5, Color32::YELLOW),
+                    );
+                    painter.circle_filled(start_screen, 4.0, Color32::YELLOW);
+                    painter.circle_filled(cursor_screen, 4.0, Color32::YELLOW);
+                    let midpoint = start_screen.lerp(cursor_screen, 0.5);
+                    let dimension = format!(
+                        "{} {}",
+                        self.calibration_distance_text,
+                        self.unit_system.distance_label()
+                    );
+                    painter.text(
+                        midpoint + Vec2::new(0.0, -10.0),
+                        egui::Align2::CENTER_BOTTOM,
+                        dimension,
+                        egui::FontId::proportional(14.0),
+                        Color32::YELLOW,
+                    );
+                }
+            }
+            ToolMode::RevisionCloud => {
+                if let Some(first) = self.pending_points.first().copied() {
+                    let first = to_screen(first);
+                    let cloud_rect = Rect::from_min_max(
+                        Pos2::new(first.x.min(cursor_screen.x), first.y.min(cursor_screen.y)),
+                        Pos2::new(first.x.max(cursor_screen.x), first.y.max(cursor_screen.y)),
+                    );
+                    let rgb = self.markup_color.rgb();
+                    painter.add(egui::Shape::closed_line(
+                        revision_cloud_points(cloud_rect),
+                        Stroke::new(2.5, Color32::from_rgb(rgb[0], rgb[1], rgb[2])),
+                    ));
+                    painter.circle_filled(first, 4.0, Color32::YELLOW);
+                }
+            }
+            ToolMode::Length | ToolMode::Area | ToolMode::Perimeter => {
+                if !self.pending_points.is_empty() {
+                    let mut points: Vec<Pos2> = self
+                        .pending_points
+                        .iter()
+                        .copied()
+                        .map(to_screen)
+                        .collect();
+                    points.push(cursor_screen);
+                    for point in points.iter().take(points.len().saturating_sub(1)) {
+                        painter.circle_filled(*point, 3.5, Color32::YELLOW);
+                    }
+                    let shape = if matches!(self.mode, ToolMode::Area | ToolMode::Perimeter)
+                        && points.len() >= 3
+                    {
+                        egui::Shape::closed_line(points, Stroke::new(2.0, Color32::YELLOW))
+                    } else {
+                        egui::Shape::line(points, Stroke::new(2.0, Color32::YELLOW))
+                    };
+                    painter.add(shape);
+                }
+            }
+            ToolMode::Count => {
+                if self.active_item_kind() == Some(TakeoffKind::Count) {
+                    painter.circle_stroke(cursor_screen, 8.0, Stroke::new(2.0, Color32::YELLOW));
+                    painter.circle_filled(cursor_screen, 4.0, Color32::YELLOW);
+                }
+            }
+            ToolMode::Select if self.add_vector_point_mode => {
+                painter.circle_stroke(cursor_screen, 6.0, Stroke::new(1.5, Color32::YELLOW));
+            }
+            ToolMode::Select | ToolMode::Pen => {}
+        }
+    }
+
     fn paint_markups(&self, painter: &egui::Painter, rect: Rect, source_size: [usize; 2]) {
         let Some(drawing_id) = self.active_drawing_id else {
             return;
@@ -1943,8 +2476,13 @@ impl PlanCrawlerApp {
             .iter()
             .filter(|m| m.drawing_id == drawing_id && m.page_index == self.active_page)
         {
-            let color = Color32::from_rgb(markup.color[0], markup.color[1], markup.color[2]);
-            let stroke = Stroke::new(markup.stroke_width.max(1.0), color);
+            let selected = self.selected_markup_id == Some(markup.id);
+            let color = if selected {
+                Color32::YELLOW
+            } else {
+                Color32::from_rgb(markup.color[0], markup.color[1], markup.color[2])
+            };
+            let stroke = Stroke::new(if selected { 4.0 } else { markup.stroke_width.max(1.0) }, color);
             match &markup.geometry {
                 PageMarkupGeometry::Pen { points } => {
                     let screen: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
@@ -1957,6 +2495,21 @@ impl PlanCrawlerApp {
                 PageMarkupGeometry::RevisionCloud { bounds } => {
                     let r = Rect::from_min_max(to_screen(bounds.min), to_screen(bounds.max));
                     painter.add(egui::Shape::closed_line(revision_cloud_points(r), stroke));
+                }
+            }
+            if selected {
+                let handles = match &markup.geometry {
+                    PageMarkupGeometry::Pen { points } => points.clone(),
+                    PageMarkupGeometry::RevisionCloud { bounds } => cloud_corners(*bounds),
+                };
+                for (index, point) in handles.iter().enumerate() {
+                    let handle_color = if self.selected_vertex == Some(index) {
+                        Color32::LIGHT_BLUE
+                    } else {
+                        Color32::WHITE
+                    };
+                    painter.circle_filled(to_screen(*point), 6.0, handle_color);
+                    painter.circle_stroke(to_screen(*point), 6.0, Stroke::new(1.5, Color32::BLACK));
                 }
             }
         }
@@ -2024,6 +2577,18 @@ impl PlanCrawlerApp {
                     let center = to_screen(*position);
                     painter.circle_filled(center, 5.0, color);
                     painter.circle_stroke(center, 8.0, Stroke::new(1.5, Color32::WHITE));
+                }
+            }
+            if selected {
+                let handles = measurement_vertices(&measurement.geometry);
+                for (index, point) in handles.iter().enumerate() {
+                    let handle_color = if self.selected_vertex == Some(index) {
+                        Color32::LIGHT_BLUE
+                    } else {
+                        Color32::WHITE
+                    };
+                    painter.circle_filled(to_screen(*point), 6.0, handle_color);
+                    painter.circle_stroke(to_screen(*point), 6.0, Stroke::new(1.5, Color32::BLACK));
                 }
             }
         }
@@ -2117,7 +2682,13 @@ fn measurement_distance_pixels(geometry: &MeasurementGeometry, point: Point2D) -
     match geometry {
         MeasurementGeometry::Line { start, end } => distance_to_segment(point, *start, *end),
         MeasurementGeometry::Polyline { points } => path_distance(point, points, false),
-        MeasurementGeometry::Polygon { points } => path_distance(point, points, true),
+        MeasurementGeometry::Polygon { points } => {
+            if point_in_polygon(point, points) {
+                0.0
+            } else {
+                path_distance(point, points, true)
+            }
+        },
         MeasurementGeometry::Count { position } => point.distance_to(*position),
     }
 }
@@ -2153,6 +2724,274 @@ fn distance_to_segment(point: Point2D, start: Point2D, end: Point2D) -> f64 {
         (((point.x - start.x) * dx + (point.y - start.y) * dy) / length_squared).clamp(0.0, 1.0);
     let closest = Point2D::new(start.x + projection * dx, start.y + projection * dy);
     point.distance_to(closest)
+}
+
+
+fn point_delta(current: Point2D, previous: Point2D) -> Point2D {
+    Point2D::new(current.x - previous.x, current.y - previous.y)
+}
+
+fn translate_point(point: &mut Point2D, delta: Point2D) {
+    point.x += delta.x;
+    point.y += delta.y;
+}
+
+fn cloud_corners(bounds: MarkupBounds) -> Vec<Point2D> {
+    vec![
+        bounds.min,
+        Point2D::new(bounds.max.x, bounds.min.y),
+        bounds.max,
+        Point2D::new(bounds.min.x, bounds.max.y),
+    ]
+}
+
+fn measurement_vertices(geometry: &MeasurementGeometry) -> Vec<Point2D> {
+    match geometry {
+        MeasurementGeometry::Line { start, end } => vec![*start, *end],
+        MeasurementGeometry::Polyline { points } | MeasurementGeometry::Polygon { points } => {
+            points.clone()
+        }
+        MeasurementGeometry::Count { position } => vec![*position],
+    }
+}
+
+fn nearest_point_index(
+    points: &[Point2D],
+    point: Point2D,
+    tolerance_pixels: f64,
+) -> Option<(usize, f64)> {
+    points
+        .iter()
+        .enumerate()
+        .map(|(index, candidate)| (index, candidate.distance_to(point)))
+        .filter(|(_, distance)| *distance <= tolerance_pixels)
+        .min_by(|left, right| left.1.total_cmp(&right.1))
+}
+
+fn nearest_measurement_vertex(
+    geometry: &MeasurementGeometry,
+    point: Point2D,
+    tolerance_pixels: f64,
+) -> Option<(usize, f64)> {
+    match geometry {
+        MeasurementGeometry::Line { start, end } => {
+            nearest_point_index(&[*start, *end], point, tolerance_pixels)
+        }
+        MeasurementGeometry::Polyline { points } | MeasurementGeometry::Polygon { points } => {
+            nearest_point_index(points, point, tolerance_pixels)
+        }
+        MeasurementGeometry::Count { position } => {
+            nearest_point_index(&[*position], point, tolerance_pixels)
+        }
+    }
+}
+
+fn nearest_markup_vertex(
+    geometry: &PageMarkupGeometry,
+    point: Point2D,
+    tolerance_pixels: f64,
+) -> Option<(usize, f64)> {
+    match geometry {
+        PageMarkupGeometry::Pen { points } => nearest_point_index(points, point, tolerance_pixels),
+        PageMarkupGeometry::RevisionCloud { bounds } => {
+            nearest_point_index(&cloud_corners(*bounds), point, tolerance_pixels)
+        }
+    }
+}
+
+fn insert_point_into_path(
+    points: &mut Vec<Point2D>,
+    point: Point2D,
+    tolerance_pixels: f64,
+    closed: bool,
+) -> Option<usize> {
+    if points.len() < 2 {
+        return None;
+    }
+    let mut best: Option<(usize, f64)> = None;
+    for index in 0..(points.len() - 1) {
+        let distance = distance_to_segment(point, points[index], points[index + 1]);
+        if best.is_none_or(|(_, best_distance)| distance < best_distance) {
+            best = Some((index, distance));
+        }
+    }
+    if closed && points.len() >= 3 {
+        let index = points.len() - 1;
+        let distance = distance_to_segment(point, points[index], points[0]);
+        if best.is_none_or(|(_, best_distance)| distance < best_distance) {
+            best = Some((index, distance));
+        }
+    }
+    let (segment_index, distance) = best?;
+    if distance > tolerance_pixels {
+        return None;
+    }
+    let inserted_at = segment_index + 1;
+    points.insert(inserted_at, point);
+    Some(inserted_at)
+}
+
+fn insert_measurement_vertex(
+    geometry: &mut MeasurementGeometry,
+    point: Point2D,
+    tolerance_pixels: f64,
+) -> Option<usize> {
+    match geometry {
+        MeasurementGeometry::Line { start, end } => {
+            let mut points = vec![*start, *end];
+            let index = insert_point_into_path(&mut points, point, tolerance_pixels, false)?;
+            *geometry = MeasurementGeometry::Polyline { points };
+            Some(index)
+        }
+        MeasurementGeometry::Polyline { points } => {
+            insert_point_into_path(points, point, tolerance_pixels, false)
+        }
+        MeasurementGeometry::Polygon { points } => {
+            insert_point_into_path(points, point, tolerance_pixels, true)
+        }
+        MeasurementGeometry::Count { .. } => None,
+    }
+}
+
+fn insert_markup_vertex(
+    geometry: &mut PageMarkupGeometry,
+    point: Point2D,
+    tolerance_pixels: f64,
+) -> Option<usize> {
+    match geometry {
+        PageMarkupGeometry::Pen { points } => {
+            insert_point_into_path(points, point, tolerance_pixels, false)
+        }
+        PageMarkupGeometry::RevisionCloud { .. } => None,
+    }
+}
+
+fn remove_measurement_vertex(geometry: &mut MeasurementGeometry, index: usize) -> bool {
+    match geometry {
+        MeasurementGeometry::Line { .. } | MeasurementGeometry::Count { .. } => false,
+        MeasurementGeometry::Polyline { points } if points.len() > 2 && index < points.len() => {
+            points.remove(index);
+            true
+        }
+        MeasurementGeometry::Polygon { points } if points.len() > 3 && index < points.len() => {
+            points.remove(index);
+            true
+        }
+        _ => false,
+    }
+}
+
+fn remove_markup_vertex(geometry: &mut PageMarkupGeometry, index: usize) -> bool {
+    match geometry {
+        PageMarkupGeometry::Pen { points } if points.len() > 2 && index < points.len() => {
+            points.remove(index);
+            true
+        }
+        PageMarkupGeometry::Pen { .. } | PageMarkupGeometry::RevisionCloud { .. } => false,
+    }
+}
+
+fn set_measurement_vertex(geometry: &mut MeasurementGeometry, index: usize, point: Point2D) {
+    match geometry {
+        MeasurementGeometry::Line { start, end } => match index {
+            0 => *start = point,
+            1 => *end = point,
+            _ => {}
+        },
+        MeasurementGeometry::Polyline { points } | MeasurementGeometry::Polygon { points } => {
+            if let Some(vertex) = points.get_mut(index) {
+                *vertex = point;
+            }
+        }
+        MeasurementGeometry::Count { position } if index == 0 => *position = point,
+        MeasurementGeometry::Count { .. } => {}
+    }
+}
+
+fn set_markup_vertex(geometry: &mut PageMarkupGeometry, index: usize, point: Point2D) {
+    match geometry {
+        PageMarkupGeometry::Pen { points } => {
+            if let Some(vertex) = points.get_mut(index) {
+                *vertex = point;
+            }
+        }
+        PageMarkupGeometry::RevisionCloud { bounds } => {
+            let opposite = match index {
+                0 => bounds.max,
+                1 => Point2D::new(bounds.min.x, bounds.max.y),
+                2 => bounds.min,
+                3 => Point2D::new(bounds.max.x, bounds.min.y),
+                _ => return,
+            };
+            bounds.min = Point2D::new(point.x.min(opposite.x), point.y.min(opposite.y));
+            bounds.max = Point2D::new(point.x.max(opposite.x), point.y.max(opposite.y));
+        }
+    }
+}
+
+fn translate_measurement_geometry(geometry: &mut MeasurementGeometry, delta: Point2D) {
+    match geometry {
+        MeasurementGeometry::Line { start, end } => {
+            translate_point(start, delta);
+            translate_point(end, delta);
+        }
+        MeasurementGeometry::Polyline { points } | MeasurementGeometry::Polygon { points } => {
+            for point in points {
+                translate_point(point, delta);
+            }
+        }
+        MeasurementGeometry::Count { position } => translate_point(position, delta),
+    }
+}
+
+fn translate_markup_geometry(geometry: &mut PageMarkupGeometry, delta: Point2D) {
+    match geometry {
+        PageMarkupGeometry::Pen { points } => {
+            for point in points {
+                translate_point(point, delta);
+            }
+        }
+        PageMarkupGeometry::RevisionCloud { bounds } => {
+            translate_point(&mut bounds.min, delta);
+            translate_point(&mut bounds.max, delta);
+        }
+    }
+}
+
+fn markup_distance_pixels(geometry: &PageMarkupGeometry, point: Point2D) -> f64 {
+    match geometry {
+        PageMarkupGeometry::Pen { points } => path_distance(point, points, false),
+        PageMarkupGeometry::RevisionCloud { bounds } => {
+            if point.x >= bounds.min.x
+                && point.x <= bounds.max.x
+                && point.y >= bounds.min.y
+                && point.y <= bounds.max.y
+            {
+                0.0
+            } else {
+                path_distance(point, &cloud_corners(*bounds), true)
+            }
+        }
+    }
+}
+
+fn point_in_polygon(point: Point2D, points: &[Point2D]) -> bool {
+    if points.len() < 3 {
+        return false;
+    }
+    let mut inside = false;
+    let mut previous = points.len() - 1;
+    for current in 0..points.len() {
+        let a = points[current];
+        let b = points[previous];
+        let crosses = (a.y > point.y) != (b.y > point.y)
+            && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x;
+        if crosses {
+            inside = !inside;
+        }
+        previous = current;
+    }
+    inside
 }
 
 fn init_pdfium() -> Result<Pdfium, String> {
@@ -2255,5 +3094,85 @@ mod tests {
             ],
         };
         assert!(measurement_distance_pixels(&path, Point2D::new(50.0, 25.0)) < 1e-9);
+    }
+
+    #[test]
+    fn polygons_are_selectable_from_their_interior() {
+        let polygon = MeasurementGeometry::Polygon {
+            points: vec![
+                Point2D::new(0.0, 0.0),
+                Point2D::new(100.0, 0.0),
+                Point2D::new(100.0, 100.0),
+                Point2D::new(0.0, 100.0),
+            ],
+        };
+        assert_eq!(measurement_distance_pixels(&polygon, Point2D::new(50.0, 50.0)), 0.0);
+    }
+
+    #[test]
+    fn revision_cloud_hit_test_includes_its_interior_and_control_points() {
+        let cloud = PageMarkupGeometry::RevisionCloud {
+            bounds: MarkupBounds::from_corners(
+                Point2D::new(10.0, 20.0),
+                Point2D::new(110.0, 120.0),
+            ),
+        };
+        assert_eq!(markup_distance_pixels(&cloud, Point2D::new(60.0, 70.0)), 0.0);
+        assert_eq!(
+            nearest_markup_vertex(&cloud, Point2D::new(10.0, 20.0), 0.01).map(|value| value.0),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn vector_point_insert_and_remove_preserve_minimum_path_length() {
+        let mut path = MeasurementGeometry::Polyline {
+            points: vec![Point2D::new(0.0, 0.0), Point2D::new(100.0, 0.0)],
+        };
+        let index = insert_measurement_vertex(&mut path, Point2D::new(50.0, 2.0), 3.0);
+        assert_eq!(index, Some(1));
+        assert!(remove_measurement_vertex(&mut path, 1));
+        assert!(!remove_measurement_vertex(&mut path, 0));
+
+        let mut polygon = MeasurementGeometry::Polygon {
+            points: vec![
+                Point2D::new(0.0, 0.0),
+                Point2D::new(100.0, 0.0),
+                Point2D::new(100.0, 100.0),
+            ],
+        };
+        assert!(!remove_measurement_vertex(&mut polygon, 0));
+    }
+
+    #[test]
+    fn moving_a_revision_cloud_corner_resizes_the_cloud_from_the_opposite_corner() {
+        let mut geometry = PageMarkupGeometry::RevisionCloud {
+            bounds: MarkupBounds::from_corners(
+                Point2D::new(10.0, 20.0),
+                Point2D::new(110.0, 120.0),
+            ),
+        };
+        set_markup_vertex(&mut geometry, 0, Point2D::new(5.0, 15.0));
+        match geometry {
+            PageMarkupGeometry::RevisionCloud { bounds } => {
+                assert_eq!(bounds.min, Point2D::new(5.0, 15.0));
+                assert_eq!(bounds.max, Point2D::new(110.0, 120.0));
+            }
+            PageMarkupGeometry::Pen { .. } => panic!("expected revision cloud"),
+        }
+    }
+
+    #[test]
+    fn moving_a_markup_vertex_updates_its_geometry() {
+        let mut geometry = PageMarkupGeometry::Pen {
+            points: vec![Point2D::new(0.0, 0.0), Point2D::new(30.0, 0.0)],
+        };
+        set_markup_vertex(&mut geometry, 1, Point2D::new(30.0, 20.0));
+        match geometry {
+            PageMarkupGeometry::Pen { points } => {
+                assert_eq!(points[1], Point2D::new(30.0, 20.0));
+            }
+            PageMarkupGeometry::RevisionCloud { .. } => panic!("expected pen geometry"),
+        }
     }
 }

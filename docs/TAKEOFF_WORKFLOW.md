@@ -12,7 +12,7 @@ The PDF source is not modified. Takeoff geometry is persisted separately in the 
 - The **Zoom** slider magnifies or reduces the sheet around the viewport center.
 - Scroll the mouse wheel over the drawing to zoom around the pointer, in any tool mode.
 - Hold the middle mouse button and drag to pan in any tool mode.
-- In **Select / Pan** mode, left-click dragging also pans the sheet.
+- In **Select / Pan** mode, clicking a PlanCrawler overlay selects it. Drag the selected overlay to move the entire element, or drag one of its control handles to move a vector point. Left-click dragging empty sheet space pans the sheet.
 - Measurement geometry remains stored in page-image coordinates, so zooming and panning do not change measured quantities.
 
 ## Set a page scale
@@ -20,9 +20,9 @@ The PDF source is not modified. Takeoff geometry is persisted separately in the 
 Choose a page scale from the **Page scale** drop-down in the canvas toolbar.
 
 - **Engineering presets** include 1" = 5', 10', 20', 30', 40', 50', 60', 100', and 200'.
-- **Architectural presets** include common fractional-inch scales from 1/8" = 1' through 3" = 1'.
+- **Architectural presets** include common fractional-inch scales from 1/16" = 1' through 3" = 1'.
 - Standard presets use the PDF's physical page width and height (PDF points are 1/72 inch) and the rendered page dimensions to calculate the scale.
-- **Custom** lets you enter a known real-world length and click the two ends of that dimension on the PDF.
+- **Custom** lets you enter a known real-world length, click the first end of that dimension, then see a live dimensioned line follow the cursor until you click the second end.
 
 The **Apply to: X / Y** checkboxes control which axis is updated. Both are selected by default. With both selected, the drawn reference uses its full length and creates a uniform scale. With X only, draw a horizontal reference dimension; with Y only, draw a vertical reference dimension. An unchecked axis keeps its previous scale, or uses the newly calculated factor when the page has not been calibrated before.
 
@@ -33,7 +33,7 @@ Use a clear dimension or graphic scale with a known value. Avoid measurements fr
 ## Add drawing markups
 
 - **Pen** creates a freehand stroke by holding the left mouse button and drawing on the page.
-- **Rev cloud** creates a revision cloud by clicking two opposite corners of its rectangular extent.
+- **Rev cloud** creates a revision cloud by clicking its first corner, then moving the cursor to preview the changing cloud size; click the opposite corner to commit it.
 - Choose Red, Blue, Green, Orange, Purple, or Black from **Markup color** before drawing.
 - Drawing markups are annotations only; they do not contribute to takeoff quantities.
 - Page-level Copy, Paste, and Clear actions include both takeoff measurements and drawing annotations. Undo and Redo track markup creation and clearing within the current session.
@@ -74,11 +74,21 @@ Linear and area/volume geometry is drawn as a series of page clicks. Choose the 
 
 Each item has a color and a waste percentage. The quantity panel can display either metric or imperial units. Calculations and project storage remain SI-based; the imperial choice changes presentation only.
 
-## Select, delete, undo, and redo
+## Select and edit page elements
 
-Choose **Select / Pan** and click near a measurement line, path, polygon edge, or count marker. Selected geometry is highlighted. Use **Delete** in the takeoff panel to remove it.
+Choose **Select / Pan** and click any PlanCrawler overlay to select it: a linear measurement, perimeter, area/volume polygon, count marker, pen stroke, or revision cloud. A polygon or revision cloud can be selected from its interior as well as its outline.
 
-**Undo** and **Redo** track measurement additions and removals in the current application session. The undo history is not yet serialized into the project file; reopening a project starts a fresh history. **Undo point** removes the most recently placed vertex before a path or polygon is finished.
+- Drag the selected line, path, polygon, count marker, pen stroke, or cloud to move the entire element.
+- White control handles indicate editable points. Drag a handle to move that vector point; revision-cloud corner handles resize the cloud.
+- Select **Add point**, then click close to a segment of the selected path or pen stroke to insert a new point.
+- Click a point handle and choose **Remove point** to remove it. Linear paths and pen strokes keep at least two points; polygons keep at least three. Use **Delete** to remove an entire selected element.
+- Use **Undo** or **Redo** to reverse point edits, element moves, insertions, removals, and creation/deletion of measurements or markups.
+
+Dragging empty sheet space in Select / Pan mode pans the view. Middle-mouse drag always pans and the scroll wheel zooms around the cursor.
+
+Undo and Redo history is session-only; it is not serialized into the project file. Reopening a project starts a fresh history. **Undo point** removes the most recently placed vertex before a new path or polygon is finished.
+
+The PDF itself remains a read-only reference. Direct editing applies to PlanCrawler-created takeoff and markup overlays, not vector paths or text embedded in the source PDF.
 
 ## Check quantities
 

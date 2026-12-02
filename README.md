@@ -14,7 +14,8 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - Basic drawing review markups: freehand pen and revision clouds with selectable colors.
 - Fit-to-page, zoom controls, and drag-to-pan drawing navigation.
 - On-page straight-line and multi-segment linear paths, closed perimeters, area, count, and depth-based volume takeoff.
-- Selectable measurement overlays with deletion, undo, and redo.
+- Selectable takeoff and drawing-markup overlays, with whole-element dragging, draggable vector points, point insertion/removal, deletion, undo, and redo.
+- Live drawing previews for revision clouds, custom scale calibration, and takeoff geometry.
 - Metric and imperial quantity display (SI values remain the stored calculation basis).
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
 - JSON project files that retain drawing references, calibration, takeoff items, and measurements.
@@ -77,8 +78,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 3. Select a page. Use the **Page scale** drop-down to apply a standard engineering or architectural scale, or choose **Custom**.
 4. For a custom scale, enter a known real-world length and click the two ends of that dimension on the PDF. Use **Apply to: X / Y** to update horizontal, vertical, or both axes; both are selected by default. Standard presets use the physical dimensions recorded in the PDF.
 5. Choose a takeoff item. Select **Linear path** and click each vertex, then choose **Finish path**; use **Perimeter** for closed boundaries, **Area / Volume** for polygons, or **Count** for point markers.
-6. Use **Pen** to draw freehand and **Rev cloud** to mark a rectangular revision area. Choose a markup color from the toolbar. These annotations do not contribute to takeoff quantities.
-7. Use **Select / Pan** to drag the sheet, adjust the zoom slider, and choose **Fit page** to reset the view. Click an existing takeoff overlay to select it; use Delete, Undo, or Redo in the takeoff panel.
+6. Use **Pen** to draw freehand and **Rev cloud** to mark a rectangular revision area. Both show a live preview as you draw; the revision cloud follows the cursor after its first corner is placed. Choose a markup color from the toolbar. These annotations do not contribute to takeoff quantities.
+7. Use **Select / Pan** to click any PlanCrawler overlay (takeoff geometry or drawing markup). Drag an element to move it, or drag one of its visible control points to reshape it. Use **Add point**, then click near a path segment to insert a vector point; click a point handle and choose **Remove point** to delete it. Revision clouds can be resized by dragging their corner handles. Drag on empty sheet space to pan; middle-mouse drag always pans, and the wheel zooms around the cursor.
 8. Review quantities in the takeoff panel and switch between metric and imperial display. Set a waste percentage; Volume items also require a depth in meters.
 9. Use **Save project** to create a .plan JSON project file.
 

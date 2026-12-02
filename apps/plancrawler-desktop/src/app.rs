@@ -12,23 +12,54 @@ use plancrawler_core::{
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ToolMode { Select, Calibrate, Length, Area, Perimeter, Count, Pen, RevisionCloud }
+enum ToolMode {
+    Select,
+    Calibrate,
+    Length,
+    Area,
+    Perimeter,
+    Count,
+    Pen,
+    RevisionCloud,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum ScalePreset {
-    #[default] Custom,
-    Engineering5, Engineering10, Engineering20, Engineering30, Engineering40, Engineering50, Engineering60, Engineering100, Engineering200,
-    ArchitecturalSixteenth, ArchitecturalEighth, ArchitecturalThreeSixteenths, ArchitecturalQuarter, ArchitecturalThreeEighths, ArchitecturalHalf,
-    ArchitecturalThreeQuarters, ArchitecturalOne, ArchitecturalOneAndHalf, ArchitecturalThree,
+    #[default]
+    Custom,
+    Engineering5,
+    Engineering10,
+    Engineering20,
+    Engineering30,
+    Engineering40,
+    Engineering50,
+    Engineering60,
+    Engineering100,
+    Engineering200,
+    ArchitecturalSixteenth,
+    ArchitecturalEighth,
+    ArchitecturalThreeSixteenths,
+    ArchitecturalQuarter,
+    ArchitecturalThreeEighths,
+    ArchitecturalHalf,
+    ArchitecturalThreeQuarters,
+    ArchitecturalOne,
+    ArchitecturalOneAndHalf,
+    ArchitecturalThree,
 }
 impl ScalePreset {
     fn label(self) -> &'static str {
         match self {
             Self::Custom => "Custom",
-            Self::Engineering5 => "Engineering 1\" = 5'", Self::Engineering10 => "Engineering 1\" = 10'", Self::Engineering20 => "Engineering 1\" = 20'",
-            Self::Engineering30 => "Engineering 1\" = 30'", Self::Engineering40 => "Engineering 1\" = 40'",
-            Self::Engineering50 => "Engineering 1\" = 50'", Self::Engineering60 => "Engineering 1\" = 60'",
-            Self::Engineering100 => "Engineering 1\" = 100'", Self::Engineering200 => "Engineering 1\" = 200'",
+            Self::Engineering5 => "Engineering 1\" = 5'",
+            Self::Engineering10 => "Engineering 1\" = 10'",
+            Self::Engineering20 => "Engineering 1\" = 20'",
+            Self::Engineering30 => "Engineering 1\" = 30'",
+            Self::Engineering40 => "Engineering 1\" = 40'",
+            Self::Engineering50 => "Engineering 1\" = 50'",
+            Self::Engineering60 => "Engineering 1\" = 60'",
+            Self::Engineering100 => "Engineering 1\" = 100'",
+            Self::Engineering200 => "Engineering 1\" = 200'",
             Self::ArchitecturalSixteenth => "Architectural 1/16\" = 1'",
             Self::ArchitecturalEighth => "Architectural 1/8\" = 1'",
             Self::ArchitecturalThreeSixteenths => "Architectural 3/16\" = 1'",
@@ -44,34 +75,56 @@ impl ScalePreset {
     fn feet_per_paper_inch(self) -> Option<f64> {
         match self {
             Self::Custom => None,
-            Self::Engineering5 => Some(5.0), Self::Engineering10 => Some(10.0), Self::Engineering20 => Some(20.0),
-            Self::Engineering30 => Some(30.0), Self::Engineering40 => Some(40.0),
-            Self::Engineering50 => Some(50.0), Self::Engineering60 => Some(60.0),
-            Self::Engineering100 => Some(100.0), Self::Engineering200 => Some(200.0),
-            Self::ArchitecturalSixteenth => Some(16.0), Self::ArchitecturalEighth => Some(8.0),
+            Self::Engineering5 => Some(5.0),
+            Self::Engineering10 => Some(10.0),
+            Self::Engineering20 => Some(20.0),
+            Self::Engineering30 => Some(30.0),
+            Self::Engineering40 => Some(40.0),
+            Self::Engineering50 => Some(50.0),
+            Self::Engineering60 => Some(60.0),
+            Self::Engineering100 => Some(100.0),
+            Self::Engineering200 => Some(200.0),
+            Self::ArchitecturalSixteenth => Some(16.0),
+            Self::ArchitecturalEighth => Some(8.0),
             Self::ArchitecturalThreeSixteenths => Some(16.0 / 3.0),
             Self::ArchitecturalQuarter => Some(4.0),
             Self::ArchitecturalThreeEighths => Some(8.0 / 3.0),
-            Self::ArchitecturalHalf => Some(2.0), Self::ArchitecturalThreeQuarters => Some(4.0 / 3.0),
-            Self::ArchitecturalOne => Some(1.0), Self::ArchitecturalOneAndHalf => Some(2.0 / 3.0),
+            Self::ArchitecturalHalf => Some(2.0),
+            Self::ArchitecturalThreeQuarters => Some(4.0 / 3.0),
+            Self::ArchitecturalOne => Some(1.0),
+            Self::ArchitecturalOneAndHalf => Some(2.0 / 3.0),
             Self::ArchitecturalThree => Some(1.0 / 3.0),
         }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum MarkupColor { Red, Blue, Green, Orange, Purple, Black }
+enum MarkupColor {
+    Red,
+    Blue,
+    Green,
+    Orange,
+    Purple,
+    Black,
+}
 impl MarkupColor {
     fn label(self) -> &'static str {
         match self {
-            Self::Red => "Red", Self::Blue => "Blue", Self::Green => "Green",
-            Self::Orange => "Orange", Self::Purple => "Purple", Self::Black => "Black",
+            Self::Red => "Red",
+            Self::Blue => "Blue",
+            Self::Green => "Green",
+            Self::Orange => "Orange",
+            Self::Purple => "Purple",
+            Self::Black => "Black",
         }
     }
     fn rgb(self) -> [u8; 3] {
         match self {
-            Self::Red => [220, 45, 45], Self::Blue => [35, 105, 220],
-            Self::Green => [25, 155, 80], Self::Orange => [235, 125, 30],
-            Self::Purple => [155, 75, 190], Self::Black => [25, 25, 25],
+            Self::Red => [220, 45, 45],
+            Self::Blue => [35, 105, 220],
+            Self::Green => [25, 155, 80],
+            Self::Orange => [235, 125, 30],
+            Self::Purple => [155, 75, 190],
+            Self::Black => [25, 25, 25],
         }
     }
 }
@@ -132,8 +185,10 @@ impl UnitSystem {
 
 #[derive(Clone)]
 enum ProjectHistory {
-    MeasurementAdded(Measurement), MeasurementRemoved(Measurement),
-    MarkupAdded(PageMarkup), MarkupRemoved(PageMarkup),
+    MeasurementAdded(Measurement),
+    MeasurementRemoved(Measurement),
+    MarkupAdded(PageMarkup),
+    MarkupRemoved(PageMarkup),
 }
 
 struct TextureCache {
@@ -436,15 +491,22 @@ impl PlanCrawlerApp {
 
         let measurement = Measurement::new(drawing_id, self.active_page, item_id, geometry);
         self.project.add_measurement(measurement.clone());
-        self.undo_stack.push(ProjectHistory::MeasurementAdded(measurement));
+        self.undo_stack
+            .push(ProjectHistory::MeasurementAdded(measurement));
         self.redo_stack.clear();
         self.status = "Measurement added.".to_owned();
     }
     fn add_markup(&mut self, geometry: PageMarkupGeometry) {
         let Some(drawing_id) = self.active_drawing_id else {
-            self.status = "Select a drawing before adding a markup.".to_owned(); return;
+            self.status = "Select a drawing before adding a markup.".to_owned();
+            return;
         };
-        let markup = PageMarkup::new(drawing_id, self.active_page, geometry, self.markup_color.rgb());
+        let markup = PageMarkup::new(
+            drawing_id,
+            self.active_page,
+            geometry,
+            self.markup_color.rgb(),
+        );
         self.project.add_markup(markup.clone());
         self.undo_stack.push(ProjectHistory::MarkupAdded(markup));
         self.redo_stack.clear();
@@ -452,7 +514,9 @@ impl PlanCrawlerApp {
     }
     fn finish_pen_markup(&mut self) {
         self.markup_drag_active = false;
-        if self.pending_points.is_empty() { return; }
+        if self.pending_points.is_empty() {
+            return;
+        }
         let points = std::mem::take(&mut self.pending_points);
         self.add_markup(PageMarkupGeometry::Pen { points });
     }
@@ -510,7 +574,11 @@ impl PlanCrawlerApp {
     }
 
     fn remove_markup_by_id(&mut self, id: Uuid) -> Option<PageMarkup> {
-        let index = self.project.markups.iter().position(|markup| markup.id == id)?;
+        let index = self
+            .project
+            .markups
+            .iter()
+            .position(|markup| markup.id == id)?;
         let removed = self.project.markups.remove(index);
         self.project.touch();
         Some(removed)
@@ -558,8 +626,12 @@ impl PlanCrawlerApp {
                 self.project.add_measurement(measurement.clone());
                 self.selected_measurement_id = Some(measurement.id);
             }
-            ProjectHistory::MarkupAdded(markup) => { self.remove_markup_by_id(markup.id); }
-            ProjectHistory::MarkupRemoved(markup) => { self.project.add_markup(markup.clone()); }
+            ProjectHistory::MarkupAdded(markup) => {
+                self.remove_markup_by_id(markup.id);
+            }
+            ProjectHistory::MarkupRemoved(markup) => {
+                self.project.add_markup(markup.clone());
+            }
         }
         self.redo_stack.push(change);
         self.status = "Undo complete.".to_owned();
@@ -580,8 +652,12 @@ impl PlanCrawlerApp {
                 self.remove_measurement_by_id(measurement.id);
                 self.selected_measurement_id = None;
             }
-            ProjectHistory::MarkupAdded(markup) => { self.project.add_markup(markup.clone()); }
-            ProjectHistory::MarkupRemoved(markup) => { self.remove_markup_by_id(markup.id); }
+            ProjectHistory::MarkupAdded(markup) => {
+                self.project.add_markup(markup.clone());
+            }
+            ProjectHistory::MarkupRemoved(markup) => {
+                self.remove_markup_by_id(markup.id);
+            }
         }
         self.undo_stack.push(change);
         self.status = "Redo complete.".to_owned();
@@ -623,7 +699,8 @@ impl PlanCrawlerApp {
             ToolMode::Select => {}
             ToolMode::Calibrate => {
                 if !self.scale_apply_x && !self.scale_apply_y {
-                    self.status = "Select the X axis, Y axis, or both before calibrating.".to_owned();
+                    self.status =
+                        "Select the X axis, Y axis, or both before calibrating.".to_owned();
                     return;
                 }
                 if self.pending_points.is_empty() {
@@ -639,8 +716,13 @@ impl PlanCrawlerApp {
                 let delta_y = (point.y - start.y).abs();
                 let reference_pixels = if self.scale_apply_x && self.scale_apply_y {
                     start.distance_to(point)
-                } else if self.scale_apply_x { delta_x } else { delta_y };
-                let displayed_distance = match self.calibration_distance_text.trim().parse::<f64>() {
+                } else if self.scale_apply_x {
+                    delta_x
+                } else {
+                    delta_y
+                };
+                let displayed_distance = match self.calibration_distance_text.trim().parse::<f64>()
+                {
                     Ok(value) if value.is_finite() && value > 0.0 => value,
                     _ => {
                         self.status = format!(
@@ -662,20 +744,41 @@ impl PlanCrawlerApp {
                     };
                     return;
                 }
-                let existing = self.active_drawing()
-                    .and_then(|drawing| drawing.page(self.active_page)).and_then(|page| page.scale);
+                let existing = self
+                    .active_drawing()
+                    .and_then(|drawing| drawing.page(self.active_page))
+                    .and_then(|page| page.scale);
                 let uniform = real_distance_m / reference_pixels;
-                let base_x = existing.map(PageScale::meters_per_pixel_x).unwrap_or(uniform);
-                let base_y = existing.map(PageScale::meters_per_pixel_y).unwrap_or(uniform);
+                let base_x = existing
+                    .map(PageScale::meters_per_pixel_x)
+                    .unwrap_or(uniform);
+                let base_y = existing
+                    .map(PageScale::meters_per_pixel_y)
+                    .unwrap_or(uniform);
                 let x_mpp = if self.scale_apply_x {
-                    if self.scale_apply_y { uniform } else { real_distance_m / delta_x }
-                } else { base_x };
+                    if self.scale_apply_y {
+                        uniform
+                    } else {
+                        real_distance_m / delta_x
+                    }
+                } else {
+                    base_x
+                };
                 let y_mpp = if self.scale_apply_y {
-                    if self.scale_apply_x { uniform } else { real_distance_m / delta_y }
-                } else { base_y };
+                    if self.scale_apply_x {
+                        uniform
+                    } else {
+                        real_distance_m / delta_y
+                    }
+                } else {
+                    base_y
+                };
                 let scale = match PageScale::from_axis_meters_per_pixel(x_mpp, y_mpp) {
                     Ok(scale) => scale,
-                    Err(error) => { self.status = format!("Could not set page scale: {error}"); return; }
+                    Err(error) => {
+                        self.status = format!("Could not set page scale: {error}");
+                        return;
+                    }
                 };
 
                 let Some(drawing_id) = self.active_drawing_id else {
@@ -696,8 +799,10 @@ impl PlanCrawlerApp {
                 self.project.touch();
                 self.status = format!(
                     "Page calibrated — X: {:.6}, Y: {:.6} {} per rendered pixel.",
-                    self.unit_system.distance_from_meters(scale.meters_per_pixel_x()),
-                    self.unit_system.distance_from_meters(scale.meters_per_pixel_y()),
+                    self.unit_system
+                        .distance_from_meters(scale.meters_per_pixel_x()),
+                    self.unit_system
+                        .distance_from_meters(scale.meters_per_pixel_y()),
                     self.unit_system.distance_label()
                 );
             }
@@ -743,7 +848,8 @@ impl PlanCrawlerApp {
             ToolMode::RevisionCloud => {
                 if self.pending_points.is_empty() {
                     self.pending_points.push(point);
-                    self.status = "Revision cloud: click the opposite corner of the cloud.".to_owned();
+                    self.status =
+                        "Revision cloud: click the opposite corner of the cloud.".to_owned();
                 } else {
                     let first = self.pending_points[0];
                     self.pending_points.clear();
@@ -788,12 +894,20 @@ impl PlanCrawlerApp {
     }
 
     fn copy_page_markups(&mut self, drawing_id: Uuid, page_index: usize) {
-        self.page_clipboard = self.project.measurements.iter()
+        self.page_clipboard = self
+            .project
+            .measurements
+            .iter()
             .filter(|m| m.drawing_id == drawing_id && m.page_index == page_index)
-            .cloned().collect();
-        self.markup_clipboard = self.project.markups.iter()
+            .cloned()
+            .collect();
+        self.markup_clipboard = self
+            .project
+            .markups
+            .iter()
             .filter(|m| m.drawing_id == drawing_id && m.page_index == page_index)
-            .cloned().collect();
+            .cloned()
+            .collect();
         self.status = format!(
             "Copied {} takeoff measurement(s) and {} drawing markup(s).",
             self.page_clipboard.len(), self.markup_clipboard.len()
@@ -812,7 +926,8 @@ impl PlanCrawlerApp {
             measurement.drawing_id = drawing_id;
             measurement.page_index = page_index;
             self.project.add_measurement(measurement.clone());
-            self.undo_stack.push(ProjectHistory::MeasurementAdded(measurement));
+            self.undo_stack
+                .push(ProjectHistory::MeasurementAdded(measurement));
             pasted_measurements += 1;
         }
         let mut pasted_markups = 0usize;
@@ -825,7 +940,9 @@ impl PlanCrawlerApp {
             pasted_markups += 1;
         }
         self.redo_stack.clear();
-        self.status = format!("Pasted {pasted_measurements} takeoff measurement(s) and {pasted_markups} drawing markup(s). Use Undo to remove them.");
+        self.status = format!(
+            "Pasted {pasted_measurements} takeoff measurement(s) and {pasted_markups} drawing markup(s). Use Undo to remove them."
+        );
     }
 
     fn clear_page_markups(&mut self, drawing_id: Uuid, page_index: usize) {
@@ -851,16 +968,24 @@ impl PlanCrawlerApp {
         {
             self.selected_measurement_id = None;
         }
-        let markup_ids: Vec<Uuid> = self.project.markups.iter()
+        let markup_ids: Vec<Uuid> = self
+            .project
+            .markups
+            .iter()
             .filter(|m| m.drawing_id == drawing_id && m.page_index == page_index)
-            .map(|m| m.id).collect();
+            .map(|m| m.id)
+            .collect();
         for id in &markup_ids {
             if let Some(markup) = self.remove_markup_by_id(*id) {
                 self.undo_stack.push(ProjectHistory::MarkupRemoved(markup));
             }
         }
         self.redo_stack.clear();
-        self.status = format!("Cleared {} takeoff measurement(s) and {} drawing markup(s). Use Undo to restore them.", ids.len(), markup_ids.len());
+        self.status = format!(
+            "Cleared {} takeoff measurement(s) and {} drawing markup(s). Use Undo to restore them.",
+            ids.len(),
+            markup_ids.len()
+        );
     }
 
     fn show_dialogs(&mut self, ctx: &egui::Context) {
@@ -1086,7 +1211,9 @@ impl PlanCrawlerApp {
     fn active_page_dimensions_points(&self) -> Option<(f64, f64)> {
         let drawing = self.active_drawing()?;
         let plan_page = drawing.page(self.active_page)?;
-        if let (Some(width), Some(height)) = (plan_page.page_width_points, plan_page.page_height_points) {
+        if let (Some(width), Some(height)) =
+            (plan_page.page_width_points, plan_page.page_height_points)
+        {
             return Some((width, height));
         }
         let pdfium = self.pdfium.as_ref()?;
@@ -1096,26 +1223,53 @@ impl PlanCrawlerApp {
     }
 
     fn apply_standard_scale(&mut self, preset: ScalePreset) {
-        let Some(feet_per_paper_inch) = preset.feet_per_paper_inch() else { return; };
+        let Some(feet_per_paper_inch) = preset.feet_per_paper_inch() else {
+            return;
+        };
         if !self.scale_apply_x && !self.scale_apply_y {
-            self.status = "Select X, Y, or both axes before applying a scale.".to_owned(); return;
+            self.status = "Select X, Y, or both axes before applying a scale.".to_owned();
+            return;
         }
-        let Some((page_width_points, page_height_points)) = self.active_page_dimensions_points() else {
-            self.status = "Standard scale unavailable: PDF page dimensions could not be read.".to_owned(); return;
+        let Some((page_width_points, page_height_points)) = self.active_page_dimensions_points()
+        else {
+            self.status =
+                "Standard scale unavailable: PDF page dimensions could not be read.".to_owned();
+            return;
         };
         let Some(source_size) = self.page_texture.as_ref().map(|cache| cache.source_size) else {
-            self.status = "Render the active PDF page before applying its scale.".to_owned(); return;
+            self.status = "Render the active PDF page before applying its scale.".to_owned();
+            return;
         };
-        let standard_x = page_width_points / source_size[0].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
-        let standard_y = page_height_points / source_size[1].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
-        let old = self.active_drawing().and_then(|d| d.page(self.active_page)).and_then(|p| p.scale);
-        let x_mpp = if self.scale_apply_x { standard_x } else { old.map(PageScale::meters_per_pixel_x).unwrap_or(standard_x) };
-        let y_mpp = if self.scale_apply_y { standard_y } else { old.map(PageScale::meters_per_pixel_y).unwrap_or(standard_y) };
+        let standard_x =
+            page_width_points / source_size[0].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
+        let standard_y =
+            page_height_points / source_size[1].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
+        let old = self
+            .active_drawing()
+            .and_then(|d| d.page(self.active_page))
+            .and_then(|p| p.scale);
+        let x_mpp = if self.scale_apply_x {
+            standard_x
+        } else {
+            old.map(PageScale::meters_per_pixel_x).unwrap_or(standard_x)
+        };
+        let y_mpp = if self.scale_apply_y {
+            standard_y
+        } else {
+            old.map(PageScale::meters_per_pixel_y).unwrap_or(standard_y)
+        };
         let scale = match PageScale::from_axis_meters_per_pixel(x_mpp, y_mpp) {
             Ok(scale) => scale,
-            Err(error) => { self.status = format!("Could not apply standard scale: {error}"); return; }
+            Err(error) => {
+                self.status = format!("Could not apply standard scale: {error}");
+                return;
+            }
         };
-        if let Some(drawing) = self.project.drawings.iter_mut().find(|d| Some(d.id) == self.active_drawing_id)
+        if let Some(drawing) = self
+            .project
+            .drawings
+            .iter_mut()
+            .find(|d| Some(d.id) == self.active_drawing_id)
             && let Some(page) = drawing.page_mut(self.active_page)
         {
             page.scale = Some(scale);
@@ -1552,43 +1706,84 @@ impl PlanCrawlerApp {
                 }
                 ui.separator();
                 let old_preset = self.scale_preset;
-                let mut custom_selected = false;
+                let mut preset_clicked = false;
                 egui::ComboBox::from_label("Page scale")
                     .selected_text(self.scale_preset.label())
                     .show_ui(ui, |ui| {
                         if ui.selectable_value(&mut self.scale_preset, ScalePreset::Custom, "Custom").clicked() {
-                            custom_selected = true;
+                            preset_clicked = true;
                         }
                         ui.separator();
                         ui.label("Engineering");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering5, "1\" = 5'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering10, "1\" = 10'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering20, "1\" = 20'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering30, "1\" = 30'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering40, "1\" = 40'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering50, "1\" = 50'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering60, "1\" = 60'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering100, "1\" = 100'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering200, "1\" = 200'");
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering5, "1\" = 5'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering10, "1\" = 10'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering20, "1\" = 20'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering30, "1\" = 30'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering40, "1\" = 40'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering50, "1\" = 50'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering60, "1\" = 60'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering100, "1\" = 100'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::Engineering200, "1\" = 200'").clicked() {
+                            preset_clicked = true;
+                        }
                         ui.separator();
                         ui.label("Architectural");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalSixteenth, "1/16\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalEighth, "1/8\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThreeSixteenths, "3/16\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalQuarter, "1/4\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThreeEighths, "3/8\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalHalf, "1/2\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThreeQuarters, "3/4\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalOne, "1\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalOneAndHalf, "1 1/2\" = 1'");
-                        ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThree, "3\" = 1'");
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalSixteenth, "1/16\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalEighth, "1/8\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThreeSixteenths, "3/16\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalQuarter, "1/4\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThreeEighths, "3/8\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalHalf, "1/2\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThreeQuarters, "3/4\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalOne, "1\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalOneAndHalf, "1 1/2\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
+                        if ui.selectable_value(&mut self.scale_preset, ScalePreset::ArchitecturalThree, "3\" = 1'").clicked() {
+                            preset_clicked = true;
+                        }
                     });
-                if old_preset != self.scale_preset || custom_selected {
+                if old_preset != self.scale_preset || preset_clicked {
                     if self.scale_preset == ScalePreset::Custom {
                         self.mode = ToolMode::Calibrate;
                         self.pending_points.clear();
                         self.status = "Custom scale: draw a known length on the active page.".to_owned();
                     } else {
+                        self.mode = ToolMode::Select;
+                        self.pending_points.clear();
+                        self.markup_drag_active = false;
                         self.apply_standard_scale(self.scale_preset);
                     }
                 }
@@ -1730,21 +1925,33 @@ impl PlanCrawlerApp {
     }
 
     fn paint_markups(&self, painter: &egui::Painter, rect: Rect, source_size: [usize; 2]) {
-        let Some(drawing_id) = self.active_drawing_id else { return; };
+        let Some(drawing_id) = self.active_drawing_id else {
+            return;
+        };
         let width = source_size[0].max(1) as f64;
         let height = source_size[1].max(1) as f64;
-        let to_screen = |p: Point2D| Pos2::new(
-            rect.left() + (p.x / width) as f32 * rect.width(),
-            rect.top() + (p.y / height) as f32 * rect.height(),
-        );
-        for markup in self.project.markups.iter().filter(|m| m.drawing_id == drawing_id && m.page_index == self.active_page) {
+        let to_screen = |p: Point2D| {
+            Pos2::new(
+                rect.left() + (p.x / width) as f32 * rect.width(),
+                rect.top() + (p.y / height) as f32 * rect.height(),
+            )
+        };
+        for markup in self
+            .project
+            .markups
+            .iter()
+            .filter(|m| m.drawing_id == drawing_id && m.page_index == self.active_page)
+        {
             let color = Color32::from_rgb(markup.color[0], markup.color[1], markup.color[2]);
             let stroke = Stroke::new(markup.stroke_width.max(1.0), color);
             match &markup.geometry {
                 PageMarkupGeometry::Pen { points } => {
                     let screen: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
-                    if screen.len() >= 2 { painter.add(egui::Shape::line(screen, stroke)); }
-                    else if let Some(p) = screen.first() { painter.circle_filled(*p, markup.stroke_width.max(1.0), color); }
+                    if screen.len() >= 2 {
+                        painter.add(egui::Shape::line(screen, stroke));
+                    } else if let Some(p) = screen.first() {
+                        painter.circle_filled(*p, markup.stroke_width.max(1.0), color);
+                    }
                 }
                 PageMarkupGeometry::RevisionCloud { bounds } => {
                     let r = Rect::from_min_max(to_screen(bounds.min), to_screen(bounds.max));
@@ -1756,8 +1963,11 @@ impl PlanCrawlerApp {
             let screen: Vec<Pos2> = self.pending_points.iter().copied().map(to_screen).collect();
             let rgb = self.markup_color.rgb();
             let color = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
-            if screen.len() >= 2 { painter.add(egui::Shape::line(screen, Stroke::new(2.5, color))); }
-            else if let Some(p) = screen.first() { painter.circle_filled(*p, 2.5, color); }
+            if screen.len() >= 2 {
+                painter.add(egui::Shape::line(screen, Stroke::new(2.5, color)));
+            } else if let Some(p) = screen.first() {
+                painter.circle_filled(*p, 2.5, color);
+            }
         }
     }
 
@@ -1850,10 +2060,34 @@ impl eframe::App for PlanCrawlerApp {
 fn revision_cloud_points(rect: Rect) -> Vec<Pos2> {
     let mut points = Vec::new();
     let r = 8.0_f32;
-    append_cloud_side(&mut points, rect.left_top(), rect.right_top(), Vec2::new(0.0, -1.0), r);
-    append_cloud_side(&mut points, rect.right_top(), rect.right_bottom(), Vec2::new(1.0, 0.0), r);
-    append_cloud_side(&mut points, rect.right_bottom(), rect.left_bottom(), Vec2::new(0.0, 1.0), r);
-    append_cloud_side(&mut points, rect.left_bottom(), rect.left_top(), Vec2::new(-1.0, 0.0), r);
+    append_cloud_side(
+        &mut points,
+        rect.left_top(),
+        rect.right_top(),
+        Vec2::new(0.0, -1.0),
+        r,
+    );
+    append_cloud_side(
+        &mut points,
+        rect.right_top(),
+        rect.right_bottom(),
+        Vec2::new(1.0, 0.0),
+        r,
+    );
+    append_cloud_side(
+        &mut points,
+        rect.right_bottom(),
+        rect.left_bottom(),
+        Vec2::new(0.0, 1.0),
+        r,
+    );
+    append_cloud_side(
+        &mut points,
+        rect.left_bottom(),
+        rect.left_top(),
+        Vec2::new(-1.0, 0.0),
+        r,
+    );
     points
 }
 fn append_cloud_side(points: &mut Vec<Pos2>, start: Pos2, end: Pos2, outward: Vec2, radius: f32) {

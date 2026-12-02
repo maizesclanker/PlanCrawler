@@ -82,11 +82,13 @@ impl PageScale {
     }
 
     pub fn meters_per_pixel_x(self) -> f64 {
-        self.x_meters_per_pixel.unwrap_or_else(|| self.meters_per_pixel())
+        self.x_meters_per_pixel
+            .unwrap_or_else(|| self.meters_per_pixel())
     }
 
     pub fn meters_per_pixel_y(self) -> f64 {
-        self.y_meters_per_pixel.unwrap_or_else(|| self.meters_per_pixel())
+        self.y_meters_per_pixel
+            .unwrap_or_else(|| self.meters_per_pixel())
     }
 
     pub fn with_axis_scales(
@@ -209,8 +211,12 @@ impl MarkupBounds {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PageMarkupGeometry {
-    Pen { points: Vec<crate::geometry::Point2D> },
-    RevisionCloud { bounds: MarkupBounds },
+    Pen {
+        points: Vec<crate::geometry::Point2D>,
+    },
+    RevisionCloud {
+        bounds: MarkupBounds,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -368,7 +374,7 @@ impl Project {
                     let scale = match (item.kind, page_scale) {
                         (TakeoffKind::Count, None) => {
                             PageScale::new(1.0, 1.0).expect("unit scale is valid")
-                        },
+                        }
                         (_, Some(scale)) => scale,
                         (_, None) => {
                             unscaled_count += 1;
@@ -410,9 +416,9 @@ mod tests {
 
     #[test]
     fn legacy_page_scale_json_defaults_to_uniform_axis_scale() {
-        let scale: PageScale = serde_json::from_str(
-            r#"{ "reference_pixels": 100.0, "real_distance_m": 10.0 }"#,
-        ).unwrap();
+        let scale: PageScale =
+            serde_json::from_str(r#"{ "reference_pixels": 100.0, "real_distance_m": 10.0 }"#)
+                .unwrap();
         assert!((scale.meters_per_pixel_x() - 0.1).abs() < 1e-9);
         assert!((scale.meters_per_pixel_y() - 0.1).abs() < 1e-9);
     }

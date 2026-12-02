@@ -112,12 +112,8 @@ pub fn compute_quantity(
     {
         return Err(GeometryError::InvalidScale);
     }
-    let to_meters = |point: Point2D| {
-        Point2D::new(
-            point.x * meters_per_pixel_x,
-            point.y * meters_per_pixel_y,
-        )
-    };
+    let to_meters =
+        |point: Point2D| Point2D::new(point.x * meters_per_pixel_x, point.y * meters_per_pixel_y);
 
     match (kind, geometry) {
         (TakeoffKind::Linear, MeasurementGeometry::Line { start, end }) => {
@@ -262,9 +258,20 @@ mod tests {
             start: Point2D::new(0.0, 0.0),
             end: Point2D::new(100.0, 100.0),
         };
-        assert!((compute_quantity(&horizontal, scale, TakeoffKind::Linear, None).unwrap() - 10.0).abs() < 1e-9);
-        assert!((compute_quantity(&vertical, scale, TakeoffKind::Linear, None).unwrap() - 20.0).abs() < 1e-9);
-        assert!((compute_quantity(&diagonal, scale, TakeoffKind::Linear, None).unwrap() - 500.0_f64.sqrt()).abs() < 1e-9);
+        assert!(
+            (compute_quantity(&horizontal, scale, TakeoffKind::Linear, None).unwrap() - 10.0).abs()
+                < 1e-9
+        );
+        assert!(
+            (compute_quantity(&vertical, scale, TakeoffKind::Linear, None).unwrap() - 20.0).abs()
+                < 1e-9
+        );
+        assert!(
+            (compute_quantity(&diagonal, scale, TakeoffKind::Linear, None).unwrap()
+                - 500.0_f64.sqrt())
+            .abs()
+                < 1e-9
+        );
     }
 
     #[test]

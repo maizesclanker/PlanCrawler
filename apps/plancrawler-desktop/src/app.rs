@@ -615,8 +615,8 @@ impl PlanCrawlerApp {
 
     fn paste_page_markups(&mut self, drawing_id: Uuid, page_index: usize) {
         if self.page_clipboard.is_empty() {
-            self.status = "The page clipboard is empty. Copy a page's takeoff markups first."
-                .to_owned();
+            self.status =
+                "The page clipboard is empty. Copy a page's takeoff markups first.".to_owned();
             return;
         }
 
@@ -646,7 +646,8 @@ impl PlanCrawlerApp {
 
         for id in &ids {
             if let Some(measurement) = self.remove_measurement_by_id(*id) {
-                self.undo_stack.push(MeasurementHistory::Removed(measurement));
+                self.undo_stack
+                    .push(MeasurementHistory::Removed(measurement));
             }
         }
         if self
@@ -714,9 +715,7 @@ impl PlanCrawlerApp {
                         });
                     }
                 });
-            if save_name
-                && let Some((drawing_id, page_index, name)) = self.rename_page.take()
-            {
+            if save_name && let Some((drawing_id, page_index, name)) = self.rename_page.take() {
                 let title = name.trim().to_owned();
                 if !title.is_empty()
                     && let Some(page) = self
@@ -851,7 +850,8 @@ impl PlanCrawlerApp {
                         if self.show_page_list {
                             ui.indent(("drawing_pages", drawing_id), |ui| {
                                 for (page_index, page_title) in &pages {
-                                    let selected = selected_drawing && self.active_page == *page_index;
+                                    let selected =
+                                        selected_drawing && self.active_page == *page_index;
                                     let label = format!("{:02}  {}", page_index + 1, page_title);
                                     let response = ui.selectable_label(selected, label);
                                     if response.clicked() {
@@ -1019,36 +1019,36 @@ impl PlanCrawlerApp {
                             .iter_mut()
                             .find(|item| item.id == item_id)
                     {
-                            ui.separator();
-                            ui.label(format!("Selected: {}", item.name));
-                            let waste_changed = ui
+                        ui.separator();
+                        ui.label(format!("Selected: {}", item.name));
+                        let waste_changed = ui
+                            .add(
+                                egui::Slider::new(&mut item.waste_percent, 0.0..=100.0)
+                                    .text("Waste %"),
+                            )
+                            .changed();
+
+                        let depth_changed = if item.kind == TakeoffKind::Volume {
+                            let needs_default = item.depth_m.is_none();
+                            let mut depth = item.depth_m.unwrap_or(0.15);
+                            let changed = ui
                                 .add(
-                                    egui::Slider::new(&mut item.waste_percent, 0.0..=100.0)
-                                        .text("Waste %"),
+                                    egui::DragValue::new(&mut depth)
+                                        .speed(0.01)
+                                        .range(0.001..=10.0),
                                 )
                                 .changed();
-
-                            let depth_changed = if item.kind == TakeoffKind::Volume {
-                                let needs_default = item.depth_m.is_none();
-                                let mut depth = item.depth_m.unwrap_or(0.15);
-                                let changed = ui
-                                    .add(
-                                        egui::DragValue::new(&mut depth)
-                                            .speed(0.01)
-                                            .range(0.001..=10.0),
-                                    )
-                                    .changed();
-                                if changed || needs_default {
-                                    item.depth_m = Some(depth);
-                                }
-                                changed || needs_default
-                            } else {
-                                false
-                            };
-
-                            if waste_changed || depth_changed {
-                                self.project.touch();
+                            if changed || needs_default {
+                                item.depth_m = Some(depth);
                             }
+                            changed || needs_default
+                        } else {
+                            false
+                        };
+
+                        if waste_changed || depth_changed {
+                            self.project.touch();
+                        }
                     }
 
                     ui.separator();

@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Per-object appearance controls in the right panel: solid/dashed/dotted line type, line weight, line color and opacity, plus fill color and opacity for closed shapes; edits persist and support undo/redo.
+- Optimized takeoff schedule aggregation to index page scales and group measurements once per schedule calculation, avoiding repeated nested drawing/measurement scans.
+- Reduced per-frame measurement rendering lookup work by indexing takeoff item colors once per canvas paint.
 - Windows x64 desktop packaging workflow that builds the native app and bundles the matching PDFium runtime.
 - Windows test-build instructions and packaging notes.
 - Drawing canvas fit, zoom, and drag-to-pan controls.

@@ -219,6 +219,41 @@ pub enum PageMarkupGeometry {
     },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LineType {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+/// Persistent appearance settings for an individual takeoff or markup object.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ObjectStyle {
+    pub line_type: LineType,
+    pub line_weight: f32,
+    pub line_color: Option<[u8; 3]>,
+    /// Opacity percentages from 0 (transparent) to 100 (opaque).
+    pub line_opacity: u8,
+    pub fill_color: Option<[u8; 3]>,
+    pub fill_opacity: u8,
+}
+
+impl Default for ObjectStyle {
+    fn default() -> Self {
+        Self {
+            line_type: LineType::Solid,
+            line_weight: 2.5,
+            line_color: None,
+            line_opacity: 100,
+            fill_color: None,
+            fill_opacity: 20,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageMarkup {
     pub id: Uuid,
@@ -228,6 +263,8 @@ pub struct PageMarkup {
     pub geometry: PageMarkupGeometry,
     pub color: [u8; 3],
     pub stroke_width: f32,
+    #[serde(default)]
+    pub style: ObjectStyle,
 }
 
 impl PageMarkup {
@@ -244,6 +281,7 @@ impl PageMarkup {
             geometry,
             color,
             stroke_width: 2.5,
+            style: ObjectStyle::default(),
         }
     }
 }
@@ -257,6 +295,8 @@ pub struct Measurement {
     pub takeoff_item_id: Uuid,
     pub geometry: MeasurementGeometry,
     pub note: Option<String>,
+    #[serde(default)]
+    pub style: ObjectStyle,
     pub created_at: DateTime<Utc>,
 }
 
@@ -274,6 +314,7 @@ impl Measurement {
             takeoff_item_id,
             geometry,
             note: None,
+            style: ObjectStyle::default(),
             created_at: Utc::now(),
         }
     }
@@ -351,48 +392,53 @@ impl Project {
     }
 
     pub fn schedule(&self) -> Vec<ProjectScheduleRow> {
+        let page_scales: std::collections::HashMap<(Uuid, usize), PageScale> = self
+            .drawings
+            .iter()
+            .flat_map(|drawing| {
+                drawing.pages.iter().filter_map(move |page| {
+                    page.scale.map(|scale| ((drawing.id, page.page_index), scale))
+                })
+            })
+            .collect();
+        let mut measurements_by_item: std::collections::HashMap<Uuid, Vec<&Measurement>> =
+            std::collections::HashMap::new();
+        for measurement in &self.measurements {
+            measurements_by_item
+                .entry(measurement.takeoff_item_id)
+                .or_default()
+                .push(measurement);
+        }
+
         self.takeoff_items
             .iter()
             .map(|item| {
                 let mut quantity = 0.0;
                 let mut measured_count = 0;
                 let mut unscaled_count = 0;
-
-                for measurement in self
-                    .measurements
-                    .iter()
-                    .filter(|measurement| measurement.takeoff_item_id == item.id)
-                {
-                    let page_scale = self
-                        .drawings
-                        .iter()
-                        .find(|drawing| drawing.id == measurement.drawing_id)
-                        .and_then(|drawing| drawing.page(measurement.page_index))
-                        .and_then(|page| page.scale);
-
-                    // Counts are dimensionless and must remain usable on uncalibrated pages.
-                    let scale = match (item.kind, page_scale) {
-                        (TakeoffKind::Count, None) => {
-                            PageScale::new(1.0, 1.0).expect("unit scale is valid")
-                        }
-                        (_, Some(scale)) => scale,
-                        (_, None) => {
-                            unscaled_count += 1;
-                            continue;
-                        }
-                    };
-
-                    match compute_quantity(&measurement.geometry, scale, item.kind, item.depth_m) {
-                        Ok(value) => {
+                if let Some(measurements) = measurements_by_item.get(&item.id) {
+                    for measurement in measurements {
+                        let page_scale = page_scales
+                            .get(&(measurement.drawing_id, measurement.page_index))
+                            .copied();
+                        let scale = match (item.kind, page_scale) {
+                            (TakeoffKind::Count, None) => {
+                                PageScale::new(1.0, 1.0).expect("unit scale is valid")
+                            }
+                            (_, Some(scale)) => scale,
+                            (_, None) => {
+                                unscaled_count += 1;
+                                continue;
+                            }
+                        };
+                        if let Ok(value) =
+                            compute_quantity(&measurement.geometry, scale, item.kind, item.depth_m)
+                        {
                             quantity += value;
                             measured_count += 1;
                         }
-                        Err(_) => {
-                            // Invalid or mismatched geometry is not included in a bid quantity.
-                        }
                     }
                 }
-
                 let waste_factor = 1.0 + item.waste_percent.max(0.0) / 100.0;
                 ProjectScheduleRow {
                     item_id: item.id,
@@ -413,6 +459,48 @@ impl Project {
 mod tests {
     use super::*;
     use crate::geometry::Point2D;
+
+    #[test]
+    fn object_style_defaults_when_loading_legacy_objects() {
+        let style: ObjectStyle = serde_json::from_str("{}").unwrap();
+        assert_eq!(style, ObjectStyle::default());
+
+        let mut project = Project::new("Style migration");
+        let drawing_id =
+            project.add_drawing(Drawing::new("Sheet".into(), "sheet.pdf".into(), 1));
+        let item_id = project.add_takeoff_item(TakeoffItem::new("Concrete", TakeoffKind::Area));
+        project.add_measurement(Measurement::new(
+            drawing_id,
+            0,
+            item_id,
+            MeasurementGeometry::Polygon {
+                points: vec![
+                    Point2D::new(0.0, 0.0),
+                    Point2D::new(10.0, 0.0),
+                    Point2D::new(10.0, 10.0),
+                ],
+            },
+        ));
+        project.add_markup(PageMarkup::new(
+            drawing_id,
+            0,
+            PageMarkupGeometry::Pen {
+                points: vec![Point2D::new(0.0, 0.0), Point2D::new(5.0, 5.0)],
+            },
+            [255, 0, 0],
+        ));
+
+        let mut json = serde_json::to_value(project).unwrap();
+        for measurement in json["measurements"].as_array_mut().unwrap() {
+            measurement.as_object_mut().unwrap().remove("style");
+        }
+        for markup in json["markups"].as_array_mut().unwrap() {
+            markup.as_object_mut().unwrap().remove("style");
+        }
+        let loaded: Project = serde_json::from_value(json).unwrap();
+        assert_eq!(loaded.measurements[0].style, ObjectStyle::default());
+        assert_eq!(loaded.markups[0].style, ObjectStyle::default());
+    }
 
     #[test]
     fn legacy_page_scale_json_defaults_to_uniform_axis_scale() {

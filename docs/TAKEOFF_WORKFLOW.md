@@ -96,6 +96,17 @@ Undo and Redo history is session-only; it is not serialized into the project fil
 
 The PDF itself remains a read-only reference. Direct editing applies to PlanCrawler-created takeoff and markup overlays, not vector paths or text embedded in the source PDF.
 
+### Change an object's appearance
+
+Select a measurement or markup in **Select / Pan** mode. In the right-hand **Object appearance** section, adjust:
+
+- **Line type:** Solid, Dashed, or Dotted.
+- **Line weight:** stroke thickness in screen points.
+- **Line color** and **Line opacity:** independent for each object.
+- **Fill color** and **Fill opacity:** used by closed area polygons and revision clouds; open paths do not have a fill.
+
+Changes apply immediately to the selected object, are stored in the project, and can be reversed with Undo/Redo. Existing projects keep their previous item/markup colors until an object appearance color is explicitly changed.
+
 ## Check quantities
 
 The right panel groups measurements by takeoff item. Uncalibrated pages do not contribute physical quantities; calibrate them before relying on linear, area, or volume schedules. Count markers do not require scale calibration. Review every overlay and compare representative dimensions to known plan dimensions.

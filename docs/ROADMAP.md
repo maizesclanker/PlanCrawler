@@ -32,6 +32,7 @@ The roadmap is directional; milestones will change as users test the application
 - [x] Independent X/Y scale factors in geometry calculations, including line, perimeter, area, and volume measurements.
 - [x] Basic freehand pen and rectangular revision-cloud markups with selectable colors.
 - [x] Drawing annotations persist separately from quantity takeoff geometry and are included in page markup copy/paste, clear, undo, and redo.
+- [x] Per-object line and fill styling with persisted appearance settings and undo/redo.
 - [ ] Multiple calibration zones per page, named scale regions, and scale carryover controls.
 - [ ] Takeoff assemblies for concrete slabs, sidewalks, curb, footings, aggregate base, excavation, and other civil/site scopes.
 - [ ] Assembly components, editable thickness/depth, waste factors, and formula-driven quantity rollups.
@@ -44,7 +45,7 @@ The roadmap is directional; milestones will change as users test the application
 
 - [ ] Text search, text selection, and drawing metadata extraction.
 - [ ] Annotation layers, visibility controls, comments, callouts, stamps, arrows, and text boxes.
-- [ ] Markup selection, move/resize, per-markup editing, and richer cloud/shape tools.
+- [ ] Markup selection, move/resize, and richer cloud/shape tools.
 - [ ] Snapping, orthogonal constraints, and precision input.
 - [ ] Revision overlay and drawing comparison.
 - [ ] Bookmarks, hyperlinks, and sheet sets.

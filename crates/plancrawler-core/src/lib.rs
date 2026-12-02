@@ -9,7 +9,7 @@ pub use geometry::{
     polygon_perimeter_pixels, polyline_length_pixels,
 };
 pub use model::{
-    Drawing, MarkupBounds, Measurement, PROJECT_SCHEMA_VERSION, PageMarkup, PageMarkupGeometry,
+    Drawing, LineType, MarkupBounds, Measurement, ObjectStyle, PROJECT_SCHEMA_VERSION, PageMarkup, PageMarkupGeometry,
     PageScale, PlanPage, Project, ProjectScheduleRow, TakeoffItem, TakeoffKind,
 };
 pub use storage::{StorageError, load_project, save_project};

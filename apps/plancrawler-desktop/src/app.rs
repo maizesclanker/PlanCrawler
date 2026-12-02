@@ -1,4 +1,7 @@
-use std::{collections::HashMap, path::{Path, PathBuf}};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2};
 use pdfium_render::prelude::*;
@@ -517,7 +520,8 @@ impl PlanCrawlerApp {
                 let start = self.pending_points[0];
                 self.pending_points.clear();
                 let reference_pixels = start.distance_to(point);
-                let displayed_distance = match self.calibration_distance_text.trim().parse::<f64>() {
+                let displayed_distance = match self.calibration_distance_text.trim().parse::<f64>()
+                {
                     Ok(value) if value.is_finite() && value > 0.0 => value,
                     _ => {
                         self.status = format!(
@@ -556,7 +560,8 @@ impl PlanCrawlerApp {
                 self.project.touch();
                 self.status = format!(
                     "Page calibrated: {:.4} {} per rendered pixel.",
-                    self.unit_system.distance_from_meters(scale.meters_per_pixel()),
+                    self.unit_system
+                        .distance_from_meters(scale.meters_per_pixel()),
                     self.unit_system.distance_label()
                 );
             }
@@ -1297,7 +1302,8 @@ impl PlanCrawlerApp {
         if self.calibration_input_units != self.unit_system {
             self.calibration_distance_text = format!(
                 "{:.4}",
-                self.unit_system.distance_from_meters(self.calibration_distance_m)
+                self.unit_system
+                    .distance_from_meters(self.calibration_distance_m)
             );
             self.calibration_input_units = self.unit_system;
         }

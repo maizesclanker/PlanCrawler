@@ -802,7 +802,7 @@ impl PlanCrawlerApp {
     }
 
     fn handle_keyboard_shortcuts(&mut self, ctx: &egui::Context) {
-        if ctx.wants_keyboard_input() || self.confirm_new_project || self.rename_page.is_some() {
+        if ctx.egui_wants_keyboard_input() || self.confirm_new_project || self.rename_page.is_some() {
             return;
         }
 
@@ -1403,7 +1403,7 @@ impl PlanCrawlerApp {
                     self.view_offset += ctx.input(|input| input.pointer.delta());
                 }
 
-                let scroll_y = ctx.input(|input| input.raw_scroll_delta.y);
+                let scroll_y = ctx.input(|input| input.smooth_scroll_delta.y);
                 if response.hovered() && scroll_y.abs() > f32::EPSILON {
                     let pointer = ctx
                         .input(|input| input.pointer.hover_pos())

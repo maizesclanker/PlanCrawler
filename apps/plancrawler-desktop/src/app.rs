@@ -2257,54 +2257,60 @@ impl PlanCrawlerApp {
     fn show_object_style_editor(&mut self, ui: &mut egui::Ui) {
         let selected_measurement = self.selected_measurement_id;
         let selected_markup = self.selected_markup_id;
+
         if let Some(id) = selected_measurement
             && let Some(before) = self
                 .project
                 .measurements
                 .iter()
-                .find(|m| m.id == id)
+                .find(|measurement| measurement.id == id)
                 .cloned()
         {
-                let fallback = self
-                    .project
-                    .takeoff_items
-                    .iter()
-                    .find(|item| item.id == before.takeoff_item_id)
-                    .map(|item| item.color)
-                    .unwrap_or([40, 160, 220]);
-                let mut after = before.clone();
-                ui.separator();
-                ui.heading("Object appearance");
-                ui.small("Applies only to the selected measurement.");
-                edit_object_style(ui, &mut after.style, fallback);
-                if after.style != before.style {
-                    self.replace_measurement(after.clone());
-                    self.undo_stack
-                        .push(ProjectHistory::MeasurementEdited { before, after });
-                    self.redo_stack.clear();
-                }
-                return;
+            let fallback = self
+                .project
+                .takeoff_items
+                .iter()
+                .find(|item| item.id == before.takeoff_item_id)
+                .map(|item| item.color)
+                .unwrap_or([40, 160, 220]);
+            let mut after = before.clone();
+            ui.separator();
+            ui.heading("Object appearance");
+            ui.small("Applies only to the selected measurement.");
+            edit_object_style(ui, &mut after.style, fallback);
+            if after.style != before.style {
+                self.replace_measurement(after.clone());
+                self.undo_stack
+                    .push(ProjectHistory::MeasurementEdited { before, after });
+                self.redo_stack.clear();
             }
+            return;
         }
+
         if let Some(id) = selected_markup
-            && let Some(before) = self.project.markups.iter().find(|m| m.id == id).cloned()
+            && let Some(before) = self
+                .project
+                .markups
+                .iter()
+                .find(|markup| markup.id == id)
+                .cloned()
         {
-                let mut after = before.clone();
-                ui.separator();
-                ui.heading("Object appearance");
-                ui.small("Applies only to the selected markup.");
-                edit_object_style(ui, &mut after.style, before.color);
-                if after.style != before.style {
-                    after.color = after.style.line_color.unwrap_or(after.color);
-                    after.stroke_width = after.style.line_weight;
-                    self.replace_markup(after.clone());
-                    self.undo_stack
-                        .push(ProjectHistory::MarkupEdited { before, after });
-                    self.redo_stack.clear();
-                }
-                return;
+            let mut after = before.clone();
+            ui.separator();
+            ui.heading("Object appearance");
+            ui.small("Applies only to the selected markup.");
+            edit_object_style(ui, &mut after.style, before.color);
+            if after.style != before.style {
+                after.color = after.style.line_color.unwrap_or(after.color);
+                after.stroke_width = after.style.line_weight;
+                self.replace_markup(after.clone());
+                self.undo_stack
+                    .push(ProjectHistory::MarkupEdited { before, after });
+                self.redo_stack.clear();
             }
+            return;
         }
+
         ui.separator();
         ui.heading("Object appearance");
         ui.label("Select a measurement or markup to edit its appearance.");

@@ -10,17 +10,39 @@ The PDF source is not modified. Takeoff geometry is persisted separately in the 
 
 - **Fit page** resets the page to its fitted, centered view.
 - The **Zoom** slider magnifies or reduces the sheet around the viewport center.
-- In **Select / Pan** mode, drag the sheet to move around a large plan.
+- Scroll the mouse wheel over the drawing to zoom around the pointer, in any tool mode.
+- Hold the middle mouse button and drag to pan in any tool mode.
+- In **Select / Pan** mode, left-click dragging also pans the sheet.
 - Measurement geometry remains stored in page-image coordinates, so zooming and panning do not change measured quantities.
 
 ## Calibrate a page
 
 1. Select **Calibrate** in the canvas toolbar.
 2. Click the two ends of a dimension or scale bar.
-3. Enter the real distance between those points in meters.
-4. PlanCrawler stores the page's pixel reference length and real-world distance.
+3. Enter the real distance between those points in the unit selected under **Preferences** (meters for Metric, feet for Imperial).
+4. PlanCrawler converts the value to meters internally and stores the page's pixel reference length and real-world distance.
 
 Choose a known dimension that is legible and spans as much of the sheet as practical. Do not calibrate from a symbol or an approximate graphic scale. Calibration is stored per page; multiple calibration zones are planned.
+
+## Keyboard shortcuts
+
+- **Ctrl/Cmd + N** — New project (opens confirmation).
+- **Ctrl/Cmd + O** — Open project.
+- **Ctrl/Cmd + S** — Save project.
+- **Ctrl/Cmd + Z** — Undo measurement change.
+- **Ctrl/Cmd + Y** or **Ctrl/Cmd + Shift + Z** — Redo measurement change.
+- **Delete** — Delete the selected measurement.
+- **Escape** — Clear the current selection and unfinished points.
+- **Page Up / Page Down** — Previous / next PDF page.
+- **F** — Fit page.
+- **V** — Select / Pan tool.
+- **K** — Calibrate tool.
+- **L** — Linear path tool.
+- **A** — Area / Volume tool.
+- **P** — Perimeter tool.
+- **T** — Count tool.
+
+Shortcuts are ignored while a text field or modal dialog is active. On macOS, use Command where the shortcut says Ctrl/Cmd.
 
 ## Add a takeoff item
 

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::{collections::HashMap, path::{Path, PathBuf}};
 
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2};
 use pdfium_render::prelude::*;
@@ -50,6 +50,27 @@ impl UnitSystem {
             Self::Imperial => "Imperial",
         }
     }
+
+    fn distance_label(self) -> &'static str {
+        match self {
+            Self::Metric => "m",
+            Self::Imperial => "ft",
+        }
+    }
+
+    fn distance_to_meters(self, distance: f64) -> f64 {
+        match self {
+            Self::Metric => distance,
+            Self::Imperial => distance * 0.3048,
+        }
+    }
+
+    fn distance_from_meters(self, distance_m: f64) -> f64 {
+        match self {
+            Self::Metric => distance_m,
+            Self::Imperial => distance_m / 0.3048,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -73,13 +94,16 @@ pub struct PlanCrawlerApp {
     selected_measurement_id: Option<Uuid>,
     mode: ToolMode,
     pending_points: Vec<Point2D>,
-    calibration_distance_m: String,
+    calibration_distance_m: f64,
+    calibration_distance_text: String,
+    calibration_input_units: UnitSystem,
     new_item_name: String,
     new_item_kind: NewItemKind,
     new_item_depth_m: String,
     unit_system: UnitSystem,
     show_page_list: bool,
     page_clipboard: Vec<Measurement>,
+    page_thumbnail_cache: HashMap<(Uuid, usize), TextureHandle>,
     rename_page: Option<(Uuid, usize, String)>,
     confirm_new_project: bool,
     view_zoom: f32,
@@ -103,13 +127,16 @@ impl PlanCrawlerApp {
             selected_measurement_id: None,
             mode: ToolMode::Select,
             pending_points: Vec::new(),
-            calibration_distance_m: "10.0".to_owned(),
+            calibration_distance_m: 10.0,
+            calibration_distance_text: "10.0".to_owned(),
+            calibration_input_units: UnitSystem::Metric,
             new_item_name: "Concrete".to_owned(),
             new_item_kind: NewItemKind::Area,
             new_item_depth_m: "0.15".to_owned(),
             unit_system: UnitSystem::Metric,
             show_page_list: true,
             page_clipboard: Vec::new(),
+            page_thumbnail_cache: HashMap::new(),
             rename_page: None,
             confirm_new_project: false,
             view_zoom: 1.0,
@@ -149,6 +176,7 @@ impl PlanCrawlerApp {
         self.selected_measurement_id = None;
         self.pending_points.clear();
         self.page_texture = None;
+        self.page_thumbnail_cache.clear();
         self.view_zoom = 1.0;
         self.view_offset = Vec2::ZERO;
         self.undo_stack.clear();
@@ -177,6 +205,7 @@ impl PlanCrawlerApp {
                 self.pending_points.clear();
                 self.selected_measurement_id = None;
                 self.page_texture = None;
+                self.page_thumbnail_cache.clear();
                 self.view_zoom = 1.0;
                 self.view_offset = Vec2::ZERO;
                 self.undo_stack.clear();
@@ -488,13 +517,18 @@ impl PlanCrawlerApp {
                 let start = self.pending_points[0];
                 self.pending_points.clear();
                 let reference_pixels = start.distance_to(point);
-                let real_distance_m = match self.calibration_distance_m.trim().parse::<f64>() {
+                let displayed_distance = match self.calibration_distance_text.trim().parse::<f64>() {
                     Ok(value) if value.is_finite() && value > 0.0 => value,
                     _ => {
-                        self.status = "Enter a positive calibration distance in meters.".to_owned();
+                        self.status = format!(
+                            "Enter a positive calibration distance in {}.",
+                            self.unit_system.distance_label()
+                        );
                         return;
                     }
                 };
+                let real_distance_m = self.unit_system.distance_to_meters(displayed_distance);
+                self.calibration_distance_m = real_distance_m;
 
                 let scale = match PageScale::new(reference_pixels, real_distance_m) {
                     Ok(scale) => scale,
@@ -521,8 +555,9 @@ impl PlanCrawlerApp {
                 page.scale = Some(scale);
                 self.project.touch();
                 self.status = format!(
-                    "Page calibrated: {:.4} m per rendered pixel.",
-                    scale.meters_per_pixel()
+                    "Page calibrated: {:.4} {} per rendered pixel.",
+                    self.unit_system.distance_from_meters(scale.meters_per_pixel()),
+                    self.unit_system.distance_label()
                 );
             }
             ToolMode::Length => {
@@ -735,6 +770,145 @@ impl PlanCrawlerApp {
         }
     }
 
+    fn ensure_page_thumbnail(
+        &mut self,
+        ctx: &egui::Context,
+        drawing_id: Uuid,
+        source_path: &str,
+        page_index: usize,
+    ) -> Option<TextureHandle> {
+        let key = (drawing_id, page_index);
+        if let Some(texture) = self.page_thumbnail_cache.get(&key) {
+            return Some(texture.clone());
+        }
+
+        let pdfium = self.pdfium.as_ref()?;
+        let image = render_pdf_thumbnail(pdfium, Path::new(source_path), page_index).ok()?;
+        let rgba = image.to_rgba8();
+        let size = [rgba.width() as usize, rgba.height() as usize];
+        let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+        let texture = ctx.load_texture(
+            format!("thumbnail-{drawing_id}-{page_index}"),
+            color_image,
+            TextureOptions::LINEAR,
+        );
+        self.page_thumbnail_cache.insert(key, texture.clone());
+        Some(texture)
+    }
+
+    fn handle_keyboard_shortcuts(&mut self, ctx: &egui::Context) {
+        if ctx.wants_keyboard_input() || self.confirm_new_project || self.rename_page.is_some() {
+            return;
+        }
+
+        let shortcuts = ctx.input(|input| {
+            let command = input.modifiers.command;
+            (
+                command && input.key_pressed(egui::Key::N),
+                command && input.key_pressed(egui::Key::O),
+                command && input.key_pressed(egui::Key::S),
+                command && input.key_pressed(egui::Key::Z) && !input.modifiers.shift,
+                command
+                    && (input.key_pressed(egui::Key::Y)
+                        || (input.key_pressed(egui::Key::Z) && input.modifiers.shift)),
+                input.key_pressed(egui::Key::Delete),
+                input.key_pressed(egui::Key::Escape),
+                input.key_pressed(egui::Key::PageUp),
+                input.key_pressed(egui::Key::PageDown),
+                input.key_pressed(egui::Key::F) && !command,
+                input.key_pressed(egui::Key::V) && !command,
+                input.key_pressed(egui::Key::K) && !command,
+                input.key_pressed(egui::Key::L) && !command,
+                input.key_pressed(egui::Key::A) && !command,
+                input.key_pressed(egui::Key::P) && !command,
+                input.key_pressed(egui::Key::T) && !command,
+            )
+        });
+
+        let (
+            new_project,
+            open_project,
+            save_project,
+            undo,
+            redo,
+            delete,
+            escape,
+            previous_page,
+            next_page,
+            fit_page,
+            select_tool,
+            calibrate_tool,
+            linear_tool,
+            area_tool,
+            perimeter_tool,
+            count_tool,
+        ) = shortcuts;
+
+        if new_project {
+            self.confirm_new_project = true;
+        }
+        if open_project {
+            self.open_project_dialog();
+        }
+        if save_project {
+            self.save_project();
+        }
+        if undo {
+            self.undo();
+        }
+        if redo {
+            self.redo();
+        }
+        if delete {
+            self.delete_selected_measurement();
+        }
+        if escape {
+            self.pending_points.clear();
+            self.selected_measurement_id = None;
+            self.rename_page = None;
+            self.status = "Selection cleared.".to_owned();
+        }
+        if previous_page
+            && let Some(drawing_id) = self.active_drawing_id
+            && self.active_page > 0
+        {
+            self.activate_page(drawing_id, self.active_page - 1);
+        }
+        if next_page
+            && let Some(drawing_id) = self.active_drawing_id
+            && let Some(drawing) = self.active_drawing()
+            && self.active_page + 1 < drawing.page_count
+        {
+            self.activate_page(drawing_id, self.active_page + 1);
+        }
+        if fit_page {
+            self.view_zoom = 1.0;
+            self.view_offset = Vec2::ZERO;
+        }
+
+        let requested_mode = if select_tool {
+            Some(ToolMode::Select)
+        } else if calibrate_tool {
+            Some(ToolMode::Calibrate)
+        } else if linear_tool {
+            Some(ToolMode::Length)
+        } else if area_tool {
+            Some(ToolMode::Area)
+        } else if perimeter_tool {
+            Some(ToolMode::Perimeter)
+        } else if count_tool {
+            Some(ToolMode::Count)
+        } else {
+            None
+        };
+        if let Some(mode) = requested_mode
+            && mode != self.mode
+        {
+            self.mode = mode;
+            self.pending_points.clear();
+        }
+    }
+
     fn ensure_page_texture(&mut self, ctx: &egui::Context) {
         let Some(drawing) = self.active_drawing() else {
             self.page_texture = None;
@@ -819,7 +993,7 @@ impl PlanCrawlerApp {
                 ui.checkbox(&mut self.show_page_list, "List PDF pages");
                 ui.separator();
 
-                let drawings: Vec<(Uuid, String, usize, Vec<(usize, String)>)> = self
+                let drawings: Vec<(Uuid, String, String, usize, Vec<(usize, String)>)> = self
                     .project
                     .drawings
                     .iter()
@@ -835,12 +1009,18 @@ impl PlanCrawlerApp {
                                 (page_index, title)
                             })
                             .collect();
-                        (drawing.id, drawing.title.clone(), drawing.page_count, pages)
+                        (
+                            drawing.id,
+                            drawing.title.clone(),
+                            drawing.source_path.clone(),
+                            drawing.page_count,
+                            pages,
+                        )
                     })
                     .collect();
 
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    for (drawing_id, title, page_count, pages) in drawings {
+                    for (drawing_id, title, source_path, page_count, pages) in drawings {
                         let selected_drawing = self.active_drawing_id == Some(drawing_id);
                         let heading = ui.selectable_label(selected_drawing, &title);
                         if heading.clicked() {
@@ -852,48 +1032,88 @@ impl PlanCrawlerApp {
                                 for (page_index, page_title) in &pages {
                                     let selected =
                                         selected_drawing && self.active_page == *page_index;
-                                    let label = format!("{:02}  {}", page_index + 1, page_title);
-                                    let response = ui.selectable_label(selected, label);
-                                    if response.clicked() {
-                                        self.activate_page(drawing_id, *page_index);
-                                    }
-                                    if response.secondary_clicked() {
-                                        self.activate_page(drawing_id, *page_index);
-                                    }
-                                    response.on_hover_text(
-                                        "Click to open this page. Right-click for page actions.",
-                                    ).context_menu(|ui| {
-                                        ui.label("Takeoff markups");
-                                        if ui.button("Rename").clicked() {
-                                            self.rename_page = Some((
-                                                drawing_id,
-                                                *page_index,
-                                                page_title.clone(),
-                                            ));
-                                            ui.close();
+                                    let thumbnail_size = Vec2::new(58.0, 76.0);
+                                    let row_area = ui.available_rect_before_wrap();
+                                    let thumbnail_visible = ui.clip_rect().intersects(
+                                        Rect::from_min_size(row_area.min, thumbnail_size),
+                                    );
+                                    let thumbnail = if thumbnail_visible {
+                                        self.ensure_page_thumbnail(
+                                            ui.ctx(),
+                                            drawing_id,
+                                            &source_path,
+                                            *page_index,
+                                        )
+                                    } else {
+                                        None
+                                    };
+
+                                    ui.horizontal(|ui| {
+                                        if let Some(texture) = thumbnail {
+                                            ui.add(egui::Image::new((
+                                                texture.id(),
+                                                thumbnail_size,
+                                            )));
+                                        } else {
+                                            let (rect, _) = ui.allocate_exact_size(
+                                                thumbnail_size,
+                                                Sense::hover(),
+                                            );
+                                            ui.painter().rect_filled(
+                                                rect,
+                                                2.0,
+                                                Color32::from_gray(65),
+                                            );
+                                            ui.painter().text(
+                                                rect.center(),
+                                                egui::Align2::CENTER_CENTER,
+                                                "PDF",
+                                                egui::FontId::proportional(11.0),
+                                                Color32::LIGHT_GRAY,
+                                            );
                                         }
-                                        if ui.button("Copy").clicked() {
+
+                                        let label =
+                                            format!("{:02}  {}", page_index + 1, page_title);
+                                        let response = ui.selectable_label(selected, label);
+                                        if response.clicked() || response.secondary_clicked() {
                                             self.activate_page(drawing_id, *page_index);
-                                            self.copy_page_markups(drawing_id, *page_index);
-                                            ui.close();
                                         }
-                                        if ui
-                                            .add_enabled(
-                                                !self.page_clipboard.is_empty(),
-                                                egui::Button::new("Paste"),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.activate_page(drawing_id, *page_index);
-                                            self.paste_page_markups(drawing_id, *page_index);
-                                            ui.close();
-                                        }
-                                        ui.separator();
-                                        if ui.button("Clear takeoff markups").clicked() {
-                                            self.activate_page(drawing_id, *page_index);
-                                            self.clear_page_markups(drawing_id, *page_index);
-                                            ui.close();
-                                        }
+                                        response.on_hover_text(
+                                            "Click to open this page. Right-click for page actions.",
+                                        ).context_menu(|ui| {
+                                            ui.label("Takeoff markups");
+                                            if ui.button("Rename").clicked() {
+                                                self.rename_page = Some((
+                                                    drawing_id,
+                                                    *page_index,
+                                                    page_title.clone(),
+                                                ));
+                                                ui.close();
+                                            }
+                                            if ui.button("Copy").clicked() {
+                                                self.activate_page(drawing_id, *page_index);
+                                                self.copy_page_markups(drawing_id, *page_index);
+                                                ui.close();
+                                            }
+                                            if ui
+                                                .add_enabled(
+                                                    !self.page_clipboard.is_empty(),
+                                                    egui::Button::new("Paste"),
+                                                )
+                                                .clicked()
+                                            {
+                                                self.activate_page(drawing_id, *page_index);
+                                                self.paste_page_markups(drawing_id, *page_index);
+                                                ui.close();
+                                            }
+                                            ui.separator();
+                                            if ui.button("Clear takeoff markups").clicked() {
+                                                self.activate_page(drawing_id, *page_index);
+                                                self.clear_page_markups(drawing_id, *page_index);
+                                                ui.close();
+                                            }
+                                        });
                                     });
                                 }
                             });
@@ -1074,6 +1294,13 @@ impl PlanCrawlerApp {
 
     fn show_canvas(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        if self.calibration_input_units != self.unit_system {
+            self.calibration_distance_text = format!(
+                "{:.4}",
+                self.unit_system.distance_from_meters(self.calibration_distance_m)
+            );
+            self.calibration_input_units = self.unit_system;
+        }
         self.ensure_page_texture(&ctx);
 
         egui::CentralPanel::default().show(ui, |ui| {
@@ -1103,11 +1330,21 @@ impl PlanCrawlerApp {
                 }
                 if self.mode == ToolMode::Calibrate {
                     ui.separator();
-                    ui.label("Known distance (m):");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.calibration_distance_m)
-                            .desired_width(70.0),
+                    ui.label(format!(
+                        "Known distance ({}):",
+                        self.unit_system.distance_label()
+                    ));
+                    let response = ui.add(
+                        egui::TextEdit::singleline(&mut self.calibration_distance_text)
+                            .desired_width(85.0),
                     );
+                    if response.changed()
+                        && let Ok(value) = self.calibration_distance_text.trim().parse::<f64>()
+                        && value.is_finite()
+                        && value > 0.0
+                    {
+                        self.calibration_distance_m = self.unit_system.distance_to_meters(value);
+                    }
                 }
 
                 ui.separator();
@@ -1151,11 +1388,30 @@ impl PlanCrawlerApp {
                     Color32::WHITE,
                 );
 
-                if self.mode == ToolMode::Select && response.dragged() {
+                let middle_button_down = ctx.input(|input| {
+                    input.pointer.button_down(egui::PointerButton::Middle)
+                });
+                if response.hovered() && middle_button_down {
+                    self.view_offset += ctx.input(|input| input.pointer.delta());
+                } else if self.mode == ToolMode::Select && response.dragged() {
                     self.view_offset += ctx.input(|input| input.pointer.delta());
                 }
 
-                if response.clicked()
+                let scroll_y = ctx.input(|input| input.raw_scroll_delta.y);
+                if response.hovered() && scroll_y.abs() > f32::EPSILON {
+                    let pointer = ctx
+                        .input(|input| input.pointer.hover_pos())
+                        .unwrap_or(viewport_rect.center());
+                    let zoom_factor = (scroll_y * 0.0015).exp();
+                    let next_zoom = (self.view_zoom * zoom_factor).clamp(0.25, 4.0);
+                    let zoom_ratio = next_zoom / self.view_zoom;
+                    let cursor_from_center = pointer - viewport_rect.center();
+                    self.view_offset =
+                        cursor_from_center - (cursor_from_center - self.view_offset) * zoom_ratio;
+                    self.view_zoom = next_zoom;
+                }
+
+                if response.clicked_by(egui::PointerButton::Primary)
                     && let Some(position) = response.interact_pointer_pos()
                     && image_rect.contains(position)
                 {
@@ -1272,6 +1528,7 @@ impl PlanCrawlerApp {
 impl eframe::App for PlanCrawlerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.handle_keyboard_shortcuts(&ctx);
         self.show_top_bar(ui);
         self.show_drawings_panel(ui);
         self.show_takeoff_panel(ui);
@@ -1347,6 +1604,24 @@ fn render_pdf_page(
     path: &Path,
     page_index: usize,
 ) -> Result<image::DynamicImage, String> {
+    render_pdf_page_at_size(pdfium, path, page_index, 1600, 2200)
+}
+
+fn render_pdf_thumbnail(
+    pdfium: &Pdfium,
+    path: &Path,
+    page_index: usize,
+) -> Result<image::DynamicImage, String> {
+    render_pdf_page_at_size(pdfium, path, page_index, 120, 160)
+}
+
+fn render_pdf_page_at_size(
+    pdfium: &Pdfium,
+    path: &Path,
+    page_index: usize,
+    target_width: i32,
+    maximum_height: i32,
+) -> Result<image::DynamicImage, String> {
     let document = pdfium
         .load_pdf_from_file(path, None)
         .map_err(|error| error.to_string())?;
@@ -1355,8 +1630,8 @@ fn render_pdf_page(
         .get(page_index as _)
         .map_err(|error| error.to_string())?;
     let config = PdfRenderConfig::new()
-        .set_target_width(1600)
-        .set_maximum_height(2200);
+        .set_target_width(target_width)
+        .set_maximum_height(maximum_height);
     page.render_with_config(&config)
         .and_then(|bitmap| bitmap.as_image())
         .map_err(|error| error.to_string())
@@ -1381,6 +1656,16 @@ mod tests {
             display_quantity(TakeoffKind::Volume, 1.0, UnitSystem::Imperial);
         assert!((volume - 1.30795062).abs() < 1e-8);
         assert_eq!(volume_unit, "yd³");
+    }
+
+    #[test]
+    fn calibration_distance_units_round_trip_between_metric_and_imperial() {
+        let meters = UnitSystem::Imperial.distance_to_meters(32.80839895);
+        assert!((meters - 10.0).abs() < 1e-8);
+        let feet = UnitSystem::Imperial.distance_from_meters(meters);
+        assert!((feet - 32.80839895).abs() < 1e-8);
+        assert_eq!(UnitSystem::Imperial.distance_label(), "ft");
+        assert_eq!(UnitSystem::Metric.distance_label(), "m");
     }
 
     #[test]

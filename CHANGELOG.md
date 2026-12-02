@@ -14,6 +14,10 @@
 - A top-level Preferences menu for metric/imperial quantity display.
 - A confirmation dialog before creating a new project.
 - Windows release builds without an attached console window.
+- Calibration distance input and calibration status now follow the Metric/Imperial preference while storing scale values in meters.
+- Cached low-resolution PDF page thumbnails in the drawing list.
+- Keyboard shortcuts for project commands, takeoff editing, page navigation, and tool selection.
+- Middle-mouse drag to pan and mouse-wheel zoom around the cursor in all tool modes.
 
 ### Changed
 - The main branch is the active development branch; the 0.1.0 foundation is merged.

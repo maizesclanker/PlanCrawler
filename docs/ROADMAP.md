@@ -25,7 +25,8 @@ The roadmap is directional; milestones will change as users test the application
 - [x] Preferences menu for metric/imperial quantity display.
 - [x] New-project confirmation dialog.
 - [x] Windows release builds use the GUI subsystem (no blank console window).
-- [ ] Page thumbnails and keyboard shortcuts.
+- [x] Page thumbnails in the drawing page list.
+- [x] Keyboard shortcuts for project commands, measurement editing, page navigation, and tool selection.
 - [ ] Multiple calibration zones per page and scale carryover controls.
 - [ ] Takeoff assemblies, depth/thickness editor, and formula-driven quantities.
 - [ ] CSV and Excel schedule export.

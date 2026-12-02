@@ -24,6 +24,9 @@
 - Freehand pen and revision-cloud drawing markups with selectable colors, persistent storage, page copy/paste, and undo/redo.
 - Live revision-cloud size preview, live custom-scale calibration line and dimension preview, and cursor previews for takeoff drawing tools.
 - Unified selection for takeoff and annotation overlays, including whole-element dragging, draggable point handles, point insertion/removal, and revision-cloud corner resizing.
+- Shift angle snapping to orthogonal and 45-degree directions, calculated in calibrated page coordinates and honoring independent X/Y scale.
+- Double-click vector insertion and right-click vector-point removal through the canvas context menu.
+- Top-level File and Edit menus, selected-object cut/copy/paste shortcuts, and takeoff schedule CSV export.
 - Undo/redo support for moved elements and vector-point edits.
 - Excel (.xlsx) summary and detailed takeoff workbooks, plus CSV export, added to the roadmap with bid-ready column and quantity requirements.
 

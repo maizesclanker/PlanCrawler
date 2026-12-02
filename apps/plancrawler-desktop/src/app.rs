@@ -192,6 +192,12 @@ enum SelectedElement {
 }
 
 #[derive(Clone)]
+enum ElementClipboard {
+    Measurement(Measurement),
+    Markup(PageMarkup),
+}
+
+#[derive(Clone)]
 enum DragState {
     Pan,
     Measurement {
@@ -256,6 +262,7 @@ pub struct PlanCrawlerApp {
     show_page_list: bool,
     page_clipboard: Vec<Measurement>,
     markup_clipboard: Vec<PageMarkup>,
+    element_clipboard: Option<ElementClipboard>,
     markup_color: MarkupColor,
     markup_drag_active: bool,
     page_thumbnail_cache: HashMap<(Uuid, usize), TextureHandle>,
@@ -271,6 +278,37 @@ pub struct PlanCrawlerApp {
 }
 
 impl PlanCrawlerApp {
+    fn snap_drawing_point(&self, point: Point2D, shift_held: bool) -> Point2D {
+        if !shift_held
+            || !matches!(
+                self.mode,
+                ToolMode::Calibrate | ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
+            )
+        {
+            return point;
+        }
+        let Some(origin) = self.pending_points.last().copied() else {
+            return point;
+        };
+        let (meters_per_pixel_x, meters_per_pixel_y) = self
+            .active_drawing()
+            .and_then(|drawing| drawing.page(self.active_page))
+            .and_then(|page| page.scale)
+            .map(|scale| {
+                (
+                    scale.meters_per_pixel_x(),
+                    scale.meters_per_pixel_y(),
+                )
+            })
+            .unwrap_or((1.0, 1.0));
+        snap_point_to_45_degrees(
+            origin,
+            point,
+            meters_per_pixel_x,
+            meters_per_pixel_y,
+        )
+    }
+
     pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
         let pdfium = init_pdfium().ok();
         let mut app = Self {
@@ -299,6 +337,7 @@ impl PlanCrawlerApp {
             show_page_list: true,
             page_clipboard: Vec::new(),
             markup_clipboard: Vec::new(),
+            element_clipboard: None,
             markup_color: MarkupColor::Red,
             markup_drag_active: false,
             page_thumbnail_cache: HashMap::new(),
@@ -352,6 +391,7 @@ impl PlanCrawlerApp {
         self.redo_stack.clear();
         self.page_clipboard.clear();
         self.markup_clipboard.clear();
+        self.element_clipboard = None;
         self.markup_drag_active = false;
         self.mode = ToolMode::Select;
         self.scale_preset = ScalePreset::Custom;
@@ -382,6 +422,7 @@ impl PlanCrawlerApp {
                 self.pending_points.clear();
                 self.page_clipboard.clear();
                 self.markup_clipboard.clear();
+                self.element_clipboard = None;
                 self.markup_drag_active = false;
                 self.selected_measurement_id = None;
                 self.selected_markup_id = None;
@@ -428,6 +469,38 @@ impl PlanCrawlerApp {
                 self.status = "Project saved.".to_owned();
             }
             Err(error) => self.status = format!("Could not save project: {error}"),
+        }
+    }
+
+    fn export_takeoff_csv_dialog(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("takeoff-summary.csv")
+            .add_filter("CSV files", &["csv"])
+            .save_file()
+        else {
+            return;
+        };
+
+        let mut csv = String::from(
+            "Item,Kind,Quantity,Unit,Waste-adjusted quantity,Measurement count,Unscaled count\n",
+        );
+        for row in self.project.schedule() {
+            let (quantity, unit) = display_quantity(row.kind, row.quantity, self.unit_system);
+            let (waste_adjusted, _) =
+                display_quantity(row.kind, row.waste_adjusted_quantity, self.unit_system);
+            csv.push_str(&format!(
+                "{},{},{quantity:.6},{},{waste_adjusted:.6},{},{}\n",
+                csv_escape_field(&row.name),
+                csv_escape_field(&format!("{:?}", row.kind)),
+                csv_escape_field(&unit),
+                row.measured_count,
+                row.unscaled_count,
+            ));
+        }
+
+        match std::fs::write(&path, csv) {
+            Ok(()) => self.status = format!("Takeoff schedule exported to {}.", path.display()),
+            Err(error) => self.status = format!("Could not export takeoff schedule: {error}"),
         }
     }
 
@@ -1092,6 +1165,87 @@ impl PlanCrawlerApp {
         }
     }
 
+    fn has_selected_element(&self) -> bool {
+        self.selected_measurement_id.is_some() || self.selected_markup_id.is_some()
+    }
+
+    fn copy_selected_element(&mut self) {
+        if let Some(id) = self.selected_measurement_id {
+            self.element_clipboard = self
+                .project
+                .measurements
+                .iter()
+                .find(|measurement| measurement.id == id)
+                .cloned()
+                .map(ElementClipboard::Measurement);
+        } else if let Some(id) = self.selected_markup_id {
+            self.element_clipboard = self
+                .project
+                .markups
+                .iter()
+                .find(|markup| markup.id == id)
+                .cloned()
+                .map(ElementClipboard::Markup);
+        } else {
+            self.status = "Select an element before copying.".to_owned();
+            return;
+        }
+        self.status = if self.element_clipboard.is_some() {
+            "Selected element copied. Paste to place a duplicate.".to_owned()
+        } else {
+            "The selected element could not be copied.".to_owned()
+        };
+    }
+
+    fn cut_selected_element(&mut self) {
+        if !self.has_selected_element() {
+            self.status = "Select an element before cutting.".to_owned();
+            return;
+        }
+        self.copy_selected_element();
+        if self.element_clipboard.is_some() {
+            self.delete_selected_measurement();
+        }
+    }
+
+    fn paste_element(&mut self) {
+        let Some(drawing_id) = self.active_drawing_id else {
+            self.status = "Open a drawing page before pasting an element.".to_owned();
+            return;
+        };
+        let Some(clipboard) = self.element_clipboard.clone() else {
+            self.status = "The element clipboard is empty.".to_owned();
+            return;
+        };
+        let offset = Point2D::new(24.0, 24.0);
+        match clipboard {
+            ElementClipboard::Measurement(mut measurement) => {
+                measurement.id = Uuid::new_v4();
+                measurement.drawing_id = drawing_id;
+                measurement.page_index = self.active_page;
+                translate_measurement_geometry(&mut measurement.geometry, offset);
+                self.project.add_measurement(measurement.clone());
+                self.undo_stack
+                    .push(ProjectHistory::MeasurementAdded(measurement.clone()));
+                self.selected_measurement_id = Some(measurement.id);
+                self.selected_markup_id = None;
+            }
+            ElementClipboard::Markup(mut markup) => {
+                markup.id = Uuid::new_v4();
+                markup.drawing_id = drawing_id;
+                markup.page_index = self.active_page;
+                translate_markup_geometry(&mut markup.geometry, offset);
+                self.project.add_markup(markup.clone());
+                self.undo_stack.push(ProjectHistory::MarkupAdded(markup.clone()));
+                self.selected_markup_id = Some(markup.id);
+                self.selected_measurement_id = None;
+            }
+        }
+        self.selected_vertex = None;
+        self.redo_stack.clear();
+        self.status = "Element pasted with a small page-space offset. Undo is available.".to_owned();
+    }
+
     fn undo(&mut self) {
         let Some(change) = self.undo_stack.pop() else {
             self.status = "Nothing to undo.".to_owned();
@@ -1603,6 +1757,9 @@ impl PlanCrawlerApp {
                     && (input.key_pressed(egui::Key::Y)
                         || (input.key_pressed(egui::Key::Z) && input.modifiers.shift)),
                 input.key_pressed(egui::Key::Delete),
+                command && input.key_pressed(egui::Key::C),
+                command && input.key_pressed(egui::Key::X),
+                command && input.key_pressed(egui::Key::V),
                 input.key_pressed(egui::Key::Escape),
                 input.key_pressed(egui::Key::PageUp),
                 input.key_pressed(egui::Key::PageDown),
@@ -1625,6 +1782,9 @@ impl PlanCrawlerApp {
             undo,
             redo,
             delete,
+            copy,
+            cut,
+            paste,
             escape,
             previous_page,
             next_page,
@@ -1656,6 +1816,15 @@ impl PlanCrawlerApp {
         }
         if delete {
             self.delete_selected_measurement();
+        }
+        if copy {
+            self.copy_selected_element();
+        }
+        if cut {
+            self.cut_selected_element();
+        }
+        if paste {
+            self.paste_element();
         }
         if escape {
             self.pending_points.clear();
@@ -1833,18 +2002,79 @@ impl PlanCrawlerApp {
     fn show_top_bar(&mut self, ui: &mut egui::Ui) {
         egui::Panel::top("top_bar").show(ui, |ui| {
             ui.horizontal(|ui| {
-                if ui.button("New").clicked() {
-                    self.confirm_new_project = true;
-                }
-                if ui.button("Open project").clicked() {
-                    self.open_project_dialog();
-                }
-                if ui.button("Save project").clicked() {
-                    self.save_project();
-                }
-                if ui.button("Import PDF").clicked() {
-                    self.import_pdf_dialog();
-                }
+                ui.menu_button("File", |ui| {
+                    if ui.button("New project…").clicked() {
+                        self.confirm_new_project = true;
+                        ui.close();
+                    }
+                    if ui.button("Open project…").clicked() {
+                        self.open_project_dialog();
+                        ui.close();
+                    }
+                    if ui.button("Save").clicked() {
+                        self.save_project();
+                        ui.close();
+                    }
+                    if ui.button("Save As…").clicked() {
+                        self.save_project_dialog();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Import PDF…").clicked() {
+                        self.import_pdf_dialog();
+                        ui.close();
+                    }
+                    if ui.button("Export takeoff schedule (CSV)…").clicked() {
+                        self.export_takeoff_csv_dialog();
+                        ui.close();
+                    }
+                });
+                ui.menu_button("Edit", |ui| {
+                    if ui
+                        .add_enabled(!self.undo_stack.is_empty(), egui::Button::new("Undo"))
+                        .clicked()
+                    {
+                        self.undo();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(!self.redo_stack.is_empty(), egui::Button::new("Redo"))
+                        .clicked()
+                    {
+                        self.redo();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(self.has_selected_element(), egui::Button::new("Cut"))
+                        .clicked()
+                    {
+                        self.cut_selected_element();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(self.has_selected_element(), egui::Button::new("Copy"))
+                        .clicked()
+                    {
+                        self.copy_selected_element();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(self.element_clipboard.is_some(), egui::Button::new("Paste"))
+                        .clicked()
+                    {
+                        self.paste_element();
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(self.has_selected_element(), egui::Button::new("Delete"))
+                        .clicked()
+                    {
+                        self.delete_selected_measurement();
+                        ui.close();
+                    }
+                });
                 ui.menu_button("Preferences", |ui| {
                     ui.label("Quantity display units");
                     ui.separator();
@@ -2515,6 +2745,12 @@ impl PlanCrawlerApp {
                         });
                 }
 
+                if matches!(
+                    self.mode,
+                    ToolMode::Calibrate | ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
+                ) {
+                    ui.weak("Hold Shift to snap to 0°, 45°, and 90°.");
+                }
                 ui.separator();
                 if ui.button("Fit page").clicked() {
                     self.view_zoom = 1.0;
@@ -2524,7 +2760,8 @@ impl PlanCrawlerApp {
                     egui::Slider::new(&mut self.view_zoom, 0.25..=4.0)
                         .text("Zoom")
                         .logarithmic(true),
-                );
+                )
+                .on_hover_text("View magnification only. Takeoff geometry and quantities use the calibrated page scale.");
             });
             ui.separator();
 
@@ -2557,12 +2794,7 @@ impl PlanCrawlerApp {
                 );
 
                 let screen_to_page = |position: Pos2| {
-                    Point2D::new(
-                        ((position.x - image_rect.left()) / image_rect.width() * source_width)
-                            as f64,
-                        ((position.y - image_rect.top()) / image_rect.height() * source_height)
-                            as f64,
-                    )
+                    screen_point_to_page(position, image_rect, source_size)
                 };
                 let screen_scale = image_rect.width() / source_width;
 
@@ -2656,7 +2888,23 @@ impl PlanCrawlerApp {
                     self.finish_pen_markup();
                 }
 
-                if response.clicked_by(egui::PointerButton::Primary)
+                let shift_held = ctx.input(|input| input.modifiers.shift);
+                if self.mode == ToolMode::Select
+                    && response.double_clicked_by(egui::PointerButton::Primary)
+                    && let Some(position) = response.interact_pointer_pos()
+                    && image_rect.contains(position)
+                {
+                    let point = screen_to_page(position);
+                    let tolerance = 10.0 / screen_scale.max(0.001) as f64;
+                    self.select_element_at(point, tolerance);
+                    if self.selected_vertex.is_some() {
+                        self.status = "A vector point already exists here. Drag it to move it or right-click to remove it.".to_owned();
+                    } else if self.selected_element_can_add_point() {
+                        self.add_vector_point_at(point, tolerance);
+                    } else {
+                        self.status = "Double-click a line or path segment to insert a vector point.".to_owned();
+                    }
+                } else if response.clicked_by(egui::PointerButton::Primary)
                     && let Some(position) = response.interact_pointer_pos()
                     && image_rect.contains(position)
                 {
@@ -2669,14 +2917,64 @@ impl PlanCrawlerApp {
                             self.select_element_at(point, tolerance);
                         }
                     } else if self.mode != ToolMode::Pen {
-                        self.handle_page_click(point);
+                        let snapped = self.snap_drawing_point(point, shift_held);
+                        self.handle_page_click(snapped);
                     }
                 }
+
+                if response.secondary_clicked() {
+                    if let Some(position) = response.interact_pointer_pos()
+                        && image_rect.contains(position)
+                    {
+                        let point = screen_to_page(position);
+                        let tolerance = 10.0 / screen_scale.max(0.001) as f64;
+                        self.select_element_at(point, tolerance);
+                    } else {
+                        self.selected_measurement_id = None;
+                        self.selected_markup_id = None;
+                        self.selected_vertex = None;
+                    }
+                }
+                response.context_menu(|ui| {
+                    let can_remove_point = self.selected_vertex_can_be_removed();
+                    if ui
+                        .add_enabled(can_remove_point, egui::Button::new("Remove vector point"))
+                        .clicked()
+                    {
+                        self.remove_selected_vector_point();
+                        ui.close();
+                    }
+                    if !can_remove_point {
+                        ui.weak("Right-click a vector point to remove it.");
+                    }
+                    if self.has_selected_element() {
+                        ui.separator();
+                        if ui.button("Copy").clicked() {
+                            self.copy_selected_element();
+                            ui.close();
+                        }
+                        if ui.button("Cut").clicked() {
+                            self.cut_selected_element();
+                            ui.close();
+                        }
+                        if ui.button("Delete selected element").clicked() {
+                            self.delete_selected_measurement();
+                            ui.close();
+                        }
+                    }
+                    if self.element_clipboard.is_some() {
+                        if ui.button("Paste").clicked() {
+                            self.paste_element();
+                            ui.close();
+                        }
+                    }
+                });
 
                 let cursor_page = ctx
                     .input(|input| input.pointer.hover_pos())
                     .filter(|position| image_rect.contains(*position))
-                    .map(screen_to_page);
+                    .map(screen_to_page)
+                    .map(|point| self.snap_drawing_point(point, shift_held));
                 if cursor_page.is_some()
                     && (!self.pending_points.is_empty() || self.add_vector_point_mode)
                 {
@@ -2716,14 +3014,7 @@ impl PlanCrawlerApp {
         let Some(cursor) = cursor_page else {
             return;
         };
-        let width = source_size[0].max(1) as f64;
-        let height = source_size[1].max(1) as f64;
-        let to_screen = |point: Point2D| {
-            Pos2::new(
-                rect.left() + (point.x / width) as f32 * rect.width(),
-                rect.top() + (point.y / height) as f32 * rect.height(),
-            )
-        };
+        let to_screen = |point: Point2D| page_point_to_screen(point, rect, source_size);
         let cursor_screen = to_screen(cursor);
         match self.mode {
             ToolMode::Calibrate => {
@@ -2804,14 +3095,7 @@ impl PlanCrawlerApp {
         let Some(drawing_id) = self.active_drawing_id else {
             return;
         };
-        let width = source_size[0].max(1) as f64;
-        let height = source_size[1].max(1) as f64;
-        let to_screen = |p: Point2D| {
-            Pos2::new(
-                rect.left() + (p.x / width) as f32 * rect.width(),
-                rect.top() + (p.y / height) as f32 * rect.height(),
-            )
-        };
+        let to_screen = |p: Point2D| page_point_to_screen(p, rect, source_size);
         for markup in self
             .project
             .markups
@@ -2882,14 +3166,7 @@ impl PlanCrawlerApp {
         let Some(drawing_id) = self.active_drawing_id else {
             return;
         };
-        let width = source_size[0].max(1) as f64;
-        let height = source_size[1].max(1) as f64;
-        let to_screen = |point: Point2D| {
-            Pos2::new(
-                rect.left() + (point.x / width) as f32 * rect.width(),
-                rect.top() + (point.y / height) as f32 * rect.height(),
-            )
-        };
+        let to_screen = |point: Point2D| page_point_to_screen(point, rect, source_size);
 
         for measurement in self.project.measurements.iter().filter(|measurement| {
             measurement.drawing_id == drawing_id && measurement.page_index == self.active_page
@@ -2976,6 +3253,55 @@ impl eframe::App for PlanCrawlerApp {
     }
 }
 
+fn snap_point_to_45_degrees(
+    origin: Point2D,
+    target: Point2D,
+    meters_per_pixel_x: f64,
+    meters_per_pixel_y: f64,
+) -> Point2D {
+    let scale_x = if meters_per_pixel_x.is_finite() && meters_per_pixel_x > 0.0 {
+        meters_per_pixel_x
+    } else {
+        1.0
+    };
+    let scale_y = if meters_per_pixel_y.is_finite() && meters_per_pixel_y > 0.0 {
+        meters_per_pixel_y
+    } else {
+        1.0
+    };
+    let dx_m = (target.x - origin.x) * scale_x;
+    let dy_m = (target.y - origin.y) * scale_y;
+    let distance_m = dx_m.hypot(dy_m);
+    if distance_m <= f64::EPSILON {
+        return target;
+    }
+    let step = std::f64::consts::FRAC_PI_4;
+    let angle = dy_m.atan2(dx_m);
+    let snapped_angle = (angle / step).round() * step;
+    Point2D::new(
+        origin.x + distance_m * snapped_angle.cos() / scale_x,
+        origin.y + distance_m * snapped_angle.sin() / scale_y,
+    )
+}
+
+fn screen_point_to_page(position: Pos2, image_rect: Rect, source_size: [usize; 2]) -> Point2D {
+    Point2D::new(
+        ((position.x - image_rect.left()) / image_rect.width()
+            * source_size[0].max(1) as f32) as f64,
+        ((position.y - image_rect.top()) / image_rect.height()
+            * source_size[1].max(1) as f32) as f64,
+    )
+}
+
+fn page_point_to_screen(point: Point2D, image_rect: Rect, source_size: [usize; 2]) -> Pos2 {
+    let width = source_size[0].max(1) as f64;
+    let height = source_size[1].max(1) as f64;
+    Pos2::new(
+        image_rect.left() + (point.x / width) as f32 * image_rect.width(),
+        image_rect.top() + (point.y / height) as f32 * image_rect.height(),
+    )
+}
+
 fn revision_cloud_points(rect: Rect) -> Vec<Pos2> {
     let mut points = Vec::new();
     let r = 8.0_f32;
@@ -3017,6 +3343,18 @@ fn append_cloud_side(points: &mut Vec<Pos2>, start: Pos2, end: Pos2, outward: Ve
         points.push(start.lerp(end, t) + outward * ((std::f32::consts::PI * local).sin() * radius));
     }
     points.push(end);
+}
+
+fn csv_escape_field(value: &str) -> String {
+    if value.contains(',')
+        || value.contains('"')
+        || value.contains('\n')
+        || value.contains('\r')
+    {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_owned()
+    }
 }
 
 fn display_quantity(kind: TakeoffKind, quantity: f64, unit_system: UnitSystem) -> (f64, String) {
@@ -3401,6 +3739,70 @@ fn render_pdf_page_at_size(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shift_snapping_constrains_segments_to_45_degree_increments() {
+        let origin = Point2D::new(10.0, 10.0);
+        let horizontal = snap_point_to_45_degrees(
+            origin,
+            Point2D::new(90.0, 20.0),
+            1.0,
+            1.0,
+        );
+        assert!((horizontal.y - origin.y).abs() < 1e-9);
+
+        let diagonal = snap_point_to_45_degrees(
+            origin,
+            Point2D::new(80.0, 80.0),
+            1.0,
+            1.0,
+        );
+        assert!(((diagonal.x - origin.x) - (diagonal.y - origin.y)).abs() < 1e-9);
+
+        let vertical = snap_point_to_45_degrees(
+            origin,
+            Point2D::new(20.0, 95.0),
+            1.0,
+            1.0,
+        );
+        assert!((vertical.x - origin.x).abs() < 1e-9);
+
+        let anisotropic = snap_point_to_45_degrees(
+            origin,
+            Point2D::new(90.0, 40.0),
+            0.1,
+            0.2,
+        );
+        assert!(
+            (((anisotropic.x - origin.x) * 0.1) - ((anisotropic.y - origin.y) * 0.2)).abs()
+                < 1e-9
+        );
+    }
+
+    #[test]
+    fn zoom_changes_screen_coordinates_but_not_page_coordinates_or_page_scale() {
+        let page_point = Point2D::new(640.0, 880.0);
+        let fitted = Rect::from_min_size(Pos2::new(20.0, 30.0), Vec2::new(800.0, 1100.0));
+        let zoomed = Rect::from_min_size(Pos2::new(-260.0, -355.0), Vec2::new(1600.0, 2200.0));
+
+        let fitted_screen = page_point_to_screen(page_point, fitted, [1600, 2200]);
+        let zoomed_screen = page_point_to_screen(page_point, zoomed, [1600, 2200]);
+        assert_ne!(fitted_screen, zoomed_screen);
+
+        let fitted_page = screen_point_to_page(fitted_screen, fitted, [1600, 2200]);
+        let zoomed_page = screen_point_to_page(zoomed_screen, zoomed, [1600, 2200]);
+        assert!((fitted_page.x - page_point.x).abs() < 1e-4);
+        assert!((fitted_page.y - page_point.y).abs() < 1e-4);
+        assert!((zoomed_page.x - page_point.x).abs() < 1e-4);
+        assert!((zoomed_page.y - page_point.y).abs() < 1e-4);
+    }
+
+    #[test]
+    fn csv_fields_quote_delimiters_quotes_and_newlines() {
+        assert_eq!(csv_escape_field("Concrete"), "Concrete");
+        assert_eq!(csv_escape_field("Concrete, 3000 PSI"), "\"Concrete, 3000 PSI\"");
+        assert_eq!(csv_escape_field("Curb \"A\""), "\"Curb \"\"A\"\"\"");
+    }
 
     #[test]
     fn imperial_quantity_display_converts_metric_core_values() {

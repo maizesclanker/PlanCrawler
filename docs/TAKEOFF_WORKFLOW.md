@@ -13,7 +13,8 @@ The PDF source is not modified. Takeoff geometry is persisted separately in the 
 - Scroll the mouse wheel over the drawing to zoom around the pointer, in any tool mode.
 - Hold the middle mouse button and drag to pan in any tool mode.
 - In **Select / Pan** mode, clicking a PlanCrawler overlay selects it. Drag the selected overlay to move the entire element, or drag one of its control handles to move a vector point. Left-click dragging empty sheet space pans the sheet.
-- Measurement geometry remains stored in page-image coordinates, so zooming and panning do not change measured quantities.
+- Measurement geometry remains stored in page-image coordinates, so zooming and panning do not change measured quantities. The page calibration—not the view zoom—converts those coordinates into real-world lengths, areas, and volumes.
+- For calibrated drawing angles, hold **Shift** while placing points in Calibrate, Linear path, Area, or Perimeter mode. Each new segment snaps to the nearest 0°, 45°, or 90° direction in real-world page coordinates; independent X/Y calibration factors are respected.
 
 ## Set a page scale
 
@@ -23,6 +24,8 @@ Choose a page scale from the **Page scale** drop-down in the canvas toolbar.
 - **Architectural presets** include common fractional-inch scales from 1/16" = 1' through 3" = 1'.
 - Standard presets use the PDF's physical page width and height (PDF points are 1/72 inch) and the rendered page dimensions to calculate the scale.
 - **Custom** lets you enter a known real-world length, click the first end of that dimension, then see a live dimensioned line follow the cursor until you click the second end.
+
+Hold **Shift** while drawing to constrain subsequent segments to orthogonal or 45-degree directions. Snapping is calculated using the active page's calibrated X/Y factors, not the current zoom level. Pages without calibration use their native pixel aspect ratio.
 
 The **Apply to: X / Y** checkboxes control which axis is updated. Both are selected by default. With both selected, the drawn reference uses its full length and creates a uniform scale. With X only, draw a horizontal reference dimension; with Y only, draw a vertical reference dimension. An unchecked axis keeps its previous scale, or uses the newly calculated factor when the page has not been calibrated before.
 
@@ -43,9 +46,12 @@ Use a clear dimension or graphic scale with a known value. Avoid measurements fr
 - **Ctrl/Cmd + N** — New project (opens confirmation).
 - **Ctrl/Cmd + O** — Open project.
 - **Ctrl/Cmd + S** — Save project.
-- **Ctrl/Cmd + Z** — Undo measurement change.
-- **Ctrl/Cmd + Y** or **Ctrl/Cmd + Shift + Z** — Redo measurement change.
-- **Delete** — Delete the selected measurement.
+- **Ctrl/Cmd + Z** — Undo.
+- **Ctrl/Cmd + Y** or **Ctrl/Cmd + Shift + Z** — Redo.
+- **Ctrl/Cmd + C** — Copy the selected overlay.
+- **Ctrl/Cmd + X** — Cut the selected overlay.
+- **Ctrl/Cmd + V** — Paste a duplicate on the active page.
+- **Delete** — Delete the selected overlay.
 - **Escape** — Clear the current selection and unfinished points.
 - **Page Up / Page Down** — Previous / next PDF page.
 - **F** — Fit page.
@@ -80,8 +86,8 @@ Choose **Select / Pan** and click any PlanCrawler overlay to select it: a linear
 
 - Drag the selected line, path, polygon, count marker, pen stroke, or cloud to move the entire element.
 - White control handles indicate editable points. Drag a handle to move that vector point; revision-cloud corner handles resize the cloud.
-- Select **Add point**, then click close to a segment of the selected path or pen stroke to insert a new point.
-- Click a point handle and choose **Remove point** to remove it. Linear paths and pen strokes keep at least two points; polygons keep at least three. Use **Delete** to remove an entire selected element.
+- Double-click a line or path segment where there is no existing vector point to insert one. The **Add point** mode is also available for precise placement on the selected path or pen stroke.
+- Right-click a vector point handle and choose **Remove vector point**. The **Remove point** toolbar command is also available after selecting a handle. Linear paths and pen strokes keep at least two points; polygons keep at least three. Use **Delete** to remove an entire selected element.
 - Use **Undo** or **Redo** to reverse point edits, element moves, insertions, removals, and creation/deletion of measurements or markups.
 
 Dragging empty sheet space in Select / Pan mode pans the view. Middle-mouse drag always pans and the scroll wheel zooms around the cursor.
@@ -96,4 +102,4 @@ The right panel groups measurements by takeoff item. Uncalibrated pages do not c
 
 ## Save and move a project
 
-Save the project as a .plan file. The file contains the project model and external PDF paths. When moving the project to another workstation, copy the PDF set as well and restore the source paths. Portable asset bundling and path repair are planned.
+Use **File → Save** or **File → Save As** to save a .plan file. The File menu also provides **Open project**, **Import PDF**, and **Export takeoff schedule (CSV)**. The Edit menu provides Undo, Redo, Cut, Copy, Paste, and Delete for selected PlanCrawler overlays. The file contains the project model and external PDF paths. When moving the project to another workstation, copy the PDF set as well and restore the source paths. Portable asset bundling and path repair are planned.

@@ -2442,10 +2442,8 @@ impl PlanCrawlerApp {
                 .with_min_inner_size([280.0, 240.0])
                 .with_resizable(true);
 
-            let should_dock = ctx.show_viewport_immediate(
-                viewport_id,
-                builder,
-                |ui, viewport_class| {
+            let should_dock =
+                ctx.show_viewport_immediate(viewport_id, builder, |ui, viewport_class| {
                     let mut dock_requested = false;
                     let close_requested = ui.input(|input| input.viewport().close_requested());
 
@@ -2473,12 +2471,11 @@ impl PlanCrawlerApp {
                             .id(egui::Id::new(("embedded_floating_panel", tab)))
                             .show(ui.ctx(), |ui| show_contents(ui));
                     } else {
-                        egui::CentralPanel::default().show(ui.ctx(), |ui| show_contents(ui));
+                        egui::CentralPanel::default().show(ui, |ui| show_contents(ui));
                     }
 
                     dock_requested || close_requested
-                },
-            );
+                });
 
             if should_dock {
                 redock.push(tab);
@@ -2486,16 +2483,13 @@ impl PlanCrawlerApp {
         }
 
         for tab in redock {
-            self.floating_right_dock_tabs
-                .retain(|item| *item != tab);
+            self.floating_right_dock_tabs.retain(|item| *item != tab);
             if !self.right_dock_tabs.contains(&tab) {
                 self.right_dock_tabs.push(tab);
             }
             self.active_right_dock_tab = tab;
         }
     }
-
-
 
     fn show_takeoff_panel_contents(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
@@ -2507,13 +2501,9 @@ impl PlanCrawlerApp {
 
             for row in self.project.schedule() {
                 let selected = self.active_item_id == Some(row.item_id);
-                let (quantity, unit) =
-                    display_quantity(row.kind, row.quantity, self.unit_system);
-                let (waste_quantity, _) = display_quantity(
-                    row.kind,
-                    row.waste_adjusted_quantity,
-                    self.unit_system,
-                );
+                let (quantity, unit) = display_quantity(row.kind, row.quantity, self.unit_system);
+                let (waste_quantity, _) =
+                    display_quantity(row.kind, row.waste_adjusted_quantity, self.unit_system);
                 ui.group(|ui| {
                     if ui.selectable_label(selected, &row.name).clicked() {
                         self.active_item_id = Some(row.item_id);
@@ -2544,29 +2534,16 @@ impl PlanCrawlerApp {
                     NewItemKind::Volume => "Volume",
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.new_item_kind,
-                        NewItemKind::Linear,
-                        "Linear",
-                    );
+                    ui.selectable_value(&mut self.new_item_kind, NewItemKind::Linear, "Linear");
                     ui.selectable_value(&mut self.new_item_kind, NewItemKind::Area, "Area");
-                    ui.selectable_value(
-                        &mut self.new_item_kind,
-                        NewItemKind::Count,
-                        "Count",
-                    );
-                    ui.selectable_value(
-                        &mut self.new_item_kind,
-                        NewItemKind::Volume,
-                        "Volume",
-                    );
+                    ui.selectable_value(&mut self.new_item_kind, NewItemKind::Count, "Count");
+                    ui.selectable_value(&mut self.new_item_kind, NewItemKind::Volume, "Volume");
                 });
             if self.new_item_kind == NewItemKind::Volume {
                 ui.horizontal(|ui| {
                     ui.label("Depth (m)");
                     ui.add(
-                        egui::TextEdit::singleline(&mut self.new_item_depth_m)
-                            .desired_width(70.0),
+                        egui::TextEdit::singleline(&mut self.new_item_depth_m).desired_width(70.0),
                     );
                 });
             }
@@ -2584,10 +2561,7 @@ impl PlanCrawlerApp {
                 ui.separator();
                 ui.label(format!("Selected: {}", item.name));
                 let waste_changed = ui
-                    .add(
-                        egui::Slider::new(&mut item.waste_percent, 0.0..=100.0)
-                            .text("Waste %"),
-                    )
+                    .add(egui::Slider::new(&mut item.waste_percent, 0.0..=100.0).text("Waste %"))
                     .changed();
 
                 let depth_changed = if item.kind == TakeoffKind::Volume {
@@ -2617,8 +2591,7 @@ impl PlanCrawlerApp {
             ui.horizontal(|ui| {
                 ui.label("Selected page element");
                 ui.add_enabled_ui(
-                    self.selected_measurement_id.is_some()
-                        || self.selected_markup_id.is_some(),
+                    self.selected_measurement_id.is_some() || self.selected_markup_id.is_some(),
                     |ui| {
                         if ui.button("Delete").clicked() {
                             self.delete_selected_measurement();
@@ -2634,7 +2607,6 @@ impl PlanCrawlerApp {
                     self.redo();
                 }
             });
-
         });
     }
 
@@ -2642,7 +2614,6 @@ impl PlanCrawlerApp {
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.heading("Properties");
             self.show_object_style_editor(ui);
-
         });
     }
 

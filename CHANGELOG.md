@@ -61,3 +61,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0), 
 - The first desktop workflow currently uses metric quantities.
 - PDFium is a separate native runtime dependency and must be installed or packaged with the desktop application.
 - AI-generated measurements are not automatically committed to a project; human review is required.
+
+- Added a **Float** control to the Drawings panel, allowing it to detach into an independent native OS window and dock back into the main workspace.

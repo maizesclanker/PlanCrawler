@@ -155,3 +155,6 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md), open 
 ## License
 
 PlanCrawler is released under the [MIT License](LICENSE).
+
+
+The Drawings panel can be detached into its own native OS window with **Float** and returned to the main workspace with **Dock** (or by closing the floating window).

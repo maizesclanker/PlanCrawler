@@ -119,3 +119,8 @@ The right panel groups measurements by takeoff item. Uncalibrated pages do not c
 ## Save and move a project
 
 Use **File → Save** or **File → Save As** to save a .plan file. The File menu also provides **Open project**, **Import PDF**, and **Export takeoff schedule (CSV)**. The Edit menu provides Undo, Redo, Cut, Copy, Paste, and Delete for selected PlanCrawler overlays. The file contains the project model and external PDF paths. When moving the project to another workstation, copy the PDF set as well and restore the source paths. Portable asset bundling and path repair are planned.
+
+
+### Floating the Drawings panel
+
+Use **Float** in the Drawings panel header to open it as an independent native OS window. Move and resize it separately from the main PlanCrawler window. Select **Dock** in the floating panel, or close that window, to return Drawings to the left side of the main workspace.

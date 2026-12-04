@@ -2468,7 +2468,7 @@ impl PlanCrawlerApp {
 
                     if viewport_class == egui::ViewportClass::EmbeddedWindow {
                         egui::Window::new(tab.title())
-                            .id(egui::Id::new(("embedded_floating_panel", tab)))
+                            .id(egui::Id::unique(("embedded_floating_panel", tab)))
                             .show(ui.ctx(), |ui| show_contents(ui));
                     } else {
                         egui::CentralPanel::default().show(ui, |ui| show_contents(ui));

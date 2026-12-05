@@ -11,7 +11,7 @@ use plancrawler_core::{
     save_project,
 };
 use uuid::Uuid;
-use crate::panel_ui::{dock_button, float_button, reorder_tab, tab_button};
+use crate::panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ToolMode {
@@ -2510,9 +2510,7 @@ impl PlanCrawlerApp {
 
         for tab in redock {
             self.floating_right_dock_tabs.retain(|item| *item != tab);
-            if !self.right_dock_tabs.contains(&tab) {
-                self.right_dock_tabs.push(tab);
-            }
+            redock_tab(&mut self.right_dock_tabs, tab);
             self.active_right_dock_tab = tab;
         }
     }

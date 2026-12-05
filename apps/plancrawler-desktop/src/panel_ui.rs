@@ -18,6 +18,15 @@ pub fn tab_button(ui: &mut egui::Ui, title: &str, selected: bool) -> Response {
 }
 
 /// Move a dragged tab to the hovered tab's index, accounting for removal shifting indices.
+pub fn redock_tab<T: Copy + Eq>(tabs: &mut Vec<T>, tab: T) -> bool {
+    if tabs.contains(&tab) {
+        false
+    } else {
+        tabs.push(tab);
+        true
+    }
+}
+
 pub fn reorder_tab<T: Copy + Eq>(tabs: &mut Vec<T>, dragged: T, target: usize) -> bool {
     let Some(from) = tabs.iter().position(|tab| *tab == dragged) else {
         return false;
@@ -49,6 +58,7 @@ mod tests {
 
         harness.get_by_label("Float").click();
         harness.run();
+        drop(harness);
         assert!(floating);
     }
 
@@ -63,6 +73,7 @@ mod tests {
 
         harness.get_by_label("Dock").click();
         harness.run();
+        drop(harness);
         assert!(!floating);
     }
 
@@ -80,6 +91,7 @@ mod tests {
 
         harness.get_by_label("Properties").click();
         harness.run();
+        drop(harness);
         assert_eq!(active, "Properties");
     }
 
@@ -96,13 +108,8 @@ mod tests {
     #[test]
     fn redocking_preserves_order_and_avoids_duplicates() {
         let mut docked = vec!["Takeoff Items"];
-        let returned = "Properties";
-        if !docked.contains(&returned) {
-            docked.push(returned);
-        }
-        if !docked.contains(&returned) {
-            docked.push(returned);
-        }
+        assert!(redock_tab(&mut docked, "Properties"));
+        assert!(!redock_tab(&mut docked, "Properties"));
         assert_eq!(docked, vec!["Takeoff Items", "Properties"]);
     }
 }

@@ -14,19 +14,21 @@ Do not move pdfium.dll out of the application folder. It is the native PDF rende
 
 ## Included features
 
-- Import and view multi-page PDF drawings.
-- Navigate pages within each drawing.
-- Calibrate individual pages in meters.
-- Pan, zoom, and fit the drawing to the viewport.
-- Record multi-segment linear paths, closed perimeters, areas, volumes, and counts.
-- Select and delete measurements; undo and redo measurement additions/removals.
-- Imperial is the default quantity display; metric can be selected in Preferences.
-- Create color-coded takeoff items and set waste percentages.
-- Review quantity totals and save/open .plan project files.
+- Import and view multi-page PDF drawings with page navigation.
+- Calibrate individual pages from known dimensions; imperial is the default display and metric is available in Preferences.
+- Record linear paths, closed perimeters, areas, volumes, and count markers.
+- Hold Shift to snap drawing segments to orthogonal and 45-degree directions.
+- Press **A** while drawing a path or shape to make the next placed point the midpoint of a circular arc; press **W** to finish an Area / Volume shape.
+- Create pen and revision-cloud drawing markups.
+- Select, move, and reshape overlays; add or remove vector points, with undo and redo.
+- Configure line type, line weight, line and fill colors, and opacity in Properties.
+- Choose cursor type and orthogonal crosshair color/weight in Preferences.
+- Use the View menu to choose which toolbar groups are visible.
+- Export takeoff schedules to CSV and save/open .plan project files.
 
 ## Current limitations
 
-This is an MVP test build, not a finished commercial takeoff system. It does not yet include Excel export, drawing markups, revision comparison, snapping, multi-zone calibration, or the AI proposal review UI. Undo/redo currently covers measurement additions and deletions in the current session, not arbitrary item edits or calibration changes.
+This is an MVP test build, not a finished commercial takeoff system. Excel export, revision comparison, multi-zone calibration, and the AI proposal review UI are still planned.
 
 The project stores paths to original PDF files rather than embedding the PDFs. Keep source drawings accessible when reopening a saved project.
 

@@ -312,7 +312,17 @@ pub struct PlanCrawlerApp {
     new_item_depth_m: String,
     unit_system: UnitSystem,
     show_orthogonal_crosshairs: bool,
+    crosshair_color: [u8; 3],
+    crosshair_line_weight: f32,
     cursor_type: CursorType,
+    show_tool_buttons: bool,
+    show_finish_buttons: bool,
+    show_edit_buttons: bool,
+    show_scale_controls: bool,
+    show_markup_controls: bool,
+    show_navigation_controls: bool,
+    pending_arc_points: Vec<usize>,
+    mark_next_point_as_arc: bool,
     show_page_list: bool,
     drawings_panel_floating: bool,
     right_dock_tabs: Vec<RightDockTab>,
@@ -373,18 +383,28 @@ impl PlanCrawlerApp {
             active_drag: None,
             mode: ToolMode::Select,
             pending_points: Vec::new(),
-            calibration_distance_m: 10.0,
+            calibration_distance_m: 3.048,
             calibration_distance_text: "10.0".to_owned(),
-            calibration_input_units: UnitSystem::Metric,
+            calibration_input_units: UnitSystem::Imperial,
             scale_preset: ScalePreset::Custom,
             scale_apply_x: true,
             scale_apply_y: true,
             new_item_name: "Concrete".to_owned(),
             new_item_kind: NewItemKind::Area,
             new_item_depth_m: "0.15".to_owned(),
-            unit_system: UnitSystem::Metric,
+            unit_system: UnitSystem::Imperial,
             show_orthogonal_crosshairs: false,
+            crosshair_color: [255, 255, 255],
+            crosshair_line_weight: 1.0,
             cursor_type: CursorType::Arrow,
+            show_tool_buttons: true,
+            show_finish_buttons: true,
+            show_edit_buttons: true,
+            show_scale_controls: true,
+            show_markup_controls: true,
+            show_navigation_controls: true,
+            pending_arc_points: Vec::new(),
+            mark_next_point_as_arc: false,
             show_page_list: true,
             drawings_panel_floating: false,
             right_dock_tabs: vec![RightDockTab::TakeoffItems, RightDockTab::Properties],
@@ -439,6 +459,8 @@ impl PlanCrawlerApp {
         self.add_vector_point_mode = false;
         self.active_drag = None;
         self.pending_points.clear();
+            self.pending_arc_points.clear();
+            self.mark_next_point_as_arc = false;
         self.page_texture = None;
         self.page_thumbnail_cache.clear();
         self.view_zoom = 1.0;
@@ -703,6 +725,14 @@ impl PlanCrawlerApp {
         self.redo_stack.clear();
         self.status = "Drawing markup added.".to_owned();
     }
+    fn push_pending_point(&mut self, point: Point2D) {
+        self.pending_points.push(point);
+        if self.mark_next_point_as_arc && self.pending_points.len() >= 2 {
+            self.pending_arc_points.push(self.pending_points.len() - 1);
+        }
+        self.mark_next_point_as_arc = false;
+    }
+
     fn finish_pen_markup(&mut self) {
         self.markup_drag_active = false;
         if self.pending_points.is_empty() {
@@ -722,7 +752,10 @@ impl PlanCrawlerApp {
             return;
         }
 
-        let points = std::mem::take(&mut self.pending_points);
+        let raw_points = std::mem::take(&mut self.pending_points);
+        let arc_points = std::mem::take(&mut self.pending_arc_points);
+        self.mark_next_point_as_arc = false;
+        let points = expand_arc_midpoints(&raw_points, &arc_points);
         let geometry = if points.len() == 2 {
             MeasurementGeometry::Line {
                 start: points[0],
@@ -747,7 +780,10 @@ impl PlanCrawlerApp {
                 "Select an Area or Volume takeoff item before drawing a polygon.".to_owned();
             return;
         }
-        let points = std::mem::take(&mut self.pending_points);
+        let raw_points = std::mem::take(&mut self.pending_points);
+        let arc_points = std::mem::take(&mut self.pending_arc_points);
+        self.mark_next_point_as_arc = false;
+        let points = expand_arc_midpoints(&raw_points, &arc_points);
         self.add_measurement(MeasurementGeometry::Polygon { points });
     }
 
@@ -760,7 +796,10 @@ impl PlanCrawlerApp {
             self.status = "Select a Linear takeoff item before measuring a perimeter.".to_owned();
             return;
         }
-        let points = std::mem::take(&mut self.pending_points);
+        let raw_points = std::mem::take(&mut self.pending_points);
+        let arc_points = std::mem::take(&mut self.pending_arc_points);
+        self.mark_next_point_as_arc = false;
+        let points = expand_arc_midpoints(&raw_points, &arc_points);
         self.add_measurement(MeasurementGeometry::Polygon { points });
     }
 
@@ -1521,7 +1560,7 @@ impl PlanCrawlerApp {
                         "Select a Linear takeoff item before measuring a path.".to_owned();
                     return;
                 }
-                self.pending_points.push(point);
+                self.push_pending_point(point);
                 self.status = format!(
                     "Linear path: {} point(s). Choose Finish path when complete.",
                     self.pending_points.len()
@@ -1536,7 +1575,7 @@ impl PlanCrawlerApp {
                         .to_owned();
                     return;
                 }
-                self.pending_points.push(point);
+                self.push_pending_point(point);
                 self.status = format!(
                     "Area: {} point(s) placed. Choose Finish area when complete.",
                     self.pending_points.len()
@@ -1548,7 +1587,7 @@ impl PlanCrawlerApp {
                         "Select a Linear takeoff item before measuring a perimeter.".to_owned();
                     return;
                 }
-                self.pending_points.push(point);
+                self.push_pending_point(point);
                 self.status = format!(
                     "Perimeter: {} point(s). Choose Finish perimeter when complete.",
                     self.pending_points.len()
@@ -1828,12 +1867,17 @@ impl PlanCrawlerApp {
                 input.key_pressed(egui::Key::V) && !command,
                 input.key_pressed(egui::Key::K) && !command,
                 input.key_pressed(egui::Key::L) && !command,
-                input.key_pressed(egui::Key::A) && !command,
+                input.key_pressed(egui::Key::A) && !command
+                    && (!matches!(self.mode, ToolMode::Length | ToolMode::Area | ToolMode::Perimeter)
+                        || self.pending_points.is_empty()),
                 input.key_pressed(egui::Key::P) && !command,
                 input.key_pressed(egui::Key::T) && !command,
                 input.key_pressed(egui::Key::B) && !command,
                 input.key_pressed(egui::Key::R) && !command,
                 input.key_pressed(egui::Key::W) && !command && self.mode == ToolMode::Area,
+                input.key_pressed(egui::Key::A) && !command
+                    && matches!(self.mode, ToolMode::Length | ToolMode::Area | ToolMode::Perimeter)
+                    && !self.pending_points.is_empty(),
             )
         });
 
@@ -1860,6 +1904,7 @@ impl PlanCrawlerApp {
             pen_tool,
             cloud_tool,
             finish_area_shortcut,
+            arc_point_shortcut,
         ) = shortcuts;
 
         if new_project {
@@ -1891,6 +1936,10 @@ impl PlanCrawlerApp {
         }
         if finish_area_shortcut {
             self.finish_area();
+        }
+        if arc_point_shortcut {
+            self.mark_next_point_as_arc = true;
+            self.status = "Arc point mode: the next placed point will be the midpoint of an arc.".to_owned();
         }
         if escape {
             self.pending_points.clear();
@@ -2141,29 +2190,36 @@ impl PlanCrawlerApp {
                         ui.close();
                     }
                 });
+                ui.menu_button("View", |ui| {
+                    ui.label("Top toolbar buttons");
+                    ui.separator();
+                    ui.checkbox(&mut self.show_tool_buttons, "Drawing tools");
+                    ui.checkbox(&mut self.show_finish_buttons, "Finish / undo-point controls");
+                    ui.checkbox(&mut self.show_edit_buttons, "Selection and point-edit controls");
+                    ui.checkbox(&mut self.show_scale_controls, "Page scale controls");
+                    ui.checkbox(&mut self.show_markup_controls, "Markup controls");
+                    ui.checkbox(&mut self.show_navigation_controls, "Fit page and zoom controls");
+                });
                 ui.menu_button("Preferences", |ui| {
                     ui.label("Quantity display units");
                     ui.separator();
                     ui.radio_value(&mut self.unit_system, UnitSystem::Metric, "Metric");
                     ui.radio_value(&mut self.unit_system, UnitSystem::Imperial, "Imperial");
                     ui.separator();
-                    ui.checkbox(
-                        &mut self.show_orthogonal_crosshairs,
-                        "Show orthogonal crosshairs",
-                    );
-                    egui::ComboBox::from_label("Cursor")
-                        .selected_text(self.cursor_type.label())
-                        .show_ui(ui, |ui| {
-                            for cursor in [
-                                CursorType::Arrow,
-                                CursorType::Crosshair,
-                                CursorType::Hand,
-                                CursorType::Move,
-                                CursorType::Text,
-                            ] {
-                                ui.selectable_value(&mut self.cursor_type, cursor, cursor.label());
-                            }
-                        });
+                    ui.checkbox(&mut self.show_orthogonal_crosshairs, "Show orthogonal crosshairs");
+                    ui.horizontal(|ui| {
+                        ui.label("Crosshair color");
+                        let mut color = Color32::from_rgb(self.crosshair_color[0], self.crosshair_color[1], self.crosshair_color[2]);
+                        if ui.color_edit_button_srgba(&mut color).changed() {
+                            self.crosshair_color = [color.r(), color.g(), color.b()];
+                        }
+                    });
+                    ui.add(egui::Slider::new(&mut self.crosshair_line_weight, 0.5..=5.0).text("Crosshair line weight"));
+                    ui.separator();
+                    ui.label("Cursor type");
+                    for cursor in [CursorType::Arrow, CursorType::Crosshair, CursorType::Hand, CursorType::Move, CursorType::Text] {
+                        ui.radio_value(&mut self.cursor_type, cursor, cursor.label());
+                    }
                 });
                 ui.separator();
                 ui.label(&self.project.name);
@@ -2712,13 +2768,15 @@ impl PlanCrawlerApp {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 let old_mode = self.mode;
-                ui.selectable_value(&mut self.mode, ToolMode::Select, "Select / Pan");
-                ui.selectable_value(&mut self.mode, ToolMode::Length, "Linear path");
-                ui.selectable_value(&mut self.mode, ToolMode::Area, "Area / Volume");
-                ui.selectable_value(&mut self.mode, ToolMode::Perimeter, "Perimeter");
-                ui.selectable_value(&mut self.mode, ToolMode::Count, "Count");
-                ui.selectable_value(&mut self.mode, ToolMode::Pen, "Pen");
-                ui.selectable_value(&mut self.mode, ToolMode::RevisionCloud, "Rev cloud");
+                if self.show_tool_buttons {
+                    ui.selectable_value(&mut self.mode, ToolMode::Select, "Select / Pan");
+                    ui.selectable_value(&mut self.mode, ToolMode::Length, "Linear path");
+                    ui.selectable_value(&mut self.mode, ToolMode::Area, "Area / Volume");
+                    ui.selectable_value(&mut self.mode, ToolMode::Perimeter, "Perimeter");
+                    ui.selectable_value(&mut self.mode, ToolMode::Count, "Count");
+                    ui.selectable_value(&mut self.mode, ToolMode::Pen, "Pen");
+                    ui.selectable_value(&mut self.mode, ToolMode::RevisionCloud, "Rev cloud");
+                }
                 if old_mode != self.mode {
                     self.pending_points.clear();
                     self.markup_drag_active = false;
@@ -2729,18 +2787,16 @@ impl PlanCrawlerApp {
                     }
                 }
 
-                if ui.button("Finish path").clicked() {
-                    self.finish_length();
+                if self.show_finish_buttons {
+                    if ui.button("Finish path").clicked() { self.finish_length(); }
+                    if ui.button("Finish area (W)").clicked() { self.finish_area(); }
+                    if ui.button("Finish perimeter").clicked() { self.finish_perimeter(); }
+                    if ui.button("Undo point").clicked() && !self.pending_points.is_empty() {
+                        self.pending_points.pop();
+                        self.pending_arc_points.retain(|index| *index < self.pending_points.len());
+                    }
                 }
-                if ui.button("Finish area (W)").clicked() {
-                    self.finish_area();
-                }
-                if ui.button("Finish perimeter").clicked() {
-                    self.finish_perimeter();
-                }
-                if ui.button("Undo point").clicked() && !self.pending_points.is_empty() {
-                    self.pending_points.pop();
-                }
+                if self.show_edit_buttons {
                 ui.horizontal(|ui| {
                     let can_add_point = self.selected_element_can_add_point();
                     if ui
@@ -2782,7 +2838,9 @@ impl PlanCrawlerApp {
                         self.delete_selected_measurement();
                     }
                 });
+                }
                 ui.separator();
+                if self.show_scale_controls {
                 let old_preset = self.scale_preset;
                 let mut preset_clicked = false;
                 egui::ComboBox::from_label("Page scale")
@@ -3034,29 +3092,24 @@ impl PlanCrawlerApp {
                         self.calibration_distance_m = self.unit_system.distance_to_meters(value);
                     }
                 }
-                if matches!(self.mode, ToolMode::Pen | ToolMode::RevisionCloud) {
-                    egui::ComboBox::from_label("Markup color")
-                        .selected_text(self.markup_color.label())
-                        .show_ui(ui, |ui| {
-                            for color in [
-                                MarkupColor::Red,
-                                MarkupColor::Blue,
-                                MarkupColor::Green,
-                                MarkupColor::Orange,
-                                MarkupColor::Purple,
-                                MarkupColor::Black,
-                            ] {
-                                ui.selectable_value(&mut self.markup_color, color, color.label());
-                            }
-                        });
-                }
-
                 if matches!(
                     self.mode,
                     ToolMode::Calibrate | ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
                 ) {
                     ui.weak("Hold Shift to snap to 0°, 45°, and 90°.");
                 }
+                }
+                if self.show_markup_controls && matches!(self.mode, ToolMode::Pen | ToolMode::RevisionCloud) {
+                    ui.separator();
+                    egui::ComboBox::from_label("Markup color")
+                        .selected_text(self.markup_color.label())
+                        .show_ui(ui, |ui| {
+                            for color in [MarkupColor::Red, MarkupColor::Blue, MarkupColor::Green, MarkupColor::Orange, MarkupColor::Purple, MarkupColor::Black] {
+                                ui.selectable_value(&mut self.markup_color, color, color.label());
+                            }
+                        });
+                }
+                if self.show_navigation_controls {
                 ui.separator();
                 if ui.button("Fit page").clicked() {
                     self.view_zoom = 1.0;
@@ -3068,6 +3121,7 @@ impl PlanCrawlerApp {
                         .logarithmic(true),
                 )
                 .on_hover_text("View magnification only. Takeoff geometry and quantities use the calibrated page scale.");
+                }
             });
             ui.separator();
 
@@ -3300,7 +3354,9 @@ impl PlanCrawlerApp {
                         .input(|input| input.pointer.hover_pos())
                         .filter(|position| image_rect.contains(*position))
                 {
-                    let crosshair = Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 150));
+                    let crosshair = Stroke::new(self.crosshair_line_weight, Color32::from_rgba_unmultiplied(
+                        self.crosshair_color[0], self.crosshair_color[1], self.crosshair_color[2], 200,
+                    ));
                     painter.line_segment(
                         [Pos2::new(image_rect.left(), cursor.y), Pos2::new(image_rect.right(), cursor.y)],
                         crosshair,
@@ -3908,6 +3964,61 @@ fn measurement_distance_pixels(geometry: &MeasurementGeometry, point: Point2D) -
     }
 }
 
+
+fn expand_arc_midpoints(points: &[Point2D], arc_midpoints: &[usize]) -> Vec<Point2D> {
+    if points.len() < 3 || arc_midpoints.is_empty() { return points.to_vec(); }
+    let mut output = Vec::with_capacity(points.len() + arc_midpoints.len() * 8);
+    output.push(points[0]);
+    let mut index = 1;
+    while index < points.len() {
+        if arc_midpoints.contains(&index) && index + 1 < points.len() {
+            output.extend(three_point_arc(points[index - 1], points[index], points[index + 1]).into_iter().skip(1));
+            index += 2;
+        } else {
+            output.push(points[index]);
+            index += 1;
+        }
+    }
+    output
+}
+
+fn three_point_arc(start: Point2D, midpoint: Point2D, end: Point2D) -> Vec<Point2D> {
+    let determinant = 2.0 * (start.x * (midpoint.y - end.y)
+        + midpoint.x * (end.y - start.y) + end.x * (start.y - midpoint.y));
+    if determinant.abs() < 1e-9 { return vec![start, midpoint, end]; }
+    let start_sq = start.x * start.x + start.y * start.y;
+    let mid_sq = midpoint.x * midpoint.x + midpoint.y * midpoint.y;
+    let end_sq = end.x * end.x + end.y * end.y;
+    let center = Point2D::new(
+        (start_sq * (midpoint.y - end.y) + mid_sq * (end.y - start.y) + end_sq * (start.y - midpoint.y)) / determinant,
+        (start_sq * (end.x - midpoint.x) + mid_sq * (start.x - end.x) + end_sq * (midpoint.x - start.x)) / determinant,
+    );
+    let radius = center.distance_to(start);
+    let angle = |point: Point2D| (point.y - center.y).atan2(point.x - center.x);
+    let start_angle = angle(start);
+    let mid_angle = angle(midpoint);
+    let end_angle = angle(end);
+    let positive = |value: f64| value.rem_euclid(std::f64::consts::TAU);
+    let ccw_end = positive(end_angle - start_angle);
+    let ccw_mid = positive(mid_angle - start_angle);
+    let sweep = if ccw_mid <= ccw_end { ccw_end } else { ccw_end - std::f64::consts::TAU };
+    let mid_sweep = if sweep >= 0.0 { positive(mid_angle - start_angle) } else { -positive(start_angle - mid_angle) };
+    let first_segments = ((mid_sweep.abs() / (std::f64::consts::PI / 18.0)).ceil() as usize).clamp(1, 36);
+    let second_sweep = sweep - mid_sweep;
+    let second_segments = ((second_sweep.abs() / (std::f64::consts::PI / 18.0)).ceil() as usize).clamp(1, 36);
+    let mut curve = Vec::with_capacity(first_segments + second_segments + 1);
+    for step in 0..first_segments {
+        let theta = start_angle + mid_sweep * step as f64 / first_segments as f64;
+        curve.push(Point2D::new(center.x + radius * theta.cos(), center.y + radius * theta.sin()));
+    }
+    curve.push(midpoint);
+    for step in 1..=second_segments {
+        let theta = mid_angle + second_sweep * step as f64 / second_segments as f64;
+        curve.push(Point2D::new(center.x + radius * theta.cos(), center.y + radius * theta.sin()));
+    }
+    curve
+}
+
 fn path_distance(point: Point2D, points: &[Point2D], closed: bool) -> f64 {
     if points.len() < 2 {
         return f64::INFINITY;
@@ -4262,6 +4373,16 @@ fn render_pdf_page_at_size(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arc_midpoint_generates_a_curve_through_the_selected_midpoint() {
+        let points = [Point2D::new(0.0, 0.0), Point2D::new(50.0, -25.0), Point2D::new(100.0, 0.0)];
+        let curve = expand_arc_midpoints(&points, &[1]);
+        assert!(curve.len() > points.len());
+        assert!(curve.iter().any(|point| point.distance_to(points[1]) < 1e-6));
+        assert_eq!(curve.first(), Some(&points[0]));
+        assert_eq!(curve.last(), Some(&points[2]));
+    }
 
     #[test]
     fn shift_snapping_constrains_segments_to_45_degree_increments() {

@@ -15,7 +15,7 @@ lists the shared libraries resolved on the build runner.
 
 ## Install and run
 
-1. Download `PlanCrawler-Debian13-x86_64-v0.1.0.tar.gz` from the **PlanCrawler-Debian13-x86_64**
+1. Download `PlanCrawler-Debian13-x86_64-v0.1.0.tar.gz` from the **PlanCrawler-Debian13-x86_64-v0.1.0**
    artifact in the latest successful [Debian Linux build](https://github.com/maizesclanker/PlanCrawler/actions/workflows/linux-build.yml).
 2. Extract it:
    ```sh

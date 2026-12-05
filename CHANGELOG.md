@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- Arc-midpoint drawing input using the **A** key for curved path, area, and perimeter segments.
+- View menu controls for showing or hiding toolbar groups.
+- Crosshair color and line-weight preferences; cursor choices are shown directly in Preferences.
+- Versioned Linux and Windows package filenames derived from the workspace version.
 - Combined Takeoff Items and Properties in a single resizable right-side tab dock, with draggable tab reordering and independent native OS-level float/redock windows.
 - Per-object appearance controls in the right panel: solid/dashed/dotted line type, line weight, line color and opacity, plus fill color and opacity for closed shapes; edits persist and support undo/redo.
 - Optimized takeoff schedule aggregation to index page scales and group measurements once per schedule calculation, avoiding repeated nested drawing/measurement scans.
@@ -35,6 +39,7 @@
 - Excel (.xlsx) summary and detailed takeoff workbooks, plus CSV export, added to the roadmap with bid-ready column and quantity requirements.
 
 ### Changed
+- Imperial units are now the default quantity and calibration input system.
 - The main branch is the active development branch; the 0.1.0 foundation is merged.
 - Linear takeoff now accepts both open paths and closed polygon perimeters.
 

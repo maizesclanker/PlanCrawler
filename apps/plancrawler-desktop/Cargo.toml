@@ -15,3 +15,6 @@ pdfium-render.workspace = true
 plancrawler-core = { path = "../../crates/plancrawler-core" }
 rfd.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+egui_kittest = "0.38"

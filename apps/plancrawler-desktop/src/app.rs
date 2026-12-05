@@ -11,6 +11,7 @@ use plancrawler_core::{
     save_project,
 };
 use uuid::Uuid;
+use crate::panel_ui::{dock_button, float_button, reorder_tab, tab_button};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ToolMode {
@@ -2131,7 +2132,7 @@ impl PlanCrawlerApp {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    if ui.button("Dock").clicked() {
+                                    if dock_button(ui) {
                                         dock_requested = true;
                                     }
                                 },
@@ -2161,9 +2162,7 @@ impl PlanCrawlerApp {
                         ui.heading("Drawings");
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui
-                                .small_button("Float")
-                                .on_hover_text("Open Drawings in a separate native window.")
-                                .clicked()
+                                float_button(ui, "Open Drawings in a separate native window.")
                             {
                                 self.drawings_panel_floating = true;
                             }
@@ -2389,11 +2388,7 @@ impl PlanCrawlerApp {
                     let mut drop_target = None;
                     for (index, tab) in self.right_dock_tabs.clone().iter().copied().enumerate() {
                         let selected = self.active_right_dock_tab == tab;
-                        let response = ui.add(
-                            egui::Button::new(tab.title())
-                                .selected(selected)
-                                .sense(Sense::click_and_drag()),
-                        );
+                        let response = tab_button(ui, tab.title(), selected);
                         if response.clicked() {
                             self.active_right_dock_tab = tab;
                         }
@@ -2409,9 +2404,7 @@ impl PlanCrawlerApp {
                     }
 
                     if ui
-                        .small_button("Float")
-                        .on_hover_text("Move the active panel into a separate floating window.")
-                        .clicked()
+                        float_button(ui, "Move the active panel into a separate floating window.")
                     {
                         let tab = self.active_right_dock_tab;
                         if let Some(index) =
@@ -2433,14 +2426,7 @@ impl PlanCrawlerApp {
                         if let Some(from) =
                             self.right_dock_tabs.iter().position(|tab| *tab == dragged)
                         {
-                            let tab = self.right_dock_tabs.remove(from);
-                            let adjusted_target = if from < target {
-                                target.saturating_sub(1)
-                            } else {
-                                target
-                            };
-                            let to = adjusted_target.min(self.right_dock_tabs.len());
-                            self.right_dock_tabs.insert(to, tab);
+                            reorder_tab(&mut self.right_dock_tabs, dragged, target);
                         }
                         self.dragged_right_dock_tab = None;
                     } else if ctx.input(|input| input.pointer.any_released()) {

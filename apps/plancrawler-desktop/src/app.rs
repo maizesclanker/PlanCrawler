@@ -173,6 +173,38 @@ enum UnitSystem {
     Imperial,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum CursorType {
+    #[default]
+    Arrow,
+    Crosshair,
+    Hand,
+    Move,
+    Text,
+}
+
+impl CursorType {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Arrow => "Arrow",
+            Self::Crosshair => "Crosshair",
+            Self::Hand => "Hand",
+            Self::Move => "Move",
+            Self::Text => "Text",
+        }
+    }
+
+    fn icon(self) -> egui::CursorIcon {
+        match self {
+            Self::Arrow => egui::CursorIcon::Default,
+            Self::Crosshair => egui::CursorIcon::Crosshair,
+            Self::Hand => egui::CursorIcon::PointingHand,
+            Self::Move => egui::CursorIcon::Move,
+            Self::Text => egui::CursorIcon::Text,
+        }
+    }
+}
+
 impl UnitSystem {
     fn label(self) -> &'static str {
         match self {
@@ -279,6 +311,8 @@ pub struct PlanCrawlerApp {
     new_item_kind: NewItemKind,
     new_item_depth_m: String,
     unit_system: UnitSystem,
+    show_orthogonal_crosshairs: bool,
+    cursor_type: CursorType,
     show_page_list: bool,
     drawings_panel_floating: bool,
     right_dock_tabs: Vec<RightDockTab>,
@@ -349,6 +383,8 @@ impl PlanCrawlerApp {
             new_item_kind: NewItemKind::Area,
             new_item_depth_m: "0.15".to_owned(),
             unit_system: UnitSystem::Metric,
+            show_orthogonal_crosshairs: false,
+            cursor_type: CursorType::Arrow,
             show_page_list: true,
             drawings_panel_floating: false,
             right_dock_tabs: vec![RightDockTab::TakeoffItems, RightDockTab::Properties],
@@ -1797,6 +1833,7 @@ impl PlanCrawlerApp {
                 input.key_pressed(egui::Key::T) && !command,
                 input.key_pressed(egui::Key::B) && !command,
                 input.key_pressed(egui::Key::R) && !command,
+                input.key_pressed(egui::Key::W) && !command && self.mode == ToolMode::Area,
             )
         });
 
@@ -1822,6 +1859,7 @@ impl PlanCrawlerApp {
             count_tool,
             pen_tool,
             cloud_tool,
+            finish_area_shortcut,
         ) = shortcuts;
 
         if new_project {
@@ -1850,6 +1888,9 @@ impl PlanCrawlerApp {
         }
         if paste {
             self.paste_element();
+        }
+        if finish_area_shortcut {
+            self.finish_area();
         }
         if escape {
             self.pending_points.clear();
@@ -2105,6 +2146,28 @@ impl PlanCrawlerApp {
                     ui.separator();
                     ui.radio_value(&mut self.unit_system, UnitSystem::Metric, "Metric");
                     ui.radio_value(&mut self.unit_system, UnitSystem::Imperial, "Imperial");
+                    ui.separator();
+                    ui.checkbox(
+                        &mut self.show_orthogonal_crosshairs,
+                        "Show orthogonal crosshairs",
+                    );
+                    egui::ComboBox::from_label("Cursor")
+                        .selected_text(self.cursor_type.label())
+                        .show_ui(ui, |ui| {
+                            for cursor in [
+                                CursorType::Arrow,
+                                CursorType::Crosshair,
+                                CursorType::Hand,
+                                CursorType::Move,
+                                CursorType::Text,
+                            ] {
+                                ui.selectable_value(
+                                    &mut self.cursor_type,
+                                    cursor,
+                                    cursor.label(),
+                                );
+                            }
+                        });
                 });
                 ui.separator();
                 ui.label(&self.project.name);
@@ -2654,7 +2717,6 @@ impl PlanCrawlerApp {
             ui.horizontal_wrapped(|ui| {
                 let old_mode = self.mode;
                 ui.selectable_value(&mut self.mode, ToolMode::Select, "Select / Pan");
-                ui.selectable_value(&mut self.mode, ToolMode::Calibrate, "Calibrate");
                 ui.selectable_value(&mut self.mode, ToolMode::Length, "Linear path");
                 ui.selectable_value(&mut self.mode, ToolMode::Area, "Area / Volume");
                 ui.selectable_value(&mut self.mode, ToolMode::Perimeter, "Perimeter");
@@ -2674,7 +2736,7 @@ impl PlanCrawlerApp {
                 if ui.button("Finish path").clicked() {
                     self.finish_length();
                 }
-                if ui.button("Finish area").clicked() {
+                if ui.button("Finish area (W)").clicked() {
                     self.finish_area();
                 }
                 if ui.button("Finish perimeter").clicked() {
@@ -2948,6 +3010,17 @@ impl PlanCrawlerApp {
                         self.apply_standard_scale(self.scale_preset);
                     }
                 }
+                if ui
+                    .selectable_label(self.mode == ToolMode::Calibrate, "Calibrate")
+                    .clicked()
+                    && self.mode != ToolMode::Calibrate
+                {
+                    self.mode = ToolMode::Calibrate;
+                    self.pending_points.clear();
+                    self.cancel_element_drag();
+                    self.scale_preset = ScalePreset::Custom;
+                    self.status = "Custom scale: draw a known length on the active page.".to_owned();
+                }
                 ui.label("Apply to:");
                 ui.checkbox(&mut self.scale_apply_x, "X");
                 ui.checkbox(&mut self.scale_apply_y, "Y");
@@ -3008,6 +3081,7 @@ impl PlanCrawlerApp {
                 let available = ui.available_size();
                 let (viewport_rect, response) =
                     ui.allocate_exact_size(available, Sense::click_and_drag());
+                let response = response.on_hover_cursor(self.cursor_type.icon());
 
                 let source_width = source_size[0].max(1) as f32;
                 let source_height = source_size[1].max(1) as f32;
@@ -3216,9 +3290,30 @@ impl PlanCrawlerApp {
                     ctx.request_repaint();
                 }
 
-                self.paint_markups(&painter, image_rect, source_size);
-                self.paint_measurements(&painter, image_rect, source_size);
-                self.paint_tool_previews(&painter, image_rect, source_size, cursor_page);
+                self.paint_markups(&painter, image_rect, source_size, screen_scale);
+                self.paint_measurements(&painter, image_rect, source_size, screen_scale);
+                self.paint_tool_previews(
+                    &painter,
+                    image_rect,
+                    source_size,
+                    screen_scale,
+                    cursor_page,
+                );
+                if self.show_orthogonal_crosshairs
+                    && let Some(cursor) = ctx
+                        .input(|input| input.pointer.hover_pos())
+                        .filter(|position| image_rect.contains(*position))
+                {
+                    let crosshair = Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 150));
+                    painter.line_segment(
+                        [Pos2::new(image_rect.left(), cursor.y), Pos2::new(image_rect.right(), cursor.y)],
+                        crosshair,
+                    );
+                    painter.line_segment(
+                        [Pos2::new(cursor.x, image_rect.top()), Pos2::new(cursor.x, image_rect.bottom())],
+                        crosshair,
+                    );
+                }
             } else if self.active_drawing_id.is_none() {
                 ui.centered_and_justified(|ui| {
                     ui.vertical_centered(|ui| {
@@ -3244,6 +3339,7 @@ impl PlanCrawlerApp {
         painter: &egui::Painter,
         rect: Rect,
         source_size: [usize; 2],
+        screen_scale: f32,
         cursor_page: Option<Point2D>,
     ) {
         let Some(cursor) = cursor_page else {
@@ -3257,7 +3353,7 @@ impl PlanCrawlerApp {
                     let start_screen = to_screen(start);
                     painter.line_segment(
                         [start_screen, cursor_screen],
-                        Stroke::new(2.5, Color32::YELLOW),
+                        Stroke::new(2.5 * screen_scale, Color32::YELLOW),
                     );
                     painter.circle_filled(start_screen, 4.0, Color32::YELLOW);
                     painter.circle_filled(cursor_screen, 4.0, Color32::YELLOW);
@@ -3286,7 +3382,7 @@ impl PlanCrawlerApp {
                     let rgb = self.markup_color.rgb();
                     painter.add(egui::Shape::closed_line(
                         revision_cloud_points(cloud_rect),
-                        Stroke::new(2.5, Color32::from_rgb(rgb[0], rgb[1], rgb[2])),
+                        Stroke::new(2.5 * screen_scale, Color32::from_rgb(rgb[0], rgb[1], rgb[2])),
                     ));
                     painter.circle_filled(first, 4.0, Color32::YELLOW);
                 }
@@ -3302,9 +3398,9 @@ impl PlanCrawlerApp {
                     let shape = if matches!(self.mode, ToolMode::Area | ToolMode::Perimeter)
                         && points.len() >= 3
                     {
-                        egui::Shape::closed_line(points, Stroke::new(2.0, Color32::YELLOW))
+                        egui::Shape::closed_line(points, Stroke::new(2.0 * screen_scale, Color32::YELLOW))
                     } else {
-                        egui::Shape::line(points, Stroke::new(2.0, Color32::YELLOW))
+                        egui::Shape::line(points, Stroke::new(2.0 * screen_scale, Color32::YELLOW))
                     };
                     painter.add(shape);
                 }
@@ -3322,7 +3418,13 @@ impl PlanCrawlerApp {
         }
     }
 
-    fn paint_markups(&self, painter: &egui::Painter, rect: Rect, source_size: [usize; 2]) {
+    fn paint_markups(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        source_size: [usize; 2],
+        screen_scale: f32,
+    ) {
         let Some(drawing_id) = self.active_drawing_id else {
             return;
         };
@@ -3345,16 +3447,16 @@ impl PlanCrawlerApp {
                     4.0
                 } else {
                     markup.style.line_weight.max(0.5)
-                },
+                } * screen_scale,
                 color,
             );
             match &markup.geometry {
                 PageMarkupGeometry::Pen { points } => {
                     let screen: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
                     if screen.len() >= 2 {
-                        paint_styled_path(painter, &screen, false, stroke, markup.style.line_type);
+                        paint_styled_path(painter, &screen, false, stroke, markup.style.line_type, screen_scale);
                     } else if let Some(p) = screen.first() {
-                        painter.circle_filled(*p, (stroke.width * 0.5).max(1.0), color);
+                        painter.circle_filled(*p, (stroke.width * 0.5).max(1.0 * screen_scale), color);
                     }
                 }
                 PageMarkupGeometry::RevisionCloud { bounds } => {
@@ -3363,7 +3465,7 @@ impl PlanCrawlerApp {
                         painter.rect_filled(r, 0.0, styled_color(fill, markup.style.fill_opacity));
                     }
                     let cloud = revision_cloud_points(r);
-                    paint_styled_path(painter, &cloud, true, stroke, markup.style.line_type);
+                    paint_styled_path(painter, &cloud, true, stroke, markup.style.line_type, screen_scale);
                 }
             }
             if selected {
@@ -3387,14 +3489,20 @@ impl PlanCrawlerApp {
             let rgb = self.markup_color.rgb();
             let color = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
             if screen.len() >= 2 {
-                painter.add(egui::Shape::line(screen, Stroke::new(2.5, color)));
+                painter.add(egui::Shape::line(screen, Stroke::new(2.5 * screen_scale, color)));
             } else if let Some(p) = screen.first() {
-                painter.circle_filled(*p, 2.5, color);
+                painter.circle_filled(*p, 2.5 * screen_scale, color);
             }
         }
     }
 
-    fn paint_measurements(&self, painter: &egui::Painter, rect: Rect, source_size: [usize; 2]) {
+    fn paint_measurements(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        source_size: [usize; 2],
+        screen_scale: f32,
+    ) {
         let Some(drawing_id) = self.active_drawing_id else {
             return;
         };
@@ -3425,7 +3533,7 @@ impl PlanCrawlerApp {
                     4.0
                 } else {
                     measurement.style.line_weight.max(0.5)
-                },
+                } * screen_scale,
                 color,
             );
 
@@ -3437,6 +3545,7 @@ impl PlanCrawlerApp {
                         false,
                         stroke,
                         measurement.style.line_type,
+                        screen_scale,
                     );
                 }
                 MeasurementGeometry::Polyline { points } => {
@@ -3475,8 +3584,8 @@ impl PlanCrawlerApp {
                         .fill_color
                         .map(|fill| styled_color(fill, measurement.style.fill_opacity))
                         .unwrap_or(color);
-                    painter.circle_filled(center, 5.0, marker_fill);
-                    painter.circle_stroke(center, 8.0, stroke);
+                    painter.circle_filled(center, 5.0 * screen_scale, marker_fill);
+                    painter.circle_stroke(center, 8.0 * screen_scale, stroke);
                 }
             }
             if selected {
@@ -3583,6 +3692,7 @@ fn paint_styled_path(
     closed: bool,
     stroke: Stroke,
     line_type: LineType,
+    screen_scale: f32,
 ) {
     if points.len() < 2 {
         return;
@@ -3600,8 +3710,8 @@ fn paint_styled_path(
     } else {
         points.len() - 1
     };
-    let dash = (stroke.width * 4.0).max(5.0);
-    let gap = (stroke.width * 2.5).max(3.0);
+    let dash = (stroke.width * 4.0).max(5.0 * screen_scale);
+    let gap = (stroke.width * 2.5).max(3.0 * screen_scale);
     for index in 0..segment_count {
         let a = points[index];
         let b = points[(index + 1) % points.len()];
@@ -3628,7 +3738,7 @@ fn paint_styled_path(
             if line_type == LineType::Dotted {
                 painter.circle_filled(
                     a + direction * offset,
-                    (stroke.width * 0.5).max(1.0),
+                    (stroke.width * 0.5).max(1.0 * screen_scale),
                     stroke.color,
                 );
             } else if end > offset {

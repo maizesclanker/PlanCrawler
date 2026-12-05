@@ -30,7 +30,7 @@ Choose a page scale from the **Page scale** drop-down in the canvas toolbar.
 - Standard presets use the PDF's physical page width and height (PDF points are 1/72 inch) and the rendered page dimensions to calculate the scale.
 - **Custom** lets you enter a known real-world length, click the first end of that dimension, then see a live dimensioned line follow the cursor until you click the second end.
 
-Hold **Shift** while drawing to constrain subsequent segments to orthogonal or 45-degree directions. Snapping is calculated using the active page's calibrated X/Y factors, not the current zoom level. Pages without calibration use their native pixel aspect ratio.
+Press **A** before placing a vertex to make that point the midpoint of a circular arc between its neighboring vertices. The arc is generated through the midpoint when the next vertex is placed. Hold **Shift** while drawing to constrain subsequent segments to orthogonal or 45-degree directions. Snapping is calculated using the active page's calibrated X/Y factors, not the current zoom level. Pages without calibration use their native pixel aspect ratio.
 
 The **Apply to: X / Y** checkboxes control which axis is updated. Both are selected by default. With both selected, the drawn reference uses its full length and creates a uniform scale. With X only, draw a horizontal reference dimension; with Y only, draw a vertical reference dimension. An unchecked axis keeps its previous scale, or uses the newly calculated factor when the page has not been calibrated before.
 
@@ -45,6 +45,8 @@ Use a clear dimension or graphic scale with a known value. Avoid measurements fr
 - Choose Red, Blue, Green, Orange, Purple, or Black from **Markup color** before drawing.
 - Drawing markups are annotations only; they do not contribute to takeoff quantities.
 - Page-level Copy, Paste, and Clear actions include both takeoff measurements and drawing annotations. Undo and Redo track markup creation and clearing within the current session.
+
+Use the **View** menu to choose which toolbar groups are visible, including drawing tools, finish controls, point-edit controls, scale controls, markup controls, and page navigation. Preferences also lets you choose cursor type and orthogonal crosshair color and line weight.
 
 ## Keyboard shortcuts
 
@@ -63,7 +65,8 @@ Use a clear dimension or graphic scale with a known value. Avoid measurements fr
 - **V** — Select / Pan tool.
 - **K** — Calibrate tool.
 - **L** — Linear path tool.
-- **A** — Area / Volume tool.
+- **A** — Area / Volume tool when no shape is being drawn; while drawing a path or shape, arms the next placed point as an arc midpoint.
+- **W** — Finish the current Area / Volume shape.
 - **P** — Perimeter tool.
 - **T** — Count tool.
 - **B** — Pen markup tool.
@@ -83,7 +86,7 @@ Create a named item in the right-hand panel and select its takeoff kind:
 
 Linear and area/volume geometry is drawn as a series of page clicks. Choose the matching **Finish** button to commit the geometry. Volume items require a positive depth; new volume items start at 0.15 m, and this can be changed in the item editor.
 
-Each item has a color and a waste percentage. The quantity panel can display either metric or imperial units. Calculations and project storage remain SI-based; the imperial choice changes presentation only.
+Each item has a color and a waste percentage. Imperial units are the default; choose metric or imperial in Preferences. Calculations and project storage remain SI-based; the imperial choice changes presentation only.
 
 ## Select and edit page elements
 

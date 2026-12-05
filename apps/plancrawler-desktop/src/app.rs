@@ -4101,7 +4101,10 @@ fn three_point_arc(start: Point2D, midpoint: Point2D, end: Point2D) -> Vec<Point
     curve.push(midpoint);
     for step in 1..second_segments {
         let theta = mid_angle + second_sweep * step as f64 / second_segments as f64;
-        curve.push(Point2D::new(center.x + radius * theta.cos(), center.y + radius * theta.sin()));
+        curve.push(Point2D::new(
+            center.x + radius * theta.cos(),
+            center.y + radius * theta.sin(),
+        ));
     }
     curve.push(end);
     curve

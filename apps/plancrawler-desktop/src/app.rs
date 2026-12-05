@@ -2121,30 +2121,34 @@ impl PlanCrawlerApp {
                 .with_inner_size([340.0, 620.0])
                 .with_min_inner_size([260.0, 300.0])
                 .with_resizable(true);
-            let should_dock = ctx.show_viewport_immediate(viewport_id, builder, |ui, viewport_class| {
-                let mut dock_requested = false;
-                let close_requested = ui.input(|input| input.viewport().close_requested());
-                let mut show_contents = |ui: &mut egui::Ui| {
-                    ui.horizontal(|ui| {
-                        ui.heading("Drawings");
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Dock").clicked() {
-                                dock_requested = true;
-                            }
+            let should_dock =
+                ctx.show_viewport_immediate(viewport_id, builder, |ui, viewport_class| {
+                    let mut dock_requested = false;
+                    let close_requested = ui.input(|input| input.viewport().close_requested());
+                    let mut show_contents = |ui: &mut egui::Ui| {
+                        ui.horizontal(|ui| {
+                            ui.heading("Drawings");
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui.button("Dock").clicked() {
+                                        dock_requested = true;
+                                    }
+                                },
+                            );
                         });
-                    });
-                    ui.separator();
-                    self.show_drawings_panel_contents(ui);
-                };
-                if viewport_class == egui::ViewportClass::EmbeddedWindow {
-                    egui::Window::new("Drawings")
-                        .id(egui::Id::unique("embedded_floating_drawings_panel"))
-                        .show(ui.ctx(), |ui| show_contents(ui));
-                } else {
-                    egui::CentralPanel::default().show(ui, |ui| show_contents(ui));
-                }
-                dock_requested || close_requested
-            });
+                        ui.separator();
+                        self.show_drawings_panel_contents(ui);
+                    };
+                    if viewport_class == egui::ViewportClass::EmbeddedWindow {
+                        egui::Window::new("Drawings")
+                            .id(egui::Id::unique("embedded_floating_drawings_panel"))
+                            .show(ui.ctx(), |ui| show_contents(ui));
+                    } else {
+                        egui::CentralPanel::default().show(ui, |ui| show_contents(ui));
+                    }
+                    dock_requested || close_requested
+                });
             if should_dock {
                 self.drawings_panel_floating = false;
             }
@@ -2156,7 +2160,11 @@ impl PlanCrawlerApp {
                     ui.horizontal(|ui| {
                         ui.heading("Drawings");
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("Float").on_hover_text("Open Drawings in a separate native window.").clicked() {
+                            if ui
+                                .small_button("Float")
+                                .on_hover_text("Open Drawings in a separate native window.")
+                                .clicked()
+                            {
                                 self.drawings_panel_floating = true;
                             }
                         });
@@ -2208,13 +2216,12 @@ impl PlanCrawlerApp {
                 if self.show_page_list {
                     ui.indent(("drawing_pages", drawing_id), |ui| {
                         for (page_index, page_title) in &pages {
-                            let selected =
-                                selected_drawing && self.active_page == *page_index;
+                            let selected = selected_drawing && self.active_page == *page_index;
                             let thumbnail_size = Vec2::new(58.0, 76.0);
                             let row_area = ui.available_rect_before_wrap();
-                            let thumbnail_visible = ui.clip_rect().intersects(
-                                Rect::from_min_size(row_area.min, thumbnail_size),
-                            );
+                            let thumbnail_visible = ui
+                                .clip_rect()
+                                .intersects(Rect::from_min_size(row_area.min, thumbnail_size));
                             let thumbnail = if thumbnail_visible {
                                 self.ensure_page_thumbnail(
                                     ui.ctx(),
@@ -2228,20 +2235,11 @@ impl PlanCrawlerApp {
 
                             ui.horizontal(|ui| {
                                 if let Some(texture) = thumbnail {
-                                    ui.add(egui::Image::new((
-                                        texture.id(),
-                                        thumbnail_size,
-                                    )));
+                                    ui.add(egui::Image::new((texture.id(), thumbnail_size)));
                                 } else {
-                                    let (rect, _) = ui.allocate_exact_size(
-                                        thumbnail_size,
-                                        Sense::hover(),
-                                    );
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        2.0,
-                                        Color32::from_gray(65),
-                                    );
+                                    let (rect, _) =
+                                        ui.allocate_exact_size(thumbnail_size, Sense::hover());
+                                    ui.painter().rect_filled(rect, 2.0, Color32::from_gray(65));
                                     ui.painter().text(
                                         rect.center(),
                                         egui::Align2::CENTER_CENTER,
@@ -2251,47 +2249,45 @@ impl PlanCrawlerApp {
                                     );
                                 }
 
-                                let label =
-                                    format!("{:02}  {}", page_index + 1, page_title);
+                                let label = format!("{:02}  {}", page_index + 1, page_title);
                                 let response = ui.selectable_label(selected, label);
                                 if response.clicked() || response.secondary_clicked() {
                                     self.activate_page(drawing_id, *page_index);
                                 }
-                                response.on_hover_text(
-                                    "Click to open this page. Right-click for page actions.",
-                                ).context_menu(|ui| {
-                                    ui.label("Takeoff markups");
-                                    if ui.button("Rename").clicked() {
-                                        self.rename_page = Some((
-                                            drawing_id,
-                                            *page_index,
-                                            page_title.clone(),
-                                        ));
-                                        ui.close();
-                                    }
-                                    if ui.button("Copy").clicked() {
-                                        self.activate_page(drawing_id, *page_index);
-                                        self.copy_page_markups(drawing_id, *page_index);
-                                        ui.close();
-                                    }
-                                    if ui
-                                        .add_enabled(
-                                            !self.page_clipboard.is_empty(),
-                                            egui::Button::new("Paste"),
-                                        )
-                                        .clicked()
-                                    {
-                                        self.activate_page(drawing_id, *page_index);
-                                        self.paste_page_markups(drawing_id, *page_index);
-                                        ui.close();
-                                    }
-                                    ui.separator();
-                                    if ui.button("Clear page markups").clicked() {
-                                        self.activate_page(drawing_id, *page_index);
-                                        self.clear_page_markups(drawing_id, *page_index);
-                                        ui.close();
-                                    }
-                                });
+                                response
+                                    .on_hover_text(
+                                        "Click to open this page. Right-click for page actions.",
+                                    )
+                                    .context_menu(|ui| {
+                                        ui.label("Takeoff markups");
+                                        if ui.button("Rename").clicked() {
+                                            self.rename_page =
+                                                Some((drawing_id, *page_index, page_title.clone()));
+                                            ui.close();
+                                        }
+                                        if ui.button("Copy").clicked() {
+                                            self.activate_page(drawing_id, *page_index);
+                                            self.copy_page_markups(drawing_id, *page_index);
+                                            ui.close();
+                                        }
+                                        if ui
+                                            .add_enabled(
+                                                !self.page_clipboard.is_empty(),
+                                                egui::Button::new("Paste"),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.activate_page(drawing_id, *page_index);
+                                            self.paste_page_markups(drawing_id, *page_index);
+                                            ui.close();
+                                        }
+                                        ui.separator();
+                                        if ui.button("Clear page markups").clicked() {
+                                            self.activate_page(drawing_id, *page_index);
+                                            self.clear_page_markups(drawing_id, *page_index);
+                                            ui.close();
+                                        }
+                                    });
                             });
                         }
                     });
@@ -2303,16 +2299,9 @@ impl PlanCrawlerApp {
                         {
                             self.activate_page(drawing_id, self.active_page - 1);
                         }
-                        ui.label(format!(
-                            "Page {} of {}",
-                            self.active_page + 1,
-                            page_count
-                        ));
+                        ui.label(format!("Page {} of {}", self.active_page + 1, page_count));
                         if ui
-                            .add_enabled(
-                                self.active_page + 1 < page_count,
-                                egui::Button::new("▶"),
-                            )
+                            .add_enabled(self.active_page + 1 < page_count, egui::Button::new("▶"))
                             .clicked()
                         {
                             self.activate_page(drawing_id, self.active_page + 1);
@@ -2326,7 +2315,6 @@ impl PlanCrawlerApp {
         if self.project.drawings.is_empty() {
             ui.label("Import a PDF to add the first drawing.");
         }
-
     }
 
     fn show_object_style_editor(&mut self, ui: &mut egui::Ui) {

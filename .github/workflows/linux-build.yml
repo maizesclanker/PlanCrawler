@@ -69,7 +69,7 @@ jobs:
           install -m 0644 "$PDFIUM_SO" "$package/lib/libpdfium.so"
           install -m 0644 README-DEBIAN.md "$package/README-DEBIAN.md"
           install -m 0644 LICENSE "$package/LICENSE"
-          tar -C "$GITHUB_WORKSPACE/dist" -czf "$GITHUB_WORKSPACE/dist/PlanCrawler-Debian13-x86_64-v${PLANCrawler_VERSION}.tar.gz" PlanCrawler
+          tar -C "$GITHUB_WORKSPACE/dist" -czf "$GITHUB_WORKSPACE/dist/PlanCrawler-Debian13-x86_64-v${{ env.PLANCrawler_VERSION }}.tar.gz" PlanCrawler
           test -s "$GITHUB_WORKSPACE/dist/PlanCrawler-Debian13-x86_64-v${PLANCrawler_VERSION}.tar.gz"
           file "$package/PlanCrawler"
           ldd "$package/PlanCrawler" | tee "$GITHUB_WORKSPACE/dist/runtime-dependencies.txt"

@@ -83,7 +83,7 @@ jobs:
         with:
           name: PlanCrawler-Debian13-x86_64-v${{ env.PLANCrawler_VERSION }}
           path: |
-            dist/PlanCrawler-Debian13-x86_64-v${PLANCrawler_VERSION}.tar.gz
+            dist/PlanCrawler-Debian13-x86_64-v${{ env.PLANCrawler_VERSION }}.tar.gz
             dist/runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 30

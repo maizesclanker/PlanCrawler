@@ -2161,11 +2161,7 @@ impl PlanCrawlerApp {
                                 CursorType::Move,
                                 CursorType::Text,
                             ] {
-                                ui.selectable_value(
-                                    &mut self.cursor_type,
-                                    cursor,
-                                    cursor.label(),
-                                );
+                                ui.selectable_value(&mut self.cursor_type, cursor, cursor.label());
                             }
                         });
                 });
@@ -3382,7 +3378,10 @@ impl PlanCrawlerApp {
                     let rgb = self.markup_color.rgb();
                     painter.add(egui::Shape::closed_line(
                         revision_cloud_points(cloud_rect),
-                        Stroke::new(2.5 * screen_scale, Color32::from_rgb(rgb[0], rgb[1], rgb[2])),
+                        Stroke::new(
+                            2.5 * screen_scale,
+                            Color32::from_rgb(rgb[0], rgb[1], rgb[2]),
+                        ),
                     ));
                     painter.circle_filled(first, 4.0, Color32::YELLOW);
                 }
@@ -3398,9 +3397,15 @@ impl PlanCrawlerApp {
                     let shape = if matches!(self.mode, ToolMode::Area | ToolMode::Perimeter)
                         && points.len() >= 3
                     {
-                        egui::Shape::closed_line(points, Stroke::new(2.0 * screen_scale, Color32::YELLOW))
+                        egui::Shape::closed_line(
+                            points,
+                            Stroke::new(2.0 * screen_scale, Color32::YELLOW),
+                        )
                     } else {
-                        egui::Shape::line(points, Stroke::new(2.0 * screen_scale, Color32::YELLOW))
+                        egui::Shape::line(
+                            points,
+                            Stroke::new(2.0 * screen_scale, Color32::YELLOW),
+                        )
                     };
                     painter.add(shape);
                 }
@@ -3454,7 +3459,14 @@ impl PlanCrawlerApp {
                 PageMarkupGeometry::Pen { points } => {
                     let screen: Vec<Pos2> = points.iter().copied().map(to_screen).collect();
                     if screen.len() >= 2 {
-                        paint_styled_path(painter, &screen, false, stroke, markup.style.line_type, screen_scale);
+                        paint_styled_path(
+                            painter,
+                            &screen,
+                            false,
+                            stroke,
+                            markup.style.line_type,
+                            screen_scale,
+                        );
                     } else if let Some(p) = screen.first() {
                         painter.circle_filled(*p, (stroke.width * 0.5).max(1.0 * screen_scale), color);
                     }
@@ -3465,7 +3477,14 @@ impl PlanCrawlerApp {
                         painter.rect_filled(r, 0.0, styled_color(fill, markup.style.fill_opacity));
                     }
                     let cloud = revision_cloud_points(r);
-                    paint_styled_path(painter, &cloud, true, stroke, markup.style.line_type, screen_scale);
+                    paint_styled_path(
+                        painter,
+                        &cloud,
+                        true,
+                        stroke,
+                        markup.style.line_type,
+                        screen_scale,
+                    );
                 }
             }
             if selected {
@@ -3489,7 +3508,10 @@ impl PlanCrawlerApp {
             let rgb = self.markup_color.rgb();
             let color = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
             if screen.len() >= 2 {
-                painter.add(egui::Shape::line(screen, Stroke::new(2.5 * screen_scale, color)));
+                painter.add(egui::Shape::line(
+                    screen,
+                    Stroke::new(2.5 * screen_scale, color),
+                ));
             } else if let Some(p) = screen.first() {
                 painter.circle_filled(*p, 2.5 * screen_scale, color);
             }
@@ -3612,9 +3634,14 @@ impl PlanCrawlerApp {
             if points.len() >= 2 {
                 let pending_shape = match self.mode {
                     ToolMode::Area | ToolMode::Perimeter if points.len() >= 3 => {
-                        egui::Shape::closed_line(points, Stroke::new(1.5 * screen_scale, Color32::YELLOW))
+                        egui::Shape::closed_line(
+                            points,
+                            Stroke::new(1.5 * screen_scale, Color32::YELLOW),
+                        )
                     }
-                    _ => egui::Shape::line(points, Stroke::new(1.5 * screen_scale, Color32::YELLOW)),
+                    _ => {
+                        egui::Shape::line(points, Stroke::new(1.5 * screen_scale, Color32::YELLOW))
+                    }
                 };
                 painter.add(pending_shape);
             }
@@ -3650,7 +3677,9 @@ fn edit_object_style(ui: &mut egui::Ui, style: &mut ObjectStyle, fallback: [u8; 
             });
     });
     ui.add(egui::Slider::new(&mut style.line_weight, 0.5..=12.0).text("Page line weight"))
-        .on_hover_text("Measured in rendered page pixels; line weight and dash spacing scale with the page.");
+        .on_hover_text(
+            "Measured in rendered page pixels; line weight and dash spacing scale with the page.",
+        );
     let mut line = Color32::from_rgb(
         style.line_color.unwrap_or(fallback)[0],
         style.line_color.unwrap_or(fallback)[1],

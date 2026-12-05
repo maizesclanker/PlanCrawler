@@ -10,8 +10,9 @@ use plancrawler_core::{
     PageMarkupGeometry, PageScale, Point2D, Project, TakeoffItem, TakeoffKind, load_project,
     save_project,
 };
-use crate::panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button};
 use uuid::Uuid;
+
+use crate::panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ToolMode {

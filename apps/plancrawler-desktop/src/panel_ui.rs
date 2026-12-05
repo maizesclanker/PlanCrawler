@@ -26,12 +26,9 @@ pub fn reorder_tab<T: Copy + Eq>(tabs: &mut Vec<T>, dragged: T, target: usize) -
         return false;
     }
     let tab = tabs.remove(from);
-    let adjusted_target = if from < target {
-        target.saturating_sub(1)
-    } else {
-        target
-    };
-    let to = adjusted_target.min(tabs.len());
+    // target is the index of the tab under the pointer before removal. After
+    // removing the dragged tab, that same index is the insertion point.
+    let to = target.min(tabs.len());
     tabs.insert(to, tab);
     true
 }
@@ -93,6 +90,7 @@ mod tests {
         assert_eq!(tabs, vec!["Properties", "Takeoff Items"]);
         assert!(reorder_tab(&mut tabs, "Takeoff Items", 0));
         assert_eq!(tabs, vec!["Takeoff Items", "Properties"]);
+        assert!(!reorder_tab(&mut tabs, "Missing", 0));
     }
 
     #[test]

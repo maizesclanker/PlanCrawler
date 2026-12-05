@@ -2,7 +2,7 @@
 
 ## Automated test package
 
-The .github/workflows/windows-build.yml workflow builds the desktop app on a Windows x64 GitHub Actions runner and publishes a ZIP artifact named PlanCrawler-Windows-x64.
+The .github/workflows/windows-build.yml workflow builds the desktop app on a Windows x64 GitHub Actions runner and publishes a versioned ZIP artifact named `PlanCrawler-Windows-x64-vX.Y.Z.zip`, with the version read from the workspace Cargo.toml.
 
 The workflow:
 1. Checks out the current main branch.
@@ -16,7 +16,7 @@ PDFium is a separate native runtime rather than a library embedded by pdfium-ren
 
 ## Obtain the artifact
 
-Open [Actions → Build Windows Desktop](https://github.com/maizesclanker/PlanCrawler/actions/workflows/windows-build.yml), select the latest successful run for main, and download the PlanCrawler-Windows-x64 artifact.
+Open [Actions → Build Windows Desktop](https://github.com/maizesclanker/PlanCrawler/actions/workflows/windows-build.yml), select the latest successful run for main, and download the versioned PlanCrawler-Windows-x64-vX.Y.Z artifact.
 
 Artifacts are temporary CI outputs and are retained for 30 days. They are not versioned GitHub Releases.
 

@@ -1,6 +1,6 @@
 # PlanCrawler for Windows — test build
 
-This is an early development build of PlanCrawler for Windows 10/11 x64.
+This is an early development build of PlanCrawler for Windows 10/11 x64. ZIP filenames include the application version, for example `PlanCrawler-Windows-x64-v0.1.0.zip`.
 
 ## Run
 
@@ -20,7 +20,7 @@ Do not move pdfium.dll out of the application folder. It is the native PDF rende
 - Pan, zoom, and fit the drawing to the viewport.
 - Record multi-segment linear paths, closed perimeters, areas, volumes, and counts.
 - Select and delete measurements; undo and redo measurement additions/removals.
-- Switch quantity display between metric and imperial units.
+- Imperial is the default quantity display; metric can be selected in Preferences.
 - Create color-coded takeoff items and set waste percentages.
 - Review quantity totals and save/open .plan project files.
 

@@ -10,8 +10,8 @@ use plancrawler_core::{
     PageMarkupGeometry, PageScale, Point2D, Project, TakeoffItem, TakeoffKind, load_project,
     save_project,
 };
-use uuid::Uuid;
 use crate::panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ToolMode {
@@ -2161,9 +2161,7 @@ impl PlanCrawlerApp {
                     ui.horizontal(|ui| {
                         ui.heading("Drawings");
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                float_button(ui, "Open Drawings in a separate native window.")
-                            {
+                            if float_button(ui, "Open Drawings in a separate native window.") {
                                 self.drawings_panel_floating = true;
                             }
                         });
@@ -2403,9 +2401,7 @@ impl PlanCrawlerApp {
                         }
                     }
 
-                    if ui
-                        float_button(ui, "Move the active panel into a separate floating window.")
-                    {
+                    if float_button(ui, "Move the active panel into a separate floating window.") {
                         let tab = self.active_right_dock_tab;
                         if let Some(index) =
                             self.right_dock_tabs.iter().position(|item| *item == tab)

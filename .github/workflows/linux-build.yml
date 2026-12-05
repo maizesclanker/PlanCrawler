@@ -33,6 +33,13 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Read application version
+        shell: bash
+        run: |
+          version="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
+          test -n "$version"
+          echo "PLANCrawler_VERSION=$version" >> "$GITHUB_ENV"
+
       - name: Build desktop application
         run: cargo build --release -p plancrawler-desktop
 
@@ -62,8 +69,8 @@ jobs:
           install -m 0644 "$PDFIUM_SO" "$package/lib/libpdfium.so"
           install -m 0644 README-DEBIAN.md "$package/README-DEBIAN.md"
           install -m 0644 LICENSE "$package/LICENSE"
-          tar -C "$GITHUB_WORKSPACE/dist" -czf "$GITHUB_WORKSPACE/dist/PlanCrawler-Debian13-x86_64.tar.gz" PlanCrawler
-          test -s "$GITHUB_WORKSPACE/dist/PlanCrawler-Debian13-x86_64.tar.gz"
+          tar -C "$GITHUB_WORKSPACE/dist" -czf "$GITHUB_WORKSPACE/dist/PlanCrawler-Debian13-x86_64-v${PLANCrawler_VERSION}.tar.gz" PlanCrawler
+          test -s "$GITHUB_WORKSPACE/dist/PlanCrawler-Debian13-x86_64-v${PLANCrawler_VERSION}.tar.gz"
           file "$package/PlanCrawler"
           ldd "$package/PlanCrawler" | tee "$GITHUB_WORKSPACE/dist/runtime-dependencies.txt"
           if ldd "$package/PlanCrawler" | grep -q 'not found'; then
@@ -74,9 +81,9 @@ jobs:
       - name: Upload Debian Linux package
         uses: actions/upload-artifact@v4
         with:
-          name: PlanCrawler-Debian13-x86_64
+          name: PlanCrawler-Debian13-x86_64-v${{ env.PLANCrawler_VERSION }}
           path: |
-            dist/PlanCrawler-Debian13-x86_64.tar.gz
+            dist/PlanCrawler-Debian13-x86_64-v${PLANCrawler_VERSION}.tar.gz
             dist/runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 30

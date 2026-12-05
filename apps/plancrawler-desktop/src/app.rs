@@ -459,6 +459,8 @@ impl PlanCrawlerApp {
         self.add_vector_point_mode = false;
         self.active_drag = None;
         self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
             self.pending_arc_points.clear();
             self.mark_next_point_as_arc = false;
         self.page_texture = None;
@@ -498,6 +500,8 @@ impl PlanCrawlerApp {
                 self.mode = ToolMode::Select;
                 self.scale_preset = ScalePreset::Custom;
                 self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
                 self.page_clipboard.clear();
                 self.markup_clipboard.clear();
                 self.element_clipboard = None;
@@ -633,6 +637,8 @@ impl PlanCrawlerApp {
         self.active_page = 0;
         self.page_texture = None;
         self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
         self.selected_measurement_id = None;
         self.selected_markup_id = None;
         self.selected_vertex = None;
@@ -1450,6 +1456,8 @@ impl PlanCrawlerApp {
 
                 let start = self.pending_points[0];
                 self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
                 let delta_x = (point.x - start.x).abs();
                 let delta_y = (point.y - start.y).abs();
                 if self.scale_apply_x && !self.scale_apply_y && delta_y > delta_x * 0.05 {
@@ -1601,6 +1609,8 @@ impl PlanCrawlerApp {
                 } else {
                     let first = self.pending_points[0];
                     self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
                     self.add_markup(PageMarkupGeometry::RevisionCloud {
                         bounds: MarkupBounds::from_corners(first, point),
                     });
@@ -1636,6 +1646,8 @@ impl PlanCrawlerApp {
             self.scale_preset = ScalePreset::Custom;
             self.page_texture = None;
             self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
             self.selected_measurement_id = None;
             self.selected_markup_id = None;
             self.selected_vertex = None;
@@ -1943,6 +1955,8 @@ impl PlanCrawlerApp {
         }
         if escape {
             self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
             self.selected_measurement_id = None;
             self.selected_markup_id = None;
             self.selected_vertex = None;
@@ -1993,6 +2007,8 @@ impl PlanCrawlerApp {
         {
             self.mode = mode;
             self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
             self.cancel_element_drag();
             self.add_vector_point_mode = false;
         }
@@ -2779,6 +2795,8 @@ impl PlanCrawlerApp {
                 }
                 if old_mode != self.mode {
                     self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
                     self.markup_drag_active = false;
                     self.cancel_element_drag();
                     self.add_vector_point_mode = false;
@@ -3055,11 +3073,15 @@ impl PlanCrawlerApp {
                     if self.scale_preset == ScalePreset::Custom {
                         self.mode = ToolMode::Calibrate;
                         self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
                         self.status =
                             "Custom scale: draw a known length on the active page.".to_owned();
                     } else {
                         self.mode = ToolMode::Select;
                         self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
                         self.markup_drag_active = false;
                         self.apply_standard_scale(self.scale_preset);
                     }
@@ -3071,6 +3093,8 @@ impl PlanCrawlerApp {
                 {
                     self.mode = ToolMode::Calibrate;
                     self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
                     self.cancel_element_drag();
                     self.scale_preset = ScalePreset::Custom;
                     self.status = "Custom scale: draw a known length on the active page.".to_owned();
@@ -3444,9 +3468,12 @@ impl PlanCrawlerApp {
             }
             ToolMode::Length | ToolMode::Area | ToolMode::Perimeter => {
                 if !self.pending_points.is_empty() {
+                    let mut preview_page_points = self.pending_points.clone();
+                    preview_page_points.push(cursor);
+                    let expanded_preview =
+                        expand_arc_midpoints(&preview_page_points, &self.pending_arc_points);
                     let mut points: Vec<Pos2> =
-                        self.pending_points.iter().copied().map(to_screen).collect();
-                    points.push(cursor_screen);
+                        expanded_preview.iter().copied().map(to_screen).collect();
                     for point in points.iter().take(points.len().saturating_sub(1)) {
                         painter.circle_filled(*point, 3.5, Color32::YELLOW);
                     }

@@ -3556,6 +3556,7 @@ impl PlanCrawlerApp {
                         false,
                         stroke,
                         measurement.style.line_type,
+                        screen_scale,
                     );
                 }
                 MeasurementGeometry::Polygon { points } => {
@@ -3574,6 +3575,7 @@ impl PlanCrawlerApp {
                             true,
                             stroke,
                             measurement.style.line_type,
+                            screen_scale,
                         );
                     }
                 }
@@ -3610,9 +3612,9 @@ impl PlanCrawlerApp {
             if points.len() >= 2 {
                 let pending_shape = match self.mode {
                     ToolMode::Area | ToolMode::Perimeter if points.len() >= 3 => {
-                        egui::Shape::closed_line(points, Stroke::new(1.5, Color32::YELLOW))
+                        egui::Shape::closed_line(points, Stroke::new(1.5 * screen_scale, Color32::YELLOW))
                     }
-                    _ => egui::Shape::line(points, Stroke::new(1.5, Color32::YELLOW)),
+                    _ => egui::Shape::line(points, Stroke::new(1.5 * screen_scale, Color32::YELLOW)),
                 };
                 painter.add(pending_shape);
             }
@@ -3647,7 +3649,8 @@ fn edit_object_style(ui: &mut egui::Ui, style: &mut ObjectStyle, fallback: [u8; 
                 ui.selectable_value(&mut style.line_type, LineType::Dotted, "Dotted");
             });
     });
-    ui.add(egui::Slider::new(&mut style.line_weight, 0.5..=12.0).text("Line weight"));
+    ui.add(egui::Slider::new(&mut style.line_weight, 0.5..=12.0).text("Page line weight"))
+        .on_hover_text("Measured in rendered page pixels; line weight and dash spacing scale with the page.");
     let mut line = Color32::from_rgb(
         style.line_color.unwrap_or(fallback)[0],
         style.line_color.unwrap_or(fallback)[1],

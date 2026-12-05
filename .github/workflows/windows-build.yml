@@ -57,7 +57,7 @@ jobs:
           Copy-Item $env:PDFIUM_DLL (Join-Path $package "pdfium.dll")
           Copy-Item "README-WINDOWS.md" $package
           Copy-Item "LICENSE" $package
-          $zip = Join-Path $env:GITHUB_WORKSPACE "dist\PlanCrawler-Windows-x64-v$env:PLANCrawler_VERSION.zip"
+          $zip = Join-Path $env:GITHUB_WORKSPACE "dist\PlanCrawler-Windows-x64-v$($env:PLANCrawler_VERSION).zip"
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zip -Force
           if (-not (Test-Path $zip)) {
             throw "Windows package ZIP was not created."

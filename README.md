@@ -15,9 +15,9 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - Fit-to-page, zoom controls, and drag-to-pan drawing navigation.
 - On-page straight-line and multi-segment linear paths, closed perimeters, area, count, and depth-based volume takeoff.
 - Selectable takeoff and drawing-markup overlays, with whole-element dragging, draggable vector points, double-click insertion, right-click point removal, deletion, undo, and redo.
-- Live drawing previews for revision clouds, custom scale calibration, and takeoff geometry, with Shift angle snapping for calibrated 0°, 45°, and 90° directions.
-- File and Edit menus for project save/open/import, takeoff CSV export, undo/redo, and selected-object cut/copy/paste.
-- Metric and imperial quantity display (SI values remain the stored calculation basis).
+- Live drawing previews for revision clouds, custom scale calibration, and takeoff geometry, with Shift angle snapping for calibrated 0°, 45°, and 90° directions; press **A** before placing a point to make it the midpoint of an arc through the previous and next points.
+- File, Edit, and View menus for project operations, editing, and choosing visible toolbar groups; Preferences includes cursor type and crosshair appearance settings.
+- Imperial quantity display by default, with metric available in Preferences (SI values remain the stored calculation basis).
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
 - A unified right-side dock for Takeoff Items and Properties, with draggable tab ordering and independently movable native OS windows that can be docked again.
 - JSON project files that retain drawing references, calibration, takeoff items, and measurements.
@@ -33,7 +33,7 @@ This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bl
 
 ### Windows test build (recommended)
 
-Download the latest **PlanCrawler-Windows-x64** artifact from the [Build Windows Desktop workflow](https://github.com/maizesclanker/PlanCrawler/actions/workflows/windows-build.yml). Open the successful workflow run, expand **Artifacts**, and download the ZIP.
+Download the latest versioned **PlanCrawler-Windows-x64-vX.Y.Z** artifact from the [Build Windows Desktop workflow](https://github.com/maizesclanker/PlanCrawler/actions/workflows/windows-build.yml). Open the successful workflow run, expand **Artifacts**, and download the ZIP.
 
 1. Extract the ZIP to a normal folder (for example, C:\\PlanCrawler).
 2. Keep **PlanCrawler.exe** and **pdfium.dll** together in the same folder.
@@ -80,9 +80,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 3. Select a page. Use the **Page scale** drop-down to apply a standard engineering or architectural scale, or choose **Custom**.
 4. For a custom scale, enter a known real-world length and click the two ends of that dimension on the PDF. Use **Apply to: X / Y** to update horizontal, vertical, or both axes; both are selected by default. Standard presets use the physical dimensions recorded in the PDF.
 5. Choose a takeoff item. Select **Linear path** and click each vertex, then choose **Finish path**; use **Perimeter** for closed boundaries, **Area / Volume** for polygons, or **Count** for point markers.
-6. Use **Pen** to draw freehand and **Rev cloud** to mark a rectangular revision area. Both show a live preview as you draw; the revision cloud follows the cursor after its first corner is placed. Choose a markup color from the toolbar. These annotations do not contribute to takeoff quantities.
-7. Use **Select / Pan** to click any PlanCrawler overlay (takeoff geometry or drawing markup). Drag an element to move it, or drag one of its visible control points to reshape it. Double-click a line or path segment to insert a vector point; right-click a point handle and choose **Remove vector point** to delete it. The **Add point** and **Remove point** tools remain available in the canvas toolbar. Revision clouds can be resized by dragging their corner handles. Hold **Shift** while drawing a linear path, area, perimeter, or calibration reference to snap segments to 0°, 45°, and 90° in the calibrated page coordinate system. Drag on empty sheet space to pan; middle-mouse drag always pans, and the wheel zooms around the cursor.
-8. Review quantities in the takeoff panel and switch between metric and imperial display. Set a waste percentage; Volume items also require a depth in meters.
+6. Use **Pen** to draw freehand and **Rev cloud** to mark a rectangular revision area. Both show a live preview as you draw; the revision cloud follows the cursor after its first corner is placed. Choose a markup color from the toolbar. Use **View** to show or hide toolbar groups, and **Preferences** to set cursor type, crosshair color, and crosshair line weight. These annotations do not contribute to takeoff quantities.
+7. Use **Select / Pan** to click any PlanCrawler overlay (takeoff geometry or drawing markup). Drag an element to move it, or drag one of its visible control points to reshape it. Double-click a line or path segment to insert a vector point; right-click a point handle and choose **Remove vector point** to delete it. The **Add point** and **Remove point** tools remain available in the canvas toolbar. Revision clouds can be resized by dragging their corner handles. Hold **Shift** while drawing a linear path, area, perimeter, or calibration reference to snap segments to 0°, 45°, and 90° in the calibrated page coordinate system. Press **A** while drawing a path or shape to mark the next placed point as an arc midpoint; the following vertex completes the arc. Drag on empty sheet space to pan; middle-mouse drag always pans, and the wheel zooms around the cursor.
+8. Review quantities in the takeoff panel and Imperial is the default; use Preferences to switch to metric or imperial display. Set a waste percentage; Volume items also require a depth in meters.
 9. Use **File → Save** or **File → Save As** to write a .plan project. **File → Export takeoff schedule (CSV)** exports the current quantity schedule. **Edit** provides Undo, Redo, Cut, Copy, Paste, and Delete for the selected overlay.
 
 

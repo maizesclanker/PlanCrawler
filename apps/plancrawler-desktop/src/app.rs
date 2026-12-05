@@ -2582,9 +2582,7 @@ impl PlanCrawlerApp {
                     if let (Some(dragged), Some(target)) =
                         (self.dragged_right_dock_tab, drop_target)
                     {
-                        if let Some(from) =
-                            self.right_dock_tabs.iter().position(|tab| *tab == dragged)
-                        {
+                        if self.right_dock_tabs.contains(&dragged) {
                             reorder_tab(&mut self.right_dock_tabs, dragged, target);
                         }
                         self.dragged_right_dock_tab = None;
@@ -3503,7 +3501,7 @@ impl PlanCrawlerApp {
                     preview_page_points.push(cursor);
                     let expanded_preview =
                         expand_arc_midpoints(&preview_page_points, &self.pending_arc_points);
-                    let mut points: Vec<Pos2> =
+                    let points: Vec<Pos2> =
                         expanded_preview.iter().copied().map(to_screen).collect();
                     for point in points.iter().take(points.len().saturating_sub(1)) {
                         painter.circle_filled(*point, 3.5, Color32::YELLOW);

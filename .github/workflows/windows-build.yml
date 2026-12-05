@@ -67,6 +67,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PlanCrawler-Windows-x64-v${{ env.PLANCrawler_VERSION }}
-          path: dist/PlanCrawler-Windows-x64-v$env:PLANCrawler_VERSION.zip
+          path: dist/PlanCrawler-Windows-x64-v${{ env.PLANCrawler_VERSION }}.zip
           if-no-files-found: error
           retention-days: 30

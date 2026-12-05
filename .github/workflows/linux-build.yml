@@ -34,7 +34,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build desktop application
-        run: cargo build --release --locked -p plancrawler-desktop
+        run: cargo build --release -p plancrawler-desktop
 
       - name: Download PDFium runtime
         shell: bash

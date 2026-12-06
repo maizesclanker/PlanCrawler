@@ -1,0 +1,28 @@
+# PlanCrawler conversation archive index
+
+_Last curated: 2026-12-05_
+
+This index covers PlanCrawler-related ChatGPT project conversations known to the current assistant context. It does not include unrelated PdfPuller or SiteCalc conversations.
+
+## Available summaries
+
+| Date | Conversation / topic | Summary file |
+|---|---|---|
+| 2026-12-01 | Create Rust Takeoff Software — initial foundation | [2026-12-01-foundation.md](conversations/2026-12-01-foundation.md) |
+| 2026-12-01 to 2026-12-02 | Create Rust Takeoff Software — drawing tools, editing, docking panels | [2026-12-01-02-ui-and-panels.md](conversations/2026-12-01-02-ui-and-panels.md) |
+| 2026-12-02 to 2026-12-05 | Continued development, builds, scale/rendering, cursor preferences, arcs, toolbar and packaging | [2026-12-02-05-feature-work.md](conversations/2026-12-02-05-feature-work.md) |
+| Ongoing | Append-only session notes | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
+
+## Archive completeness
+
+The current ChatGPT context exposed prior-conversation summaries and selected user requirements, not full raw message-by-message transcripts. Therefore these files are the fullest accurate archive possible from the information currently available; they are not represented as verbatim transcripts. No complete transcript files have been fabricated.
+
+If full transcripts become available from the user, preserve them separately (for example under `conversations/raw/`), sanitize credentials and confidential drawing/customer data, and add them to this index. Keep the curated summaries as the quick-start handoff.
+
+## How to maintain this index
+
+For each future PlanCrawler conversation:
+- Add one row with date, topic, and linked summary.
+- Add a dated entry to `SESSION_LOG.md`.
+- Include user requirements, implementation details, commit SHA, tests, CI runs, artifacts, decisions, unresolved issues, and follow-ups.
+- Update `CURRENT_STATE.md`, `DECISIONS.md`, and `BACKLOG.md` where applicable.

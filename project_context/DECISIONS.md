@@ -1,0 +1,38 @@
+# Durable product and engineering decisions
+
+_Last updated: 2026-12-05_
+
+These are user-approved requirements or established architecture decisions. Change them only when the user asks or when a necessary technical constraint is explained and approved.
+
+## Product and workflow
+1. PlanCrawler is a Rust open-source construction drawing review and takeoff desktop app, aiming at a PlanSwift/Bluebeam class workflow.
+2. The user wants direct implementation work, not a list of setup steps, when the request is sufficiently clear.
+3. Use **main only**. Do not create feature branches or pull requests.
+4. The user's primary target environment is Debian 13 x86_64; Windows packages are also required.
+5. Preserve clear README, changelog, architecture, workflow, build, and AI handoff documentation.
+
+## Measurement and geometry
+6. Geometry and quantities must be based on page coordinates and page calibration, never viewport zoom. Zoom/pan are presentation-only.
+7. Core calculations and persisted real-world units use SI; the UI defaults to Imperial and provides Metric as an option.
+8. Page calibration supports independent X and Y factors.
+9. Shift drawing snap supports orthogonal and 45-degree directions in calibrated page coordinates.
+10. During a path/shape draw, A arms the next placed vertex as a circular arc midpoint between the prior and next vertices. The next vertex completes the arc.
+11. W finishes an Area / Volume polygon.
+12. Right-clicking a vector point offers removal; double-clicking a path segment inserts a vector point.
+13. Line/fill appearance is per object, independent of geometry and quantity calculations.
+
+## Panels and UI
+14. Takeoff Items and Properties are tabs in a resizable right dock, with reorder and independent float/redock behavior.
+15. Floating panels should behave as independent native OS windows, with dock-back behavior.
+16. Preferences support cursor choices and configurable orthogonal crosshair visibility, color, and line weight.
+17. The View menu controls which toolbar groups are visible.
+18. Calibrate control belongs alongside page scale settings (not in the general tool-selection row).
+
+## AI and data safety
+19. AI analysis returns reviewable proposal data only. It must not silently write geometry or quantities into the project.
+20. Treat source PDFs as external references. Do not claim PDF source files are embedded in .plan projects.
+21. Never commit API keys, credentials, tokens, passwords, or private customer drawing contents.
+
+## Release packaging
+22. Linux and Windows package artifact names include the version read from workspace Cargo.toml, currently `v0.1.0`.
+23. Keep package documentation aligned with actual workflow output names.

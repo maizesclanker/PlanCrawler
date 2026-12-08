@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Debounced recovery snapshots stored separately from `.plan` files, with atomic writes, five-snapshot retention, and an explicit startup restore/discard prompt. Restoring never overwrites the primary project file.
+- Automated tests for recovery restoration, primary-file preservation, corrupt and unsupported project data, failed writes, and snapshot retention.
 - Arc-midpoint drawing input using the **A** key for curved path, area, and perimeter segments.
 - View menu controls for showing or hiding toolbar groups.
 - Crosshair color and line-weight preferences; cursor choices are shown directly in Preferences.

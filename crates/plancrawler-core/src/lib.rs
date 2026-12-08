@@ -1,7 +1,6 @@
-//! Deterministic takeoff domain model and geometry engine.
-
 pub mod geometry;
 pub mod model;
+pub mod recovery;
 pub mod storage;
 
 pub use geometry::{
@@ -13,3 +12,8 @@ pub use model::{
     PageMarkupGeometry, PageScale, PlanPage, Project, ProjectScheduleRow, TakeoffItem, TakeoffKind,
 };
 pub use storage::{StorageError, load_project, save_project};
+pub use recovery::{
+    RecoveryError, RecoverySnapshot, list_recovery_snapshots, load_recovery_snapshot,
+    prune_recovery_snapshots, recovery_snapshot_path, remove_recovery_snapshot,
+    save_recovery_snapshot,
+};

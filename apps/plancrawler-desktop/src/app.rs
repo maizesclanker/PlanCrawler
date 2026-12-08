@@ -495,6 +495,8 @@ impl PlanCrawlerApp {
                 self.active_item_id = project.takeoff_items.first().map(|item| item.id);
                 self.project = project;
                 self.project_path = Some(path);
+                self.last_autosaved_modified_at = self.project.modified_at;
+                self.recovery_dirty_since = None;
                 self.mode = ToolMode::Select;
                 self.scale_preset = ScalePreset::Custom;
                 self.pending_points.clear();

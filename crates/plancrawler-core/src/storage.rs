@@ -73,4 +73,37 @@ mod tests {
         assert_eq!(loaded.takeoff_items.len(), 1);
         assert_eq!(loaded.takeoff_items[0].name, "Concrete");
     }
+
+    #[test]
+    fn corrupt_project_file_returns_json_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("corrupt.plan");
+        std::fs::write(&path, b"{invalid").unwrap();
+        assert!(matches!(load_project(path), Err(StorageError::Json(_))));
+    }
+
+    #[test]
+    fn unsupported_project_schema_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("future.plan");
+        let mut project = Project::new("Future");
+        project.schema_version = PROJECT_SCHEMA_VERSION + 1;
+        std::fs::write(&path, serde_json::to_vec(&project).unwrap()).unwrap();
+        assert!(matches!(
+            load_project(path),
+            Err(StorageError::UnsupportedSchema(version))
+                if version == PROJECT_SCHEMA_VERSION + 1
+        ));
+    }
+
+    #[test]
+    fn failed_project_save_preserves_existing_destination_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("blocked.plan");
+        std::fs::create_dir(&path).unwrap();
+        let marker = path.join("keep.txt");
+        std::fs::write(&marker, "preserve").unwrap();
+        assert!(save_project(&Project::new("Blocked"), &path).is_err());
+        assert_eq!(std::fs::read_to_string(marker).unwrap(), "preserve");
+    }
 }

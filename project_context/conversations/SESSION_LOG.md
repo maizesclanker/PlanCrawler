@@ -2,6 +2,14 @@
 
 Append new entries at the top. Do not delete or rewrite older entries; add a correction entry if needed.
 
+## 2026-12-08 — Initial autosave and crash recovery implementation
+
+- Implemented core recovery snapshots in `crates/plancrawler-core/src/recovery.rs`; snapshots are keyed by project UUID, stored separately from the `.plan` file, written through a synced temporary file and atomic replacement, and limited to the five newest recovery files.
+- Integrated a 2-second quiet-period autosave into the desktop app. Storage uses the platform user state/application-data directory; unsaved projects are also eligible.
+- Added startup Restore/Discard prompt. Restore loads the snapshot into memory and preserves the original `.plan` path as metadata; it never overwrites the saved project. A normal successful Save removes that project's recovery file.
+- Added core tests for recovery round-trip, primary `.plan` preservation, corrupt and unsupported recovery/project files, failed writes, newest-first listing, and five-file retention.
+- Desktop manual verification remains deferred because the user currently lacks access to the Debian machine. CI is required to verify formatting, tests, Clippy, and both package workflows before considering this complete.
+
 ## 2026-12-08 — Debian desktop testing deferred
 
 - User asked to skip Debian desktop testing because they do not currently have access to that machine.

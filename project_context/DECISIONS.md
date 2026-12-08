@@ -1,6 +1,6 @@
 # Durable product and engineering decisions
 
-_Last updated: 2026-12-05_
+_Last updated: 2026-12-08_
 
 These are user-approved requirements or established architecture decisions. Change them only when the user asks or when a necessary technical constraint is explained and approved.
 
@@ -32,6 +32,11 @@ These are user-approved requirements or established architecture decisions. Chan
 19. AI analysis returns reviewable proposal data only. It must not silently write geometry or quantities into the project.
 20. Treat source PDFs as external references. Do not claim PDF source files are embedded in .plan projects.
 21. Never commit API keys, credentials, tokens, passwords, or private customer drawing contents.
+
+## Recovery and persistence
+24. Autosave/recovery snapshots must be stored separately from primary `.plan` files and must never silently overwrite them.
+25. Restoring a recovery snapshot is an explicit user action; it loads into memory, and the user must explicitly Save to update the primary project.
+26. Recovery snapshots are written atomically and retained with a bounded five-file policy.
 
 ## Release packaging
 22. Linux and Windows package artifact names include the version read from workspace Cargo.toml, currently `v0.1.0`.

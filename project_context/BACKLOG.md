@@ -16,8 +16,9 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] **Deferred — user currently has no access to Debian machine:** Run packaged Debian 13 build on the target machine. CI packaging has passed, but local runtime verification remains unperformed.
 
 ## Next implementation work (not blocked by desktop access)
-- [ ] Design and implement automatic project recovery snapshots with a clear recovery/restore workflow, safe writes, retention limits, and tests. Do not overwrite the user's saved `.plan` file automatically.
-- [ ] Add automated persistence tests for interrupted/failed writes and unsupported/corrupt project files.
+- [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
+- [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
+- [ ] Add configurable autosave intervals, user-visible recovery settings, and richer recovery diagnostics.
 
 ## Maintenance cleanup
 - [ ] Remove the unused workspace `tokio` dependency and unused `authors` workspace field, or wire them into package manifests if they are intended to be used; CI currently reports these as non-fatal Cargo warnings.

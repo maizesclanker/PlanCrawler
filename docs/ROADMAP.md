@@ -72,7 +72,8 @@ The roadmap is directional; milestones will change as users test the application
 
 - [ ] Stable project format and migrations.
 - [ ] Signed Windows/macOS installers and Linux packages.
-- [ ] Crash recovery, autosave, and backup policy.
+- [x] Initial crash recovery snapshots: debounced autosave, explicit startup restore/discard, atomic writes, five-snapshot retention, and separation from primary `.plan` files.
+- [ ] Expand recovery policy with configurable intervals, backup/export controls, and recovery diagnostics.
 - [ ] Accessibility and keyboard-first workflows.
 - [ ] Performance testing on large multi-sheet plan sets.
 - [ ] Security and privacy review for AI providers and project storage.

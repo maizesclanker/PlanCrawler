@@ -569,7 +569,8 @@ impl PlanCrawlerApp {
             Ok(()) => {
                 self.project_path = Some(path);
                 if let Some(directory) = self.recovery_directory.as_ref() {
-                    let snapshot = plancrawler_core::recovery_snapshot_path(directory, self.project.id);
+                    let snapshot =
+                        plancrawler_core::recovery_snapshot_path(directory, self.project.id);
                     let _ = remove_recovery_snapshot(snapshot);
                 }
                 self.last_autosaved_modified_at = self.project.modified_at;
@@ -619,7 +620,8 @@ impl PlanCrawlerApp {
     fn restore_recovery_candidate(&mut self, path: &Path) {
         match load_recovery_snapshot(path) {
             Ok(snapshot) => {
-                self.active_drawing_id = snapshot.project.drawings.first().map(|drawing| drawing.id);
+                self.active_drawing_id =
+                    snapshot.project.drawings.first().map(|drawing| drawing.id);
                 self.active_page = 0;
                 self.active_item_id = snapshot.project.takeoff_items.first().map(|item| item.id);
                 self.project = snapshot.project;
@@ -637,7 +639,8 @@ impl PlanCrawlerApp {
                 self.undo_stack.clear();
                 self.redo_stack.clear();
                 // Keep the snapshot until the user explicitly saves the recovered project.
-                self.recovery_candidates.retain(|candidate| candidate != path);
+                self.recovery_candidates
+                    .retain(|candidate| candidate != path);
                 self.show_recovery_prompt = !self.recovery_candidates.is_empty();
                 self.status = "Recovered the most recent project snapshot. Save the project to update its .plan file.".to_owned();
             }
@@ -3907,12 +3910,12 @@ impl eframe::App for PlanCrawlerApp {
     }
 }
 
-
 fn recovery_directory() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     let base = std::env::var_os("APPDATA").map(PathBuf::from);
     #[cfg(target_os = "macos")]
-    let base = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support"));
+    let base = std::env::var_os("HOME")
+        .map(|home| PathBuf::from(home).join("Library/Application Support"));
     #[cfg(all(unix, not(target_os = "macos")))]
     let base = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)

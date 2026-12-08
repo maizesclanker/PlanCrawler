@@ -9,6 +9,7 @@ Append new entries at the top. Do not delete or rewrite older entries; add a cor
 - Added missing-source status in the Drawings panel and a Relink PDF action. The replacement must open through PDFium and have exactly the stored page count; otherwise the project reference is not changed. This preserves page-indexed measurement and calibration mapping.
 - Relinking updates the in-memory project and marks it modified; the user must explicitly save for the repaired reference to persist.
 - Added regression checklist steps and updated architecture, changelog, backlog, and current-state handoff notes.
+- Added automated desktop tests for successful relative-path resolution and preservation/reporting of unresolved paths.
 - Implementation commit and CI results will be appended after push/verification.
 
 ## 2026-12-08 — Initial autosave and crash recovery implementation

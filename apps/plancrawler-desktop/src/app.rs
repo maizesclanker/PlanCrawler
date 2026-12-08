@@ -4670,6 +4670,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn project_relative_pdf_paths_resolve_beside_the_project_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let pdf_path = directory.path().join("sheet.pdf");
+        std::fs::write(&pdf_path, b"placeholder").unwrap();
+        let project_path = directory.path().join("estimate.plan");
+        let mut project = Project::new("Relative source");
+        let mut drawing = Drawing::new("Sheet".to_owned(), "sheet.pdf".to_owned(), 1);
+        drawing.source_path = "sheet.pdf".to_owned();
+        project.add_drawing(drawing);
+
+        let missing = resolve_project_drawing_paths(&mut project, Some(&project_path));
+
+        assert_eq!(missing, 0);
+        assert_eq!(
+            PathBuf::from(&project.drawings[0].source_path),
+            pdf_path.canonicalize().unwrap()
+        );
+    }
+
+    #[test]
+    fn unresolved_project_relative_pdf_paths_are_reported_without_rewriting() {
+        let directory = tempfile::tempdir().unwrap();
+        let project_path = directory.path().join("estimate.plan");
+        let mut project = Project::new("Missing source");
+        let drawing = Drawing::new("Sheet".to_owned(), "missing/sheet.pdf".to_owned(), 1);
+        project.add_drawing(drawing);
+
+        let missing = resolve_project_drawing_paths(&mut project, Some(&project_path));
+
+        assert_eq!(missing, 1);
+        assert_eq!(project.drawings[0].source_path, "missing/sheet.pdf");
+    }
+
+    #[test]
     fn arc_midpoint_generates_a_curve_through_the_selected_midpoint() {
         let points = [
             Point2D::new(0.0, 0.0),

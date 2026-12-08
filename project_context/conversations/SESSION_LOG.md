@@ -2,6 +2,18 @@
 
 Append new entries at the top. Do not delete or rewrite older entries; add a correction entry if needed.
 
+## 2026-12-08 — CI verification and regression audit
+
+- User approved proceeding with CI verification and regression testing.
+- Confirmed `main` began this audit at `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1`; no source-code changes were made during the audit.
+- Rust CI run `47591139471` passed formatting, all workspace tests, and Clippy. The log records 40 passing tests (4 AI, 16 core, 20 desktop); 0 failures.
+- Debian package run `47591139531` passed all build/package/upload steps.
+- Windows package run `47591139537` passed all build/package/upload steps.
+- Reviewed source and test coverage. Existing automated coverage includes geometry/calibration/quantity math, persistence compatibility, arc midpoint tessellation, snap behavior, imperial conversions, canvas hit testing/editing, markup operations, CSV escaping, and headless panel interactions.
+- Native runtime checks remain outstanding: actual preferences/menu interactions, View toolbar visibility, CW/CCW and degenerate arc behavior on drawings, PDFium runtime, and native floating-window behavior. These cannot be certified by headless CI; a repeatable manual checklist was added at `docs/REGRESSION_TEST_PLAN.md` for the user's Debian 13 desktop.
+- CI reported two non-fatal manifest warnings (`tokio` unused; workspace `authors` field unused) and an Actions Node.js 20 deprecation notice. Added cleanup follow-ups to backlog.
+- No build was run locally in the assistant environment; exact CI outcomes above are the verification evidence.
+
 ## 2026-12-05 — AI handoff archive created
 
 - User requested a repository folder containing PlanCrawler conversations/chats and important context so another AI can take over.

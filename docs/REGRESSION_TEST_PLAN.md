@@ -1,0 +1,87 @@
+# PlanCrawler manual regression test plan
+
+_Last automated verification: 2026-12-08, commit `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1`._
+
+This checklist supplements CI. It is intended to be run against the versioned Debian 13 x86_64 package on the user's target machine. CI cannot prove native window-manager behavior, PDFium runtime behavior, or every live egui interaction.
+
+## Automated verification already completed
+
+| Check | Result | Evidence |
+|---|---|---|
+| `cargo fmt --all --check` | Passed | [Rust CI run](https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139471) |
+| `cargo test --workspace --all-targets` | Passed: 40 tests, 0 failures | Same run |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Passed | Same run |
+| Debian 13-compatible x86_64 package | Built and uploaded | [Debian workflow](https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139531) |
+| Windows x64 package | Built and uploaded | [Windows workflow](https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139537) |
+
+Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop tests. The desktop tests include five headless panel UI tests.
+
+## Before testing
+
+- [ ] Download the latest successful Debian artifact from the workflow above.
+- [ ] Extract it to a clean directory; do not overwrite an older test installation.
+- [ ] Launch PlanCrawler and confirm the main window opens without a missing-PDFium-library error.
+- [ ] Use a non-confidential sample PDF with at least one dimension that can be calibrated.
+- [ ] Create a disposable project file for save/reopen checks.
+
+## Manual regression checklist
+
+### Startup, PDF and project persistence
+
+- [ ] Launch packaged app on Debian 13 x86_64.
+- [ ] Import a multi-page PDF and switch between pages.
+- [ ] Confirm page rendering, thumbnails, zoom, fit-to-page, and drag pan.
+- [ ] Save a `.plan` file, close the application, reopen it, and confirm drawing references, takeoff items, geometry, calibration, and styles remain intact.
+- [ ] Confirm missing or moved PDF references fail clearly rather than silently changing measurements.
+
+### Measurement and scale
+
+- [ ] Confirm a new project displays Imperial units by default.
+- [ ] Calibrate a known horizontal dimension and verify the displayed length.
+- [ ] Calibrate a vertical dimension independently; verify X/Y calibration behavior.
+- [ ] Measure a known linear path, perimeter, area, and volume/depth; compare with hand calculations.
+- [ ] Switch to Metric and back to Imperial; verify values convert without changing stored geometry.
+- [ ] Zoom and pan repeatedly while measuring; verify page geometry and quantities remain unchanged.
+- [ ] Hold Shift while drawing horizontal, vertical, and diagonal segments; verify 0°, 45°, and 90° snapping in page coordinates.
+- [ ] Verify Count quantities do not require page calibration.
+
+### Arc midpoint input
+
+- [ ] Draw a linear path with a midpoint arc using `A`; verify the curve passes through the selected midpoint and preserves both endpoints.
+- [ ] Repeat with clockwise and counterclockwise curvature.
+- [ ] Repeat inside an Area / Volume polygon and a Perimeter polygon; verify area/perimeter closure and calculated quantities.
+- [ ] Try near-collinear points and very short segments; verify the app remains responsive and geometry does not produce visible spikes or invalid results.
+- [ ] Cancel or clear unfinished geometry after arming an arc; begin a new shape and verify no stale arc state carries over.
+- [ ] Confirm `A` still activates Area / Volume when no shape is actively being drawn.
+
+### Preferences and View menu
+
+- [ ] Open Preferences and select Arrow, Crosshair, Hand, Move, and Text cursor; verify each selection applies and the menu closes/responds.
+- [ ] Toggle orthogonal crosshair visibility.
+- [ ] Change crosshair color and line weight; verify visibility and contrast at multiple zoom levels.
+- [ ] Change units and verify the preference is retained after restarting, if persistence is intended.
+- [ ] Open View and toggle each toolbar group independently.
+- [ ] Toggle multiple groups in combination; verify layout does not collapse or leave unusable gaps.
+- [ ] Confirm hidden toolbar actions remain available through menus or keyboard shortcuts.
+
+### Editing, appearance and panels
+
+- [ ] Select and move a measurement; drag individual vector points.
+- [ ] Double-click a segment to insert a point; right-click a point and remove it.
+- [ ] Verify minimum point counts prevent invalid paths/polygons.
+- [ ] Change line pattern, line weight, line color/opacity, and fill color/opacity; save/reopen and verify persistence.
+- [ ] Verify Undo/Redo restores geometry and appearance edits within the current session.
+- [ ] Float and dock Takeoff Items and Properties; reorder tabs and verify neither panel is lost.
+- [ ] Float the Drawings panel, move/resize its native window, close it, and verify it returns to the main window.
+- [ ] Repeat floating-panel tests with the Linux window manager at different screen sizes.
+
+### Export
+
+- [ ] Export a CSV schedule and open it in a spreadsheet application.
+- [ ] Verify item names, quantities, units, waste-adjusted totals, and quoting of commas/quotes/newlines.
+
+## Results and issue reporting
+
+For each failed item, record the app version, Debian version, steps, expected result, actual result, and (if possible) a screenshot using a non-confidential sample drawing. Do not attach customer-confidential plan sets to public issues or the repository.
+
+A clean CI run is not a substitute for these checks. Mark a checkbox complete only after the behavior has been observed in the packaged desktop application.

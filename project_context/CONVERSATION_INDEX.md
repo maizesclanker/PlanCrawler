@@ -1,6 +1,6 @@
 # PlanCrawler conversation archive index
 
-_Last curated: 2026-12-05_
+_Last curated: 2026-12-08_
 
 This index covers PlanCrawler-related ChatGPT project conversations known to the current assistant context. It does not include unrelated PdfPuller or SiteCalc conversations.
 
@@ -11,6 +11,7 @@ This index covers PlanCrawler-related ChatGPT project conversations known to the
 | 2026-12-01 | Create Rust Takeoff Software — initial foundation | [2026-12-01-foundation.md](conversations/2026-12-01-foundation.md) |
 | 2026-12-01 to 2026-12-02 | Create Rust Takeoff Software — drawing tools, editing, docking panels | [2026-12-01-02-ui-and-panels.md](conversations/2026-12-01-02-ui-and-panels.md) |
 | 2026-12-02 to 2026-12-05 | Continued development, builds, scale/rendering, cursor preferences, arcs, toolbar and packaging | [2026-12-02-05-feature-work.md](conversations/2026-12-02-05-feature-work.md) |
+| 2026-12-08 | CI verification and regression audit | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 | Ongoing | Append-only session notes | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 
 ## Archive completeness

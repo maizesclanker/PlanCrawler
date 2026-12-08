@@ -1,13 +1,13 @@
 # Current project state
 
-_Last verified: 2026-12-05_
+_Last verified: 2026-12-08_
 
 ## Repository
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Verified HEAD: `7c0e45310cdfdf097f9c753856d5b565fb408755`
-- Latest commit: `Resolve Clippy warnings in panel and arc preview code`
+- Audit baseline HEAD: `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1` (the archive-only commit present when this verification began).
+- Latest application code commit: `7c0e45310cdfdf097f9c753856d5b565fb408755` (`Resolve Clippy warnings in panel and arc preview code`); the later `11b6b5a` commit added project-context documentation only.
 - Workspace version: `0.1.0`
 - License: MIT.
 - Rust workspace edition: 2024; declared minimum Rust: 1.95.
@@ -76,18 +76,25 @@ User requested:
 
 Implemented on `main`. Arc preview is expanded into curve segments, and arc input state is reset when pending geometry is cleared. Exact arc endpoints are retained during tessellation.
 
-## Latest verification — exact HEAD above
+## Latest CI verification — audit baseline 2026-12-08
 
-All three GitHub Actions workflows completed successfully on commit `7c0e45310cdfdf097f9c753856d5b565fb408755`:
+All three GitHub Actions workflows completed successfully on commit `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1`:
 
-- Rust CI: https://github.com/maizesclanker/PlanCrawler/actions/runs/47579744032 — success (format, workspace tests, Clippy).
-- Debian Linux package: https://github.com/maizesclanker/PlanCrawler/actions/runs/47579744040 — success.
-- Windows package: https://github.com/maizesclanker/PlanCrawler/actions/runs/47579744059 — success.
+- Rust CI: https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139471 — success.
+- Debian Linux package: https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139531 — success.
+- Windows package: https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139537 — success.
 
-Versioned artifacts from those runs:
-- Linux artifact: `PlanCrawler-Debian13-x86_64-v0.1.0` (artifact ID `15957198360`).
-- Windows artifact: `PlanCrawler-Windows-x64-v0.1.0` (artifact ID `15958305273`).
-- Both were created 2026-12-05 and showed expiration 2027-01-04 in GitHub at verification time. They are workflow artifacts, not permanent GitHub Releases.
+The Rust CI job ran `cargo fmt --all --check`, `cargo test --workspace --all-targets`, and `cargo clippy --workspace --all-targets -- -D warnings`. All passed. The test log reports 40 tests passed, 0 failed: 4 AI, 16 core, and 20 desktop (including five headless panel UI tests).
+
+The Debian 13-compatible x86_64 package and Windows x64 portable package both built and uploaded successfully for this commit. This confirms CI packaging, not manual runtime behavior on a user's desktop.
+
+## Regression audit
+
+A detailed manual test matrix is maintained in [REGRESSION_TEST_PLAN.md](../docs/REGRESSION_TEST_PLAN.md). Source and automated-test review found coverage for geometry calculations, anisotropic calibration, scale/zoom independence, arc midpoint tessellation, snapping, imperial conversion, hit testing, vector-point editing, markup editing, CSV escaping, project serialization defaults, and headless dock/float/tab interactions.
+
+The automated suite does not exercise all production menu and preference interactions, actual PDF rendering on a user machine, or native OS window-manager behavior. The Arrow cursor, crosshair settings, View toolbar visibility, arc edge cases, and full Debian package runtime still require manual verification on the target desktop.
+
+The Rust CI log also contains two non-fatal Cargo manifest warnings: unused workspace dependency `tokio` and unused workspace package field `authors`. They do not fail the quality checks. GitHub Actions also emitted a Node.js 20 deprecation notice for existing actions; it did not affect the run.
 
 ## Known limitations / cautions
 

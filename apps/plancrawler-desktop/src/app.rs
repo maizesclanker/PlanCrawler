@@ -636,7 +636,7 @@ impl PlanCrawlerApp {
                 self.page_thumbnail_cache.clear();
                 self.undo_stack.clear();
                 self.redo_stack.clear();
-                let _ = remove_recovery_snapshot(path);
+                // Keep the snapshot until the user explicitly saves the recovered project.
                 self.recovery_candidates.retain(|candidate| candidate != path);
                 self.show_recovery_prompt = !self.recovery_candidates.is_empty();
                 self.status = "Recovered the most recent project snapshot. Save the project to update its .plan file.".to_owned();
@@ -1980,7 +1980,10 @@ impl PlanCrawlerApp {
     }
 
     fn handle_keyboard_shortcuts(&mut self, ctx: &egui::Context) {
-        if ctx.egui_wants_keyboard_input() || self.confirm_new_project || self.rename_page.is_some()
+        if ctx.egui_wants_keyboard_input()
+            || self.confirm_new_project
+            || self.show_recovery_prompt
+            || self.rename_page.is_some()
         {
             return;
         }

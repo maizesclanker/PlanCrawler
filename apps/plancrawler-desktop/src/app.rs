@@ -1,14 +1,16 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2};
 use pdfium_render::prelude::*;
 use plancrawler_core::{
     Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
-    PageMarkupGeometry, PageScale, Point2D, Project, TakeoffItem, TakeoffKind, load_project,
-    save_project,
+    PageMarkupGeometry, PageScale, Point2D, Project, RecoverySnapshot, TakeoffItem, TakeoffKind,
+    list_recovery_snapshots, load_project, load_recovery_snapshot, remove_recovery_snapshot,
+    save_project, save_recovery_snapshot,
 };
 use uuid::Uuid;
 
@@ -291,6 +293,11 @@ type DrawingPanelEntry = (Uuid, String, String, usize, Vec<(usize, String)>);
 pub struct PlanCrawlerApp {
     project: Project,
     project_path: Option<PathBuf>,
+    recovery_directory: Option<PathBuf>,
+    recovery_candidates: Vec<PathBuf>,
+    show_recovery_prompt: bool,
+    last_autosaved_modified_at: chrono::DateTime<chrono::Utc>,
+    recovery_dirty_since: Option<Instant>,
     active_drawing_id: Option<Uuid>,
     active_page: usize,
     active_item_id: Option<Uuid>,
@@ -373,6 +380,11 @@ impl PlanCrawlerApp {
         let mut app = Self {
             project: Project::new("Untitled Project"),
             project_path: None,
+            recovery_directory: recovery_directory(),
+            recovery_candidates: Vec::new(),
+            show_recovery_prompt: false,
+            last_autosaved_modified_at: chrono::Utc::now(),
+            recovery_dirty_since: None,
             active_drawing_id: None,
             active_page: 0,
             active_item_id: None,
@@ -428,6 +440,14 @@ impl PlanCrawlerApp {
             page_texture: None,
         };
         app.add_initial_items();
+        app.last_autosaved_modified_at = app.project.modified_at;
+        if let Some(directory) = app.recovery_directory.as_ref() {
+            match list_recovery_snapshots(directory) {
+                Ok(paths) => app.recovery_candidates = paths,
+                Err(error) => app.status = format!("Could not scan recovery snapshots: {error}"),
+            }
+        }
+        app.show_recovery_prompt = !app.recovery_candidates.is_empty();
         if app.pdfium.is_none() {
             app.status =
                 "PDFium was not found. Install the PDFium runtime to import and view PDFs."
@@ -548,9 +568,80 @@ impl PlanCrawlerApp {
         match save_project(&self.project, &path) {
             Ok(()) => {
                 self.project_path = Some(path);
+                if let Some(directory) = self.recovery_directory.as_ref() {
+                    let snapshot = plancrawler_core::recovery_snapshot_path(directory, self.project.id);
+                    let _ = remove_recovery_snapshot(snapshot);
+                }
+                self.last_autosaved_modified_at = self.project.modified_at;
+                self.recovery_dirty_since = None;
                 self.status = "Project saved.".to_owned();
             }
             Err(error) => self.status = format!("Could not save project: {error}"),
+        }
+    }
+
+    fn autosave_recovery_if_needed(&mut self, ctx: &egui::Context) {
+        if self.project.modified_at != self.last_autosaved_modified_at
+            && self.recovery_dirty_since.is_none()
+        {
+            self.recovery_dirty_since = Some(Instant::now());
+        }
+        let Some(dirty_since) = self.recovery_dirty_since else {
+            return;
+        };
+        if dirty_since.elapsed() < Duration::from_secs(2) {
+            ctx.request_repaint_after(Duration::from_millis(500));
+            return;
+        }
+        let Some(directory) = self.recovery_directory.as_ref() else {
+            self.status = "Recovery autosave unavailable: application data directory could not be determined.".to_owned();
+            self.recovery_dirty_since = None;
+            return;
+        };
+        let snapshot = RecoverySnapshot::new(self.project.clone(), self.project_path.clone());
+        match save_recovery_snapshot(&snapshot, directory) {
+            Ok(path) => {
+                self.last_autosaved_modified_at = self.project.modified_at;
+                self.recovery_dirty_since = None;
+                if !self.recovery_candidates.contains(&path) {
+                    self.recovery_candidates.push(path);
+                }
+                self.status = "Recovery snapshot updated.".to_owned();
+            }
+            Err(error) => {
+                self.status = format!("Recovery autosave failed: {error}");
+                self.recovery_dirty_since = Some(Instant::now() - Duration::from_secs(1));
+                ctx.request_repaint_after(Duration::from_secs(1));
+            }
+        }
+    }
+
+    fn restore_recovery_candidate(&mut self, path: &Path) {
+        match load_recovery_snapshot(path) {
+            Ok(snapshot) => {
+                self.active_drawing_id = snapshot.project.drawings.first().map(|drawing| drawing.id);
+                self.active_page = 0;
+                self.active_item_id = snapshot.project.takeoff_items.first().map(|item| item.id);
+                self.project = snapshot.project;
+                self.project_path = snapshot.source_path;
+                self.last_autosaved_modified_at = self.project.modified_at;
+                self.recovery_dirty_since = None;
+                self.pending_points.clear();
+                self.pending_arc_points.clear();
+                self.mark_next_point_as_arc = false;
+                self.selected_measurement_id = None;
+                self.selected_markup_id = None;
+                self.selected_vertex = None;
+                self.page_texture = None;
+                self.page_thumbnail_cache.clear();
+                self.undo_stack.clear();
+                self.redo_stack.clear();
+                let _ = remove_recovery_snapshot(path);
+                self.recovery_candidates.retain(|candidate| candidate != path);
+                self.show_recovery_prompt = !self.recovery_candidates.is_empty();
+                self.status = "Recovered the most recent project snapshot. Save the project to update its .plan file.".to_owned();
+            }
+            Err(error) => self.status = format!("Could not restore recovery snapshot: {error}"),
         }
     }
 
@@ -1755,6 +1846,42 @@ impl PlanCrawlerApp {
     }
 
     fn show_dialogs(&mut self, ctx: &egui::Context) {
+        if self.show_recovery_prompt && !self.recovery_candidates.is_empty() {
+            let candidate = self.recovery_candidates[0].clone();
+            let snapshot = load_recovery_snapshot(&candidate);
+            let mut restore = false;
+            let mut discard = false;
+            egui::Window::new("Project recovery available")
+                .id(egui::Id::new("project_recovery_prompt"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    match &snapshot {
+                        Ok(snapshot) => {
+                            ui.label(format!("A recovery snapshot is available for ‘{}’. ", snapshot.project.name));
+                            ui.label(format!("Last project edit: {}", snapshot.project.modified_at));
+                            ui.label(format!("Recovery copy created: {}", snapshot.snapshot_at));
+                            ui.label("Restoring loads the recovery copy in memory; it does not overwrite the saved .plan file.");
+                            ui.horizontal(|ui| {
+                                if ui.button("Restore recovery copy").clicked() { restore = true; }
+                                if ui.button("Discard recovery copy").clicked() { discard = true; }
+                            });
+                        }
+                        Err(error) => {
+                            ui.label(format!("This recovery file cannot be loaded: {error}"));
+                            if ui.button("Discard invalid recovery file").clicked() { discard = true; }
+                        }
+                    }
+                });
+            if restore {
+                self.restore_recovery_candidate(&candidate);
+            } else if discard {
+                let _ = remove_recovery_snapshot(&candidate);
+                self.recovery_candidates.remove(0);
+                self.show_recovery_prompt = !self.recovery_candidates.is_empty();
+            }
+        }
         if self.confirm_new_project {
             let mut create_project = false;
             let mut cancel = false;
@@ -3767,6 +3894,7 @@ impl PlanCrawlerApp {
 impl eframe::App for PlanCrawlerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.autosave_recovery_if_needed(&ctx);
         self.handle_keyboard_shortcuts(&ctx);
         self.show_top_bar(ui);
         self.show_drawings_panel(ui);
@@ -3774,6 +3902,19 @@ impl eframe::App for PlanCrawlerApp {
         self.show_canvas(ui);
         self.show_dialogs(&ctx);
     }
+}
+
+
+fn recovery_directory() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    let base = std::env::var_os("APPDATA").map(PathBuf::from);
+    #[cfg(target_os = "macos")]
+    let base = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support"));
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")));
+    base.map(|path| path.join("PlanCrawler").join("recovery"))
 }
 
 fn edit_object_style(ui: &mut egui::Ui, style: &mut ObjectStyle, fallback: [u8; 3]) {

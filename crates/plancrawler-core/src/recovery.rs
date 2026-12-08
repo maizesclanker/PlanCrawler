@@ -20,7 +20,9 @@ pub enum RecoveryError {
     Io(#[from] std::io::Error),
     #[error("recovery snapshot JSON error: {0}")]
     Json(#[from] serde_json::Error),
-    #[error("recovery snapshot contains unsupported project schema version {0}; this build supports version {PROJECT_SCHEMA_VERSION}")]
+    #[error(
+        "recovery snapshot contains unsupported project schema version {0}; this build supports version {PROJECT_SCHEMA_VERSION}"
+    )]
     UnsupportedSchema(u32),
     #[error("recovery snapshot is missing a project identifier")]
     InvalidProjectId,
@@ -73,9 +75,7 @@ pub fn save_recovery_snapshot(
     Ok(destination)
 }
 
-pub fn load_recovery_snapshot(
-    path: impl AsRef<Path>,
-) -> Result<RecoverySnapshot, RecoveryError> {
+pub fn load_recovery_snapshot(path: impl AsRef<Path>) -> Result<RecoverySnapshot, RecoveryError> {
     let file = File::open(path)?;
     let snapshot: RecoverySnapshot = serde_json::from_reader(file)?;
     if snapshot.project.schema_version != PROJECT_SCHEMA_VERSION {
@@ -90,9 +90,7 @@ pub fn load_recovery_snapshot(
 }
 
 /// List snapshot files newest-first. Call load_recovery_snapshot to validate each candidate.
-pub fn list_recovery_snapshots(
-    directory: impl AsRef<Path>,
-) -> Result<Vec<PathBuf>, RecoveryError> {
+pub fn list_recovery_snapshots(directory: impl AsRef<Path>) -> Result<Vec<PathBuf>, RecoveryError> {
     let directory = directory.as_ref();
     if !directory.exists() {
         return Ok(Vec::new());
@@ -216,15 +214,20 @@ mod tests {
     fn recovery_retention_keeps_only_the_five_newest_projects() {
         let directory = tempfile::tempdir().unwrap();
         for index in 0..7 {
-            let snapshot =
-                RecoverySnapshot::new(Project::new(format!("Project {index}")), None);
+            let snapshot = RecoverySnapshot::new(Project::new(format!("Project {index}")), None);
             save_recovery_snapshot(&snapshot, directory.path()).unwrap();
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         let paths = list_recovery_snapshots(directory.path()).unwrap();
         assert_eq!(paths.len(), 5);
-        assert_eq!(load_recovery_snapshot(&paths[0]).unwrap().project.name, "Project 6");
-        assert_eq!(load_recovery_snapshot(&paths[4]).unwrap().project.name, "Project 2");
+        assert_eq!(
+            load_recovery_snapshot(&paths[0]).unwrap().project.name,
+            "Project 6"
+        );
+        assert_eq!(
+            load_recovery_snapshot(&paths[4]).unwrap().project.name,
+            "Project 2"
+        );
     }
 
     #[test]

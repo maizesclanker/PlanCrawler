@@ -104,6 +104,14 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - A successful normal Save removes that project's recovery snapshot.
 - Core tests cover snapshot round-trip, preservation of the original `.plan`, corrupt/unsupported schema handling, failed writes, newest-first listing, and retention. Desktop manual testing remains deferred while the user lacks Debian access.
 
+## Drawing source repair (2026-12-08)
+
+- Opening a project now resolves relative drawing PDF paths against the project file's directory when the referenced file exists there. This supports moving a project and its PDFs together.
+- Missing drawing sources are reported in the status area and identified in the Drawings panel with a Relink PDF action.
+- Relinking requires PDFium to open the selected file and requires an exact page-count match before changing the stored path. Page-indexed takeoffs and calibration therefore remain mapped to the same sheet indices.
+- The repaired source path becomes durable only after the user saves the project. Recovery restore applies the same relative-path resolution.
+- CI verification for this change is pending until the new commit's workflows complete.
+
 ## Known limitations / cautions
 
 - MVP status; see `docs/ROADMAP.md`.

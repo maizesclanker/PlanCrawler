@@ -353,6 +353,22 @@ pub struct PlanCrawlerApp {
     page_texture: Option<TextureCache>,
 }
 
+
+fn resolve_project_drawing_paths(project: &mut Project, project_path: Option<&Path>) -> usize {
+    if let Some(parent) = project_path.and_then(Path::parent) {
+        for drawing in &mut project.drawings {
+            let source = PathBuf::from(&drawing.source_path);
+            if !source.is_absolute() {
+                let candidate = parent.join(&source);
+                if candidate.is_file() {
+                    drawing.source_path = candidate.to_string_lossy().into_owned();
+                }
+            }
+        }
+    }
+    project.drawings.iter().filter(|drawing| !Path::new(&drawing.source_path).is_file()).count()
+}
+
 impl PlanCrawlerApp {
     fn snap_drawing_point(&self, point: Point2D, shift_held: bool) -> Point2D {
         if !shift_held
@@ -509,7 +525,8 @@ impl PlanCrawlerApp {
         };
 
         match load_project(&path) {
-            Ok(project) => {
+            Ok(mut project) => {
+                let missing_sources = resolve_project_drawing_paths(&mut project, Some(&path));
                 self.active_drawing_id = project.drawings.first().map(|drawing| drawing.id);
                 self.active_page = 0;
                 self.active_item_id = project.takeoff_items.first().map(|item| item.id);
@@ -537,10 +554,42 @@ impl PlanCrawlerApp {
                 self.view_offset = Vec2::ZERO;
                 self.undo_stack.clear();
                 self.redo_stack.clear();
-                self.status = "Project opened.".to_owned();
+                self.status = if missing_sources == 0 { "Project opened.".to_owned() } else { format!("{missing_sources} drawing PDF reference(s) are missing. Use Relink PDF in the Drawings panel.") };
             }
             Err(error) => self.status = format!("Could not open project: {error}"),
         }
+    }
+
+    fn relink_drawing_source(&mut self, drawing_id: Uuid) {
+        let Some(path) = rfd::FileDialog::new().add_filter("PDF drawings", &["pdf"]).pick_file() else { return; };
+        let page_count = {
+            let Some(pdfium) = self.pdfium.as_ref() else {
+                self.status = "PDFium is unavailable; cannot validate the replacement PDF.".to_owned();
+                return;
+            };
+            match pdfium.load_pdf_from_file(&path, None) {
+                Ok(document) => document.pages().len() as usize,
+                Err(error) => {
+                    self.status = format!("Could not open replacement PDF: {error}");
+                    return;
+                }
+            }
+        };
+        let Some(drawing) = self.project.drawings.iter_mut().find(|drawing| drawing.id == drawing_id) else {
+            self.status = "Drawing no longer exists in this project.".to_owned();
+            return;
+        };
+        if page_count != drawing.page_count {
+            self.status = format!("Replacement PDF has {page_count} pages; this drawing expects {}. The reference was not changed.", drawing.page_count);
+            return;
+        }
+        let resolved_path = path.canonicalize().unwrap_or(path);
+        drawing.source_path = resolved_path.to_string_lossy().into_owned();
+        let drawing_title = drawing.title.clone();
+        self.project.touch();
+        self.page_texture = None;
+        self.page_thumbnail_cache.retain(|(id, _), _| *id != drawing_id);
+        self.status = format!("PDF source relinked for {drawing_title}. Save the project to keep the repaired reference.");
     }
 
     fn save_project_dialog(&mut self) {
@@ -619,7 +668,8 @@ impl PlanCrawlerApp {
 
     fn restore_recovery_candidate(&mut self, path: &Path) {
         match load_recovery_snapshot(path) {
-            Ok(snapshot) => {
+            Ok(mut snapshot) => {
+                let missing_sources = resolve_project_drawing_paths(&mut snapshot.project, snapshot.source_path.as_deref());
                 self.active_drawing_id =
                     snapshot.project.drawings.first().map(|drawing| drawing.id);
                 self.active_page = 0;
@@ -642,7 +692,7 @@ impl PlanCrawlerApp {
                 self.recovery_candidates
                     .retain(|candidate| candidate != path);
                 self.show_recovery_prompt = !self.recovery_candidates.is_empty();
-                self.status = "Recovered the most recent project snapshot. Save the project to update its .plan file.".to_owned();
+                self.status = if missing_sources == 0 { "Recovered the most recent project snapshot. Save the project to update its .plan file.".to_owned() } else { format!("Recovered the project, but {missing_sources} drawing PDF reference(s) are missing. Relink them in the Drawings panel; the original .plan file remains untouched.") };
             }
             Err(error) => self.status = format!("Could not restore recovery snapshot: {error}"),
         }
@@ -2507,6 +2557,13 @@ impl PlanCrawlerApp {
                 if heading.clicked() {
                     self.activate_page(drawing_id, 0);
                 }
+                let source_exists = Path::new(&source_path).is_file();
+                ui.horizontal(|ui| {
+                    ui.small(if source_exists { "PDF linked" } else { "PDF missing" });
+                    if !source_exists && ui.button("Relink PDF").clicked() {
+                        self.relink_drawing_source(drawing_id);
+                    }
+                });
 
                 if self.show_page_list {
                     ui.indent(("drawing_pages", drawing_id), |ui| {

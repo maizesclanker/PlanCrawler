@@ -2,6 +2,15 @@
 
 Append new entries at the top. Do not delete or rewrite older entries; add a correction entry if needed.
 
+## 2026-12-08 — Drawing source repair and portability
+
+- User approved continuing with persistence hardening after the autosave/recovery milestone.
+- Added project-relative PDF reference resolution when opening a project and restoring a recovery snapshot. If a relative PDF exists beside the project, the app uses its resolved path.
+- Added missing-source status in the Drawings panel and a Relink PDF action. The replacement must open through PDFium and have exactly the stored page count; otherwise the project reference is not changed. This preserves page-indexed measurement and calibration mapping.
+- Relinking updates the in-memory project and marks it modified; the user must explicitly save for the repaired reference to persist.
+- Added regression checklist steps and updated architecture, changelog, backlog, and current-state handoff notes.
+- Implementation commit and CI results will be appended after push/verification.
+
 ## 2026-12-08 — Initial autosave and crash recovery implementation
 
 - Implemented core recovery snapshots in `crates/plancrawler-core/src/recovery.rs`; snapshots are keyed by project UUID, stored separately from the `.plan` file, written through a synced temporary file and atomic replacement, and limited to the five newest recovery files.

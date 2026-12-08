@@ -87,6 +87,8 @@ Each takeoff measurement and page markup also stores an independent `ObjectStyle
 
 A .plan file is a versioned JSON serialization of the project. Source PDF files remain external and are referenced by path. The current format starts at schema version 1. Future incompatible changes should use explicit migrations rather than silently reinterpret old coordinates or measurement kinds.
 
+When a project is opened, relative PDF references are resolved against the directory containing the project file. Missing references are identified in the Drawings panel and can be relinked to a replacement PDF. Relinking validates that PDFium can open the replacement and that its page count matches the stored drawing page count before changing the project reference, preserving page-indexed measurements and calibration. The repaired path is persisted only when the user saves the project.
+
 The desktop app also writes debounced recovery snapshots to the per-user application state directory (Windows: `%APPDATA%/PlanCrawler/recovery`; Linux: `$XDG_STATE_HOME/PlanCrawler/recovery` or `~/.local/state/PlanCrawler/recovery`; macOS: `~/Library/Application Support/PlanCrawler/recovery`). Snapshots are written atomically, kept separate from the primary `.plan` file, and limited to the five most recently modified recovery files. At startup, the app offers an explicit restore or discard action. Restoring loads the snapshot into memory and retains the original `.plan` path as metadata; it does not overwrite that file. A normal successful Save removes that project's recovery snapshot. Recovery data includes the project model and source PDF path references, not the PDF files themselves.
 
 ## PDF runtime

@@ -32,6 +32,8 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Import a multi-page PDF and switch between pages.
 - [ ] Confirm page rendering, thumbnails, zoom, fit-to-page, and drag pan.
 - [ ] Save a `.plan` file, close the application, reopen it, and confirm drawing references, takeoff items, geometry, calibration, and styles remain intact.
+- [ ] Verify orphan measurement/markup references and invalid geometry are rejected without overwriting an existing `.plan` file.
+- [ ] Verify unsupported older/future schema versions are rejected without modification.
 - [ ] Move a project file together with its PDFs and verify relative references resolve beside the project file.
 - [ ] Open a project with a missing PDF; verify the Drawings panel identifies the missing source and offers Relink PDF.
 - [ ] Relink to a PDF with the same page count; verify measurements/calibration remain mapped to the same pages and the repaired path persists after save/reopen.

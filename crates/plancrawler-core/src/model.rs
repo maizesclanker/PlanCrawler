@@ -348,6 +348,90 @@ pub struct ProjectScheduleRow {
 }
 
 impl Project {
+    /// Validate cross-references and numeric invariants before a project enters the UI.
+    pub fn validate(&self) -> Result<(), String> {
+        use std::collections::HashSet;
+        if self.name.trim().is_empty() { return Err("project name is empty".to_owned()); }
+        let drawing_ids: HashSet<_> = self.drawings.iter().map(|v| v.id).collect();
+        if drawing_ids.len() != self.drawings.len() { return Err("duplicate drawing IDs".to_owned()); }
+        let item_ids: HashSet<_> = self.takeoff_items.iter().map(|v| v.id).collect();
+        if item_ids.len() != self.takeoff_items.len() { return Err("duplicate takeoff item IDs".to_owned()); }
+        for drawing in &self.drawings {
+            if drawing.page_count == 0 || drawing.pages.len() != drawing.page_count {
+                return Err(format!("drawing '{}' has an invalid page list", drawing.title));
+            }
+            let mut indices = HashSet::new();
+            for page in &drawing.pages {
+                if page.page_index >= drawing.page_count || !indices.insert(page.page_index) {
+                    return Err(format!("drawing '{}' has an invalid or duplicate page index", drawing.title));
+                }
+                for d in [page.page_width_points, page.page_height_points].into_iter().flatten() {
+                    if !d.is_finite() || d <= 0.0 { return Err(format!("drawing '{}' has an invalid page dimension", drawing.title)); }
+                }
+                if let Some(scale) = page.scale {
+                    if [scale.reference_pixels, scale.real_distance_m, scale.meters_per_pixel_x(), scale.meters_per_pixel_y()]
+                        .iter().any(|v| !v.is_finite() || *v <= 0.0) {
+                        return Err(format!("drawing '{}' page {} has an invalid scale", drawing.title, page.page_index + 1));
+                    }
+                }
+            }
+        }
+        for item in &self.takeoff_items {
+            if !item.waste_percent.is_finite() || item.depth_m.is_some_and(|v| !v.is_finite() || v <= 0.0) {
+                return Err(format!("takeoff item '{}' has invalid numeric settings", item.name));
+            }
+        }
+        let mut measurement_ids = HashSet::new();
+        for m in &self.measurements {
+            if !measurement_ids.insert(m.id) { return Err("duplicate measurement IDs".to_owned()); }
+            let d = self.drawings.iter().find(|v| v.id == m.drawing_id).ok_or_else(|| format!("measurement {} references a missing drawing", m.id))?;
+            if d.page(m.page_index).is_none() { return Err(format!("measurement {} references a missing page", m.id)); }
+            let item = self.takeoff_items.iter().find(|v| v.id == m.takeoff_item_id).ok_or_else(|| format!("measurement {} references a missing takeoff item", m.id))?;
+            validate_measurement_geometry(&m.geometry, item.kind).map_err(|e| format!("measurement {}: {e}", m.id))?;
+            validate_style(&m.style).map_err(|e| format!("measurement {}: {e}", m.id))?;
+        }
+        let mut markup_ids = HashSet::new();
+        for m in &self.markups {
+            if !markup_ids.insert(m.id) { return Err("duplicate markup IDs".to_owned()); }
+            let d = self.drawings.iter().find(|v| v.id == m.drawing_id).ok_or_else(|| format!("markup {} references a missing drawing", m.id))?;
+            if d.page(m.page_index).is_none() { return Err(format!("markup {} references a missing page", m.id)); }
+            match &m.geometry {
+                PageMarkupGeometry::Pen { points } if points.is_empty() || points.iter().any(|p| !p.is_finite()) =>
+                    return Err(format!("markup {} has invalid pen coordinates", m.id)),
+                PageMarkupGeometry::RevisionCloud { bounds } if !bounds.min.is_finite() || !bounds.max.is_finite() || bounds.min.x > bounds.max.x || bounds.min.y > bounds.max.y =>
+                    return Err(format!("markup {} has invalid revision-cloud bounds", m.id)),
+                _ => {}
+            }
+            if !m.stroke_width.is_finite() || m.stroke_width <= 0.0 { return Err(format!("markup {} has invalid stroke width", m.id)); }
+            validate_style(&m.style).map_err(|e| format!("markup {}: {e}", m.id))?;
+        }
+        Ok(())
+    }
+}
+fn validate_style(s: &ObjectStyle) -> Result<(), &'static str> {
+    if !s.line_weight.is_finite() || s.line_weight <= 0.0 || s.line_opacity > 100 || s.fill_opacity > 100 { Err("invalid appearance settings") } else { Ok(()) }
+}
+fn validate_measurement_geometry(g: &MeasurementGeometry, kind: TakeoffKind) -> Result<(), &'static str> {
+    let finite = match g {
+        MeasurementGeometry::Line { start, end } => start.is_finite() && end.is_finite(),
+        MeasurementGeometry::Polyline { points } => points.len() >= 2 && points.iter().all(|p| p.is_finite()),
+        MeasurementGeometry::Polygon { points } => points.len() >= 3 && points.iter().all(|p| p.is_finite()),
+        MeasurementGeometry::Count { position } => position.is_finite(),
+    };
+    if !finite { return Err("invalid or non-finite geometry"); }
+    if !matches!((kind, g),
+        (TakeoffKind::Linear, MeasurementGeometry::Line { .. }) |
+        (TakeoffKind::Linear, MeasurementGeometry::Polyline { .. }) |
+        (TakeoffKind::Linear, MeasurementGeometry::Polygon { .. }) |
+        (TakeoffKind::Area, MeasurementGeometry::Polygon { .. }) |
+        (TakeoffKind::Count, MeasurementGeometry::Count { .. }) |
+        (TakeoffKind::Volume, MeasurementGeometry::Polygon { .. })) {
+        return Err("geometry does not match its takeoff item kind");
+    }
+    Ok(())
+}
+
+impl Project {
     pub fn new(name: impl Into<String>) -> Self {
         let now = Utc::now();
         Self {
@@ -460,6 +544,15 @@ impl Project {
 mod tests {
     use super::*;
     use crate::geometry::Point2D;
+
+    #[test]
+    fn valid_project_passes_integrity_validation() {
+        let mut p = Project::new("Valid");
+        let d = p.add_drawing(Drawing::new("Sheet".into(), "sheet.pdf".into(), 1));
+        let i = p.add_takeoff_item(TakeoffItem::new("Count", TakeoffKind::Count));
+        p.add_measurement(Measurement::new(d, 0, i, MeasurementGeometry::Count { position: Point2D::new(2.0, 3.0) }));
+        assert!(p.validate().is_ok());
+    }
 
     #[test]
     fn object_style_defaults_when_loading_legacy_objects() {

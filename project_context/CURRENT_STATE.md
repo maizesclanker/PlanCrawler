@@ -112,6 +112,13 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - The repaired source path becomes durable only after the user saves the project. Recovery restore applies the same relative-path resolution.
 - CI verification for this change is pending until the new commit's workflows complete.
 
+## Project integrity validation (2026-12-08)
+
+- Project loading now passes through a centralized schema-version gate. Current v1 is accepted unchanged; unknown older/future versions are rejected without rewrite. The dispatcher is the insertion point for explicit migrations when a new schema is defined.
+- Before a project enters the desktop UI, validation checks unique IDs, drawing/page relationships, measurement and markup references, geometry-kind compatibility, finite coordinates, positive finite scales/dimensions, and appearance settings.
+- Saving validates the in-memory project before creating a replacement file, so invalid state cannot overwrite a valid `.plan` file.
+- Automated coverage includes valid project acceptance, orphan references, missing/unsupported versions, and preservation of an existing file on failed validation.
+
 ## Known limitations / cautions
 
 - MVP status; see `docs/ROADMAP.md`.

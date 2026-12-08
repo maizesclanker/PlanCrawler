@@ -85,7 +85,7 @@ Each takeoff measurement and page markup also stores an independent `ObjectStyle
 
 ## Persistence
 
-A .plan file is a versioned JSON serialization of the project. Source PDF files remain external and are referenced by path. The current format starts at schema version 1. Future incompatible changes should use explicit migrations rather than silently reinterpret old coordinates or measurement kinds.
+A `.plan` file is a versioned JSON serialization of the project. Source PDFs remain external and are referenced by path. The current format is schema version 1. Loading passes through a centralized schema gate; current v1 documents are accepted unchanged and unknown older/future versions are rejected without rewriting. When the format advances, add explicit version-to-version migration functions rather than silently reinterpreting coordinates or measurement kinds. Before loading into the UI or saving, integrity validation checks unique IDs, drawing/page relationships, measurement and markup references, geometry-kind compatibility, finite coordinates, positive finite scales/page dimensions, and appearance settings. Saving validates before writing a temporary replacement, preserving the previous `.plan` file if in-memory state is invalid.
 
 When a project is opened, relative PDF references are resolved against the directory containing the project file. Missing references are identified in the Drawings panel and can be relinked to a replacement PDF. Relinking validates that PDFium can open the replacement and that its page count matches the stored drawing page count before changing the project reference, preserving page-indexed measurements and calibration. The repaired path is persisted only when the user saves the project.
 

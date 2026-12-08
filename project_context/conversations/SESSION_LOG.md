@@ -2,6 +2,14 @@
 
 Append new entries at the top. Do not delete or rewrite older entries; add a correction entry if needed.
 
+## 2026-12-08 — Project schema and integrity safeguards
+
+- Added a centralized schema-version gate to project loading. Current v1 documents pass unchanged; unsupported older/future versions are rejected rather than guessed at or rewritten. Explicit transition functions will be added when a new schema is defined.
+- Added project integrity validation for unique IDs, drawing page lists/indices, measurement and markup references, geometry-kind compatibility, finite geometry, valid scale/page dimensions, and style values.
+- Both load and save validate project integrity. Save validation occurs before temporary-file creation/replacement, protecting existing `.plan` files from invalid in-memory state.
+- Added tests for valid projects, orphan references, missing/unsupported schema versions, and preservation of an existing file when validation fails.
+- Updated architecture, changelog, regression plan, backlog, and current-state handoff notes. CI results will be appended after verification.
+
 ## 2026-12-08 — Drawing source repair and portability
 
 - User approved continuing with persistence hardening after the autosave/recovery milestone.

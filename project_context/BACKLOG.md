@@ -20,7 +20,8 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
 - [x] Resolve relative drawing-PDF paths against the project directory and add a validated Relink PDF workflow for missing sources.
 - [ ] Add configurable autosave intervals, user-visible recovery settings, and richer recovery diagnostics.
-- [ ] Add explicit project schema migration infrastructure before introducing schema version 2; retain strict rejection of unknown future versions.
+- [x] Add an explicit schema-version gate and validate project references, geometry, scale values, and appearance data before loading or saving.
+- [ ] Add version-to-version migration functions when the schema next changes; no speculative rewrite of current v1 data.
 
 ## Maintenance cleanup
 - [ ] Remove the unused workspace `tokio` dependency and unused `authors` workspace field, or wire them into package manifests if they are intended to be used; CI currently reports these as non-fatal Cargo warnings.

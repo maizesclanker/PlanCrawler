@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Centralized project schema-version gate and integrity validation before load/save, rejecting invalid references, geometry, scales, and style data without overwriting valid project files.
 - Drawing-source repair: resolve relative PDF references beside a moved project file and relink missing PDFs after validating the replacement page count.
 - Debounced recovery snapshots stored separately from `.plan` files, with atomic writes, five-snapshot retention, and an explicit startup restore/discard prompt. Restoring never overwrites the primary project file.
 - Automated tests for recovery restoration, primary-file preservation, corrupt and unsupported project data, failed writes, and snapshot retention.

@@ -6,7 +6,7 @@ _Last verified: 2026-12-08_
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified HEAD: `b0729eb0e5dfea1adc7654e678a07b662140a9e6` (`Archive recovery implementation and CI verification`).
+- Latest verified HEAD: `bbd480e83fd9ae298fc0fd33f50963c9deb1432f` (`Archive recovery implementation and CI verification`).
 - Latest application code commit: `960025ffc5bc2d7054e3397b263122559633b9d2` (`Fix recovery prompt egui identifier`); includes the autosave/recovery implementation.
 - Workspace version: `0.1.0`
 - License: MIT.

@@ -92,7 +92,7 @@ The Debian 13-compatible x86_64 package and Windows x64 portable package both bu
 
 A detailed manual test matrix is maintained in [REGRESSION_TEST_PLAN.md](../docs/REGRESSION_TEST_PLAN.md). Source and automated-test review found coverage for geometry calculations, anisotropic calibration, scale/zoom independence, arc midpoint tessellation, snapping, imperial conversion, hit testing, vector-point editing, markup editing, CSV escaping, project serialization defaults, and headless dock/float/tab interactions.
 
-The automated suite does not exercise all production menu and preference interactions, actual PDF rendering on a user machine, or native OS window-manager behavior. The Arrow cursor, crosshair settings, View toolbar visibility, arc edge cases, and full Debian package runtime still require manual verification on the target desktop.
+The automated suite does not exercise all production menu and preference interactions, actual PDF rendering on a user machine, or native OS window-manager behavior. The Arrow cursor, crosshair settings, View toolbar visibility, arc edge cases, and full Debian package runtime still require manual verification on the target desktop. The user currently does not have access to their Debian machine, so these checks are explicitly deferred; development should continue using automated CI and code-level tests in the meantime.
 
 The Rust CI log also contains two non-fatal Cargo manifest warnings: unused workspace dependency `tokio` and unused workspace package field `authors`. They do not fail the quality checks. GitHub Actions also emitted a Node.js 20 deprecation notice for existing actions; it did not affect the run.
 

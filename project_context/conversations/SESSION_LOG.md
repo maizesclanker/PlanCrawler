@@ -2,6 +2,14 @@
 
 Append new entries at the top. Do not delete or rewrite older entries; add a correction entry if needed.
 
+## 2026-12-08 — Debian desktop testing deferred
+
+- User asked to skip Debian desktop testing because they do not currently have access to that machine.
+- Agreed not to block development or repeatedly request manual testing until access returns.
+- The manual checklist remains in `docs/REGRESSION_TEST_PLAN.md`; its desktop-only items are deferred, not passed or failed.
+- Verified all three workflows on documentation commit `ae053fb64dfd4b573602f288938e3ce4411cfd2e`: Rust CI, Debian packaging, and Windows packaging all succeeded.
+- Next work can proceed with automated regression coverage and reliability features, beginning with safe autosave/recovery snapshots and persistence-failure tests. Any recovery system must never silently overwrite the primary `.plan` file.
+
 ## 2026-12-08 — CI verification and regression audit
 
 - User approved proceeding with CI verification and regression testing.

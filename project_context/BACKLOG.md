@@ -7,13 +7,17 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 ## Immediate follow-up / verification
 
 - [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1`; Rust CI reports 40 tests passed, formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--audit-baseline-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).
-- [ ] Manually exercise the Arrow option and other cursor selections in Preferences on Debian 13; the fix passed CI but has not been explicitly confirmed by the user after this change.
-- [ ] Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
-- [ ] Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.
-- [ ] Confirm arc midpoint behavior with user on real drawings; inspect closure behavior for areas/perimeters.
-- [ ] Test View toolbar visibility combinations and ensure hidden controls remain accessible through menus/keyboard shortcuts.
-- [ ] Test imperial defaults for new projects, calibration distance entry, and all length/area/volume displays; confirm existing project compatibility.
-- [ ] Run packaged Debian 13 build on user's target machine after the latest commit; user previously confirmed an earlier Debian package worked.
+- [ ] **Deferred — user currently has no access to Debian machine:** Manually exercise the Arrow option and other cursor selections in Preferences on Debian 13.
+- [ ] **Deferred — Debian desktop access unavailable:** Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
+- [ ] **Deferred — Debian desktop access unavailable:** Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.
+- [ ] **Deferred — requires desktop access and a sample drawing:** Confirm arc midpoint behavior on real drawings; inspect closure behavior for areas/perimeters.
+- [ ] **Deferred — Debian desktop access unavailable:** Test View toolbar visibility combinations and ensure hidden controls remain accessible through menus/keyboard shortcuts.
+- [ ] **Deferred — Debian desktop access unavailable:** Test imperial defaults for new projects, calibration distance entry, and all length/area/volume displays; confirm existing project compatibility.
+- [ ] **Deferred — user currently has no access to Debian machine:** Run packaged Debian 13 build on the target machine. CI packaging has passed, but local runtime verification remains unperformed.
+
+## Next implementation work (not blocked by desktop access)
+- [ ] Design and implement automatic project recovery snapshots with a clear recovery/restore workflow, safe writes, retention limits, and tests. Do not overwrite the user's saved `.plan` file automatically.
+- [ ] Add automated persistence tests for interrupted/failed writes and unsupported/corrupt project files.
 
 ## Maintenance cleanup
 - [ ] Remove the unused workspace `tokio` dependency and unused `authors` workspace field, or wire them into package manifests if they are intended to be used; CI currently reports these as non-fatal Cargo warnings.

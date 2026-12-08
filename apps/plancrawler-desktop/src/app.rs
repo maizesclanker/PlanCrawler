@@ -1855,7 +1855,7 @@ impl PlanCrawlerApp {
             let mut restore = false;
             let mut discard = false;
             egui::Window::new("Project recovery available")
-                .id(egui::Id::new("project_recovery_prompt"))
+                .id(egui::Id::unique("project_recovery_prompt"))
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)

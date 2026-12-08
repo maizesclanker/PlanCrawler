@@ -6,7 +6,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Immediate follow-up / verification
 
-- [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1`; Rust CI reports 40 tests passed, formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--audit-baseline-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).
+- [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `960025ffc5bc2d7054e3397b263122559633b9d2`; Rust CI reports 49 tests passed (4 AI, 25 core, 20 desktop), formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--recovery-milestone-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).
 - [ ] **Deferred — user currently has no access to Debian machine:** Manually exercise the Arrow option and other cursor selections in Preferences on Debian 13.
 - [ ] **Deferred — Debian desktop access unavailable:** Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
 - [ ] **Deferred — Debian desktop access unavailable:** Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.

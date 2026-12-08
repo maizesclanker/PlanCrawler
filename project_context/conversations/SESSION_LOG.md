@@ -8,7 +8,7 @@ Append new entries at the top. Do not delete or rewrite older entries; add a cor
 - Integrated a 2-second quiet-period autosave into the desktop app. Storage uses the platform user state/application-data directory; unsaved projects are also eligible.
 - Added startup Restore/Discard prompt. Restore loads the snapshot into memory and preserves the original `.plan` path as metadata; it never overwrites the saved project. A normal successful Save removes that project's recovery file.
 - Added core tests for recovery round-trip, primary `.plan` preservation, corrupt and unsupported recovery/project files, failed writes, newest-first listing, and five-file retention.
-- Desktop manual verification remains deferred because the user currently lacks access to the Debian machine. CI is required to verify formatting, tests, Clippy, and both package workflows before considering this complete.
+- Implementation was committed to `main` across `4ad78351de870b2b54d8e871757bae5c7a52ce05`, `535b65790c91b78f06ac7b86b680a79198890405`, `de6f78d8e697b05ec93ac691673289581c477ce9`, `d778324d2faa2f1cc920e3c2319178d9701f9e03`, and final verified commit `960025ffc5bc2d7054e3397b263122559633b9d2`. Intermediate CI attempts caught formatting and a deprecated egui identifier; both were corrected before the final run.\n- Final Rust CI run `48168425066` passed formatting, all tests, and Clippy. Test totals: 49 passed, 0 failed (4 AI, 25 core, 20 desktop).\n- Final Debian package run `48168425021` and Windows package run `48168425080` both built and uploaded successfully.\n- Desktop manual verification remains deferred because the user currently lacks access to the Debian machine; no user-side testing was requested.
 
 ## 2026-12-08 — Debian desktop testing deferred
 

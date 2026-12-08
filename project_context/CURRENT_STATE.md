@@ -6,8 +6,8 @@ _Last verified: 2026-12-08_
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Audit baseline HEAD: `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1` (the archive-only commit present when this verification began).
-- Latest application code commit: `7c0e45310cdfdf097f9c753856d5b565fb408755` (`Resolve Clippy warnings in panel and arc preview code`); the later `11b6b5a` commit added project-context documentation only.
+- Latest verified HEAD: `960025ffc5bc2d7054e3397b263122559633b9d2` (`Fix recovery prompt egui identifier`).
+- Latest application code commit: `960025ffc5bc2d7054e3397b263122559633b9d2` (`Fix recovery prompt egui identifier`); includes the autosave/recovery implementation.
 - Workspace version: `0.1.0`
 - License: MIT.
 - Rust workspace edition: 2024; declared minimum Rust: 1.95.
@@ -76,18 +76,17 @@ User requested:
 
 Implemented on `main`. Arc preview is expanded into curve segments, and arc input state is reset when pending geometry is cleared. Exact arc endpoints are retained during tessellation.
 
-## Latest CI verification — audit baseline 2026-12-08
+## Latest CI verification — recovery milestone 2026-12-08
 
-All three GitHub Actions workflows completed successfully on commit `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1`:
+All three GitHub Actions workflows completed successfully on commit `960025ffc5bc2d7054e3397b263122559633b9d2`:
 
-- Rust CI: https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139471 — success.
-- Debian Linux package: https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139531 — success.
-- Windows package: https://github.com/maizesclanker/PlanCrawler/actions/runs/47591139537 — success.
+- Rust CI: https://github.com/maizesclanker/PlanCrawler/actions/runs/48168425066 — success.
+- Debian Linux package: https://github.com/maizesclanker/PlanCrawler/actions/runs/48168425021 — success.
+- Windows package: https://github.com/maizesclanker/PlanCrawler/actions/runs/48168425080 — success.
 
-The Rust CI job ran `cargo fmt --all --check`, `cargo test --workspace --all-targets`, and `cargo clippy --workspace --all-targets -- -D warnings`. All passed. The test log reports 40 tests passed, 0 failed: 4 AI, 16 core, and 20 desktop (including five headless panel UI tests).
+Rust CI passed `cargo fmt --all --check`, `cargo test --workspace --all-targets`, and `cargo clippy --workspace --all-targets -- -D warnings`. The test log reports 49 tests passed, 0 failed: 4 AI, 25 core, and 20 desktop.
 
-The Debian 13-compatible x86_64 package and Windows x64 portable package both built and uploaded successfully for this commit. This confirms CI packaging, not manual runtime behavior on a user's desktop.
-
+The Debian 13-compatible x86_64 package and Windows x64 portable package both built and uploaded successfully for this commit. This confirms CI packaging, not manual runtime behavior on a user's desktop. Debian desktop-only manual checks remain deferred because the user currently has no access to that machine.
 ## Regression audit
 
 A detailed manual test matrix is maintained in [REGRESSION_TEST_PLAN.md](../docs/REGRESSION_TEST_PLAN.md). Source and automated-test review found coverage for geometry calculations, anisotropic calibration, scale/zoom independence, arc midpoint tessellation, snapping, imperial conversion, hit testing, vector-point editing, markup editing, CSV escaping, project serialization defaults, and headless dock/float/tab interactions.

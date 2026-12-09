@@ -325,6 +325,6 @@ mod inventory_tests {
         let inventory = PdfPageObjectInventory::default();
         assert!(inventory.is_empty());
         assert_eq!(inventory.len(), 0);
-        assert!(!inventory.requires_page_fallback());
+        assert!(!inventory.contains_complex_objects());
     }
 }

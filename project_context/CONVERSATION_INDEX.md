@@ -32,3 +32,5 @@ For each future PlanCrawler conversation:
 | 2026-12-09 | PDFium ordered page-object inventory extraction milestone | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 
 - 2026-12-09 — Stable logical PDF page coordinates and separation from render bitmap dimensions are recorded in `SESSION_LOG.md` and `CURRENT_STATE.md`.
+
+- 2026-12-09 — Renderer coordinate separation and render-cache consistency follow-up are tracked in `SESSION_LOG.md`, `CURRENT_STATE.md`, and `BACKLOG.md`.

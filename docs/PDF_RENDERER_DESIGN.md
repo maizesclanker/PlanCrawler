@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory is integrated; logical/render coordinate separation is in place; zoom-aware rendering and snap-geometry extraction remain in progress._
+_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory is integrated; logical/render coordinate separation is implemented; zoom-aware rendering and snap-geometry extraction remain in progress._
 
 ## Objective
 
@@ -13,6 +13,10 @@ Keep page-object extraction as a separate pipeline for cursor snapping and geome
 ## Coordinate-space compatibility
 
 Takeoff geometry and calibration use a stable logical page coordinate extent, not the bitmap's pixel dimensions. `TextureCache` now keeps `logical_size` separate from `render_size`; the initial values intentionally match the legacy PDFium render dimensions so existing `.plan` coordinates and calibration remain unchanged. Future high-resolution renders must be stretched over the same logical page rectangle and must never feed their pixel dimensions into calibration, pointer mapping, or overlay geometry. A regression test covers the expected mapping invariance when the render bitmap resolution changes.
+
+## Coordinate-space compatibility
+
+Takeoff geometry and calibration use a stable logical page coordinate extent, not the bitmap's pixel dimensions. `TextureCache` keeps `logical_size` separate from `render_size`; the initial values intentionally match the legacy PDFium render dimensions so existing `.plan` coordinates and calibration remain unchanged. Future high-resolution renders must change only `render_size`; they must never feed bitmap dimensions into calibration, pointer mapping, or overlay geometry. A regression test covers page/screen mapping invariance when bitmap resolution changes. A debug assertion verifies that the cached render dimensions match the uploaded texture.
 
 ## Existing behavior and constraints
 

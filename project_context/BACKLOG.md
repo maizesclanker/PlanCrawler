@@ -61,7 +61,8 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 ## PDF renderer progress
 
 - [x] Capture an owned, ordered PDFium page-object inventory (path/text/image/shading/XObject form/unsupported) alongside the existing reference render; commit pending CI.
-- [ ] Replace the fixed 1,600 x 2,200 page preview with PDFium re-rendering at viewport/zoom resolution; keep logical takeoff coordinates independent of output pixel dimensions.
+- [x] Separate stable logical page coordinates from bitmap render dimensions; add regression coverage so changing render resolution cannot change takeoff/calibration mapping. Implemented on `fcbf829` / formatting correction `af32628`; CI verification follow-up in progress.
+- [ ] Replace the fixed 1,600 x 2,200 page preview with PDFium re-rendering at viewport/zoom resolution, changing only bitmap dimensions while preserving the logical page extent.
 - [ ] Investigate clipped PDFium page rendering and implement bounded viewport-tile caching for large plan sheets.
 - [ ] Build snap candidates from ordered PDF paths, text geometry, and image bounds; record unsupported/nested object coverage without affecting PDF display fidelity.
 - [ ] Validate high-zoom sharpness, crop/rotation, tile seams, memory bounds, and unchanged takeoff alignment.

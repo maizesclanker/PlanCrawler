@@ -75,3 +75,10 @@
 
 - CI for `fcbf82907279db9a1964b68384d041442b1db22c` stopped at `cargo fmt --all --check`; the only reported difference was rustfmt's preferred line wrapping for the Y-axis scale calculation after renaming the coordinate variable.
 - Applied the exact rustfmt layout. Test and Clippy steps were skipped in that run; Windows and Debian package builds were still in progress at the time of this correction.
+
+
+## 2026-12-09 — Render cache consistency and documentation verification
+
+- Reviewed the current `main` documentation files: `docs/PDF_RENDERER_DESIGN.md`, `project_context/CURRENT_STATE.md`, `project_context/BACKLOG.md`, `project_context/conversations/SESSION_LOG.md`, `project_context/CONVERSATION_INDEX.md`, and `CHANGELOG.md` contain the renderer architecture and coordinate-separation work. Updated the backlog to mark logical/render coordinate separation complete and retain zoom-aware rendering, tiling, and snapping as pending.
+- CI for `af32628976814e380d6ee45d3266f2777874b350`: Windows and Debian 13 package workflows passed; formatting and tests passed; Clippy failed because the local `render_size` was read but not yet used. Added a debug assertion that the cached render dimensions equal the uploaded texture dimensions; rerun CI pending.
+- Current renderer still uses the legacy render resolution. Zoom-aware PDFium re-rendering and viewport tiles are not implemented. Original PDF remains the source of truth; logical coordinates remain unchanged.

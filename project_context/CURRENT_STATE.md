@@ -1,6 +1,6 @@
 # Current project state
 
-_Last verified: 2026-12-09 — latest main commit `de712edd`; Windows and Debian package builds and 29 Rust tests passed; Clippy identified one unused helper subsequently removed in the current follow-up.
+_Last verified: 2026-12-09 — `af32628` builds for Windows and Debian 13; formatting and tests pass. Clippy currently fails on one unused render-dimension local, being fixed in the next commit.
 
 ## Repository
 
@@ -16,9 +16,9 @@ _Last verified: 2026-12-09 — latest main commit `de712edd`; Windows and Debian
 ## PDF renderer progress (2026-12-09)
 
 - Original PDF remains the authoritative display source; PDFium renders it. PlanCrawler does not manually repaint the PDF's paths, glyphs, hatches, images, masks, or transparency.
-- `TextureCache` now separates `logical_size` (stable takeoff/calibration coordinate extent) from `render_size` (actual bitmap dimensions). They currently start equal to preserve the legacy 1,600 px / 2,200 px capped render mapping. Higher-resolution rendering must only change `render_size`; it must not alter `.plan` coordinates or calibration.
-- Added a regression test demonstrating that a higher-resolution render preserves page-to-screen mapping. The zoom-aware renderer is not yet active.
-- Latest CI on `de712edd`: 29 tests passed, formatting passed, Windows package passed, Debian 13 package passed; Clippy failed only because the obsolete `render_pdf_page` wrapper was unused. The wrapper is removed in the follow-up commit; the first formatting check found one line-wrap difference, corrected in the next commit.
+- `TextureCache` separates `logical_size` (stable takeoff/calibration coordinate extent) from `render_size` (actual bitmap dimensions). They currently start equal to preserve the legacy capped render mapping. Future higher-resolution rendering must change only `render_size`; `.plan` coordinates and calibration must not change.
+- Added a coordinate-mapping regression test and a debug assertion that cached render dimensions match the uploaded texture. The zoom-aware renderer is not active yet.
+- CI for `af32628`: Windows and Debian 13 packages passed; formatting and all tests passed; Clippy failed on one unused local binding for `render_size`. The next commit uses that value to assert texture/cache consistency and reruns CI.
 
 ## Product purpose
 

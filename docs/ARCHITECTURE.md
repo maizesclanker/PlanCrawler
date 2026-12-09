@@ -110,3 +110,12 @@ The core `bundle` module exports a project into a new `.planbundle` directory. T
 The manifest is versioned independently from the project schema and records drawing UUID, relative asset path, page count, and byte size. Import validates the manifest against the project, requires the exact expected UUID-derived asset path, rejects symlinks and unsafe paths, verifies every referenced file and byte size, and copies the complete bundle into a new destination named from the project. Existing destinations are rejected; failed copies are cleaned up. The desktop UI then resolves the imported relative PDF paths beside the imported `.plan`.
 
 The bundle is a directory format, not a ZIP archive. It is directly inspectable and avoids archive extraction behavior such as ZIP-slip entry handling. File-size validation detects truncation or unexpected content length but is not a cryptographic authenticity check.
+
+
+## Planned vector PDF renderer
+
+The current desktop canvas is not vector-native: it rasterizes each PDF page to a fixed 1,600-pixel-wide bitmap and uploads that bitmap as an egui texture. Increasing the bitmap size or rendering tiles at higher DPI can improve sharpness, but neither meets the requirement for full-resolution vector display.
+
+The next renderer should keep the PDF as the source of truth and retain PDF page-space coordinates independently of view zoom and pan. It must render vector paths and text at display scale, preserve embedded raster images as image objects, and account for transforms, clipping, fills/strokes, transparency, and page rotation/crop boxes. Unsupported or complex PDF features must not silently disappear; the implementation should retain a fidelity-preserving fallback for those cases while the vector coverage grows.
+
+Expose a page-object geometry/index layer separately from painting. That layer will later supply cursor-snap candidates (path endpoints, segment intersections, curve extrema/control geometry where appropriate, and text/image bounds) without coupling snapping to its screen-space output. The current bitmap renderer remains in place until a replacement passes visual-fidelity, coordinate-mapping, zoom, and performance tests.

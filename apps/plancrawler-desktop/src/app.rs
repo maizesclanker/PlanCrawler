@@ -2631,15 +2631,32 @@ impl PlanCrawlerApp {
                         &mut self.show_orthogonal_crosshairs,
                         "Show orthogonal crosshairs",
                     );
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Crosshair color");
-                        let mut color = Color32::from_rgb(
-                            self.crosshair_color[0],
-                            self.crosshair_color[1],
-                            self.crosshair_color[2],
-                        );
-                        if ui.color_edit_button_srgba(&mut color).changed() {
-                            self.crosshair_color = [color.r(), color.g(), color.b()];
+                        // Keep this selector inline: egui's color-edit popup is nested inside
+                        // the Preferences menu and dismisses the parent menu on Windows.
+                        for (label, rgb) in [
+                            ("White", [255, 255, 255]),
+                            ("Black", [20, 20, 20]),
+                            ("Red", [235, 55, 55]),
+                            ("Orange", [245, 145, 35]),
+                            ("Yellow", [245, 220, 55]),
+                            ("Green", [45, 190, 95]),
+                            ("Cyan", [45, 195, 220]),
+                            ("Blue", [55, 115, 235]),
+                            ("Purple", [165, 90, 210]),
+                        ] {
+                            let selected = self.crosshair_color == rgb;
+                            let button = egui::Button::new(" ")
+                                .min_size(Vec2::splat(18.0))
+                                .fill(Color32::from_rgb(rgb[0], rgb[1], rgb[2]))
+                                .stroke(Stroke::new(
+                                    if selected { 2.0 } else { 1.0 },
+                                    if selected { Color32::WHITE } else { Color32::GRAY },
+                                ));
+                            if ui.add(button).on_hover_text(label).clicked() {
+                                self.crosshair_color = rgb;
+                            }
                         }
                     });
                     ui.add(

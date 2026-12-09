@@ -146,3 +146,11 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 ## Authorship
 
 - Project authorship declaration requested by the owner: **100% clanker-coded**. Product requirements and direction are supplied by the human owner; implementation and project documentation are authored by ChatGPT (the clanker).
+
+
+## Current user feedback — 2026-12-09
+
+- User's manual test environment is Windows (not Debian); do not mark Debian as manually tested.
+- The Preferences crosshair color edit button dismisses the Preferences menu instead of allowing selection. The menu nests egui's color-picker popup; the fix replaces it with an inline palette of direct color buttons.
+- User requested true full-resolution vector PDF display followed by cursor snapping to PDF vector points. Current renderer is confirmed to be raster-only: the page render function fixes target width at 1,600 pixels and the UI uploads the result as an egui texture.
+- Vector-native rendering is an architectural feature, not a resolution bump. Required design: page-space object model, vector path/text rendering, image-object support, transforms/clipping/transparency, fidelity fallback for unsupported PDF features, and a separate geometry index reusable by snapping. It is not implemented in this UI-fix commit.

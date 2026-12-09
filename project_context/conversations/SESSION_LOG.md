@@ -6,3 +6,12 @@
 - Existing behavior remains the default (enabled, 2 seconds); disabling autosave does not remove existing recovery snapshots or suppress startup restore/discard.
 - Added core tests for missing-file defaults, settings round-trip, invalid interval rejection, and preserving existing settings on invalid writes.
 - Updated project context docs. Await CI results for this feature commit before claiming test/build success.
+
+## 2026-12-09 — Windows feedback: crosshair control and vector PDF rendering
+
+- User clarified that the manual test was performed on Windows, not Debian.
+- Inspected app.rs: Preferences is an egui menu_button; the crosshair color control used color_edit_button_srgba(), which opens a nested popup and causes the parent Preferences menu to close on Windows.
+- Replaced the nested popup with an inline nine-color palette. Each color is selected directly in the Preferences menu and the active color is visibly outlined.
+- Confirmed the current PDF path is raster-only: PDFium renders each page at a fixed 1,600-pixel target width, then the app uploads the bitmap as an egui texture. This is not full-resolution vector display.
+- Recorded a vector-native renderer as the next architectural priority. It must preserve page-space PDF object geometry and render paths/text at display scale, retain embedded images, handle transforms/clipping/transparency, and expose geometry independently for subsequent cursor snapping. A higher-DPI bitmap/tile cache is explicitly not considered a vector-rendering implementation.
+- Commit: pending; CI and Windows package validation pending.

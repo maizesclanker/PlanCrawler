@@ -1,4 +1,5 @@
 //! Owned, page-space data model for the vector PDF renderer.
+#![allow(dead_code)] // Types are introduced ahead of the PDFium extractor and viewport painter.
 //!
 //! PDFium handles are deliberately not stored here. Extraction converts borrowed
 //! PDFium objects into these owned values so the viewport painter and future snap

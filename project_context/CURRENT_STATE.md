@@ -186,3 +186,13 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - Added the first live PDFium extraction-stage artifact: an owned ordered inventory of page object categories (path, text, image, shading, XObject form, unsupported), captured from `PdfPage::objects()` while the page is loaded. The reference bitmap is still rendered from the same open page and remains the canvas display.
 - Inventory preserves source paint order, counts categories, and flags shading/forms/unsupported objects as requiring the current whole-page fidelity fallback. This is not vector rendering; it establishes a verified extraction boundary without dropping content or changing takeoff coordinates.
 - Exact pinned crate APIs were checked against `pdfium-render 0.9.6` documentation: `PdfPageObjectsCommon::len/get`, `PdfPageObject::object_type`, and `PdfPageObjectType` categories. Glyph-to-font-outline mapping and path segment transformation still need dedicated extraction work.
+
+
+## PDF display architecture decision — 2026-12-09
+
+- The original PDF remains the authoritative drawing source. PlanCrawler should not recreate the full PDF appearance as egui vector shapes.
+- PDFium's page renderer will be asked to render the original PDF at the resolution required by the current viewport/zoom. This still produces a bitmap texture for display, but it is freshly rendered from the PDF's vector instructions rather than magnifying the fixed 1,600-pixel preview.
+- For large sheets, implement viewport tile rendering and cache tiles by drawing/page/source version/zoom bucket/tile coordinates, after verifying the pinned PDFium API supports clipped rendering reliably.
+- Keep PDFium page-object inspection as a separate snap-geometry pipeline. Snapping data must not be used to reconstruct the visual page.
+- Existing takeoff coordinates and .plan schema remain unchanged. A separate logical page coordinate extent is required so changing render resolution cannot change measurement locations or calibration.
+- Latest main baseline before this decision: `29678c30b29a7f27d548243e2db73ccb235a04b4`. Rust CI on that commit failed only at rustfmt due to one extra blank line in `pdf_vector.rs`; Windows and Debian packaging succeeded. Tests and Clippy were skipped.

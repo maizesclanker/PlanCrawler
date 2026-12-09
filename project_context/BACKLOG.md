@@ -16,7 +16,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.
 
 ## Next implementation work (not blocked by desktop access)
-- [ ] **Vector PDF renderer (highest priority):** implement PDFium page-object extraction and the vector painter per [PDF_RENDERER_DESIGN.md](../docs/PDF_RENDERER_DESIGN.md). [x] Owned page-space primitives, reversible PDF-points/logical-page mapping, and adaptive cubic tessellation are in `apps/plancrawler-desktop/src/pdf_vector.rs`; unit tests added, CI pending. Extract ordered path and glyph outlines in PDF page space, preserve embedded images as raster resources, and use explicit page-level fallback for unsupported PDF features. Keep existing .plan measurement coordinates unchanged. Do not ship incomplete vector coverage as the default until visual fidelity and fallback tests pass.
+- [ ] **PDF display and vector snapping (highest priority):** keep the original PDF as the authoritative source and have PDFium re-render it at viewport/zoom resolution; add viewport tiles for large sheets after verifying clipped-render support. Do not manually redraw PDF paths, glyphs, images, or effects in egui. Separately extract supported page-object geometry into a snap index. [x] Ordered page-object inventory and page-space coordinate foundation exist in `apps/plancrawler-desktop/src/pdf_vector.rs`; zoom-aware rendering and snap candidates are not yet implemented. Preserve the existing .plan coordinate model by separating logical page dimensions from render pixel dimensions.
 - [ ] Build the snap-ready geometry index from the same page scene after the vector renderer is validated; add endpoint, segment, curve, glyph, and image-bound snap candidates with screen-scale-aware tolerance.
 - [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
 - [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
@@ -58,7 +58,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 ## PDF renderer progress
 
 - [x] Capture an owned, ordered PDFium page-object inventory (path/text/image/shading/XObject form/unsupported) alongside the existing reference render; commit pending CI.
-- [ ] Extract transformed path segments, paint attributes, clipping, and alpha into the owned scene.
-- [ ] Resolve exact text glyph identity and extract true embedded/substituted font outlines without approximating with unrelated fonts.
-- [ ] Preserve image resources and unsupported-feature page fallback; implement hybrid painter only when fidelity coverage is proven.
-- [ ] Add page-scene caching and zoom-dependent tessellation; validate high-zoom visual fidelity and existing measurement alignment.
+- [ ] Replace the fixed 1,600 x 2,200 page preview with PDFium re-rendering at viewport/zoom resolution; keep logical takeoff coordinates independent of output pixel dimensions.
+- [ ] Investigate clipped PDFium page rendering and implement bounded viewport-tile caching for large plan sheets.
+- [ ] Build snap candidates from ordered PDF paths, text geometry, and image bounds; record unsupported/nested object coverage without affecting PDF display fidelity.
+- [ ] Validate high-zoom sharpness, crop/rotation, tile seams, memory bounds, and unchanged takeoff alignment.

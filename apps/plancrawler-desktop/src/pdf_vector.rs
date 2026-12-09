@@ -226,7 +226,6 @@ mod tests {
     }
 }
 
-
 /// PDFium page-object categories in their original paint order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PdfPageObjectKind {
@@ -266,9 +265,9 @@ impl PdfPageObjectInventory {
             .count()
     }
 
-    /// Until the renderer handles shadings, nested forms, and unknown objects,
-    /// any page containing one of them must retain the PDFium bitmap fallback.
-    pub(crate) fn requires_page_fallback(&self) -> bool {
+    /// Flags content that needs special attention when building a snap index.
+    /// PDFium itself remains responsible for rendering the complete original page.
+    pub(crate) fn contains_complex_objects(&self) -> bool {
         self.count(PdfPageObjectKind::Shading) > 0
             || self.count(PdfPageObjectKind::XObjectForm) > 0
             || self.count(PdfPageObjectKind::Unsupported) > 0
@@ -306,18 +305,18 @@ mod inventory_tests {
         assert_eq!(inventory.count(PdfPageObjectKind::Path), 2);
         assert_eq!(inventory.count(PdfPageObjectKind::Text), 1);
         assert_eq!(inventory.count(PdfPageObjectKind::Image), 1);
-        assert!(!inventory.requires_page_fallback());
+        assert!(!inventory.contains_complex_objects());
     }
 
     #[test]
-    fn inventory_requires_fallback_for_unimplemented_page_object_categories() {
+    fn inventory_flags_complex_page_object_categories() {
         for kind in [
             PdfPageObjectKind::Shading,
             PdfPageObjectKind::XObjectForm,
             PdfPageObjectKind::Unsupported,
         ] {
             let inventory = PdfPageObjectInventory::from_ordered_objects(vec![kind]);
-            assert!(inventory.requires_page_fallback());
+            assert!(inventory.contains_complex_objects());
         }
     }
 

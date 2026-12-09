@@ -50,3 +50,13 @@
 - Implemented a real PDFium page-object inventory in the desktop renderer path. Each page load now walks `page.objects()` by index and captures each object's kind in source order, then renders the existing PDFium bitmap from that same page. The inventory is owned and survives the PDFium page borrow.
 - Added pure unit tests for paint-order retention, per-kind counts, empty pages, and fallback classification. Shading, nested XObject forms, and unsupported objects are explicitly marked as requiring page-level fallback. The UI status explicitly notes that raster display remains active.
 - No vector path geometry, text outlines, or viewport vector painting are integrated yet. No snap behavior or `.plan` coordinate changes were introduced. CI for this inventory commit is pending.
+
+
+## 2026-12-09 — PDF source rendering architecture refinement
+
+- User suggested referencing the existing PDF rather than manually redrawing it. Adopted this as the preferred architecture.
+- Decision: PDFium remains the PDF interpreter and display renderer. PlanCrawler requests fresh renders of the original PDF at the resolution needed by the current viewport/zoom. Although PDFium returns a bitmap texture for the GPU, vector source instructions are re-rendered at the new resolution; the application does not enlarge its fixed 1,600-pixel preview.
+- Large-sheet optimization: investigate clipped page rendering and viewport tiles with bounded caching. Do not assume the pinned PDFium API supports a clip rectangle until verified.
+- Keep page-object inventory/extraction separate for cursor snapping. It must not become a second PDF painter and must not alter the visual source.
+- Critical compatibility requirement: decouple stable logical page coordinates (used by existing .plan takeoffs and calibration) from the actual render bitmap dimensions before changing render resolution. Existing measurements and calibration must remain unchanged.
+- CI review of main commit `29678c30b29a7f27d548243e2db73ccb235a04b4`: Windows package passed (run `48420537757`), Debian package passed (run `48420537823`), Rust CI failed only on one extra blank line in `pdf_vector.rs` (run `48420537845`); tests and Clippy were skipped.

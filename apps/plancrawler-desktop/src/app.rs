@@ -2481,13 +2481,13 @@ impl PlanCrawlerApp {
                         object_inventory.count(PdfPageObjectKind::Image),
                     )
                 };
-                let fallback_note = if object_inventory.requires_page_fallback() {
-                    " Unsupported/shading/form content detected; full-page bitmap fidelity fallback retained."
+                let renderer_note = if object_inventory.contains_complex_objects() {
+                    " Complex PDF objects are rendered by PDFium from the original source."
                 } else {
-                    " Full-page bitmap remains active pending vector painter validation."
+                    " PDFium renders the original PDF source; no fixed preview bitmap is being enlarged."
                 };
                 self.status = format!(
-                    "Viewing {drawing_title}, page {}. Indexed {object_summary} in PDF paint order.{fallback_note}",
+                    "Viewing {drawing_title}, page {}. Indexed {object_summary} in PDF paint order.{renderer_note}",
                     self.active_page + 1
                 );
             }

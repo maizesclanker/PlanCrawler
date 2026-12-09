@@ -1,12 +1,14 @@
 # Vector PDF renderer design
 
-_Status: staged implementation; page-object inventory is integrated, but vector geometry extraction and viewport painting are not yet integrated._
+_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory is integrated; zoom-aware rendering and snap-geometry extraction remain in progress._
 
 ## Objective
 
-Replace the desktop canvas's fixed-width PDF bitmap as the primary page representation with a display pipeline that consumes PDF page objects and paints their geometry at the current viewport scale. Keep the PDF as the source of truth. The renderer must not alter the project's existing takeoff coordinate model or silently reduce vector content to a larger bitmap.
+Keep the original PDF as the authoritative drawing and let PDFium interpret and render it. Do not rebuild the PDF's appearance by manually painting every path, glyph, image, hatch, mask, and transparency effect in egui. PDFium already understands those PDF constructs; PlanCrawler should request fresh renders from the original source at the resolution needed by the current view.
 
-Embedded photographs, scans, and other raster content remain raster images by definition. They should be decoded at an appropriate source resolution and composited alongside vector content. The goal is native vector treatment for PDF paths and text, not pretending embedded pixels are vector data.
+The display output is still a bitmap texture in GPU memory, as it is in ordinary PDF viewers, but it is generated directly from the original PDF content at the current zoom—not enlarged from a fixed 1,600-pixel preview. Vector lines and text are therefore re-rasterized at display resolution as the user zooms. Embedded photographs and scanned sheets remain raster content, exactly as stored in the PDF.
+
+Keep page-object extraction as a separate pipeline for cursor snapping and geometry analysis. This avoids reimplementing PDF rendering semantics and the difficult fidelity work around font substitution, clipping, transparency groups, masks, and nested forms.
 
 ## Existing behavior and constraints
 
@@ -34,11 +36,11 @@ Relevant PDFium interfaces documented by pdfium-render include `PdfPageObjects`,
 
 Separate the work into three layers:
 
-- **PDF extraction:** PDFium adapters turn borrowed page objects into owned page-space commands and resource references.
-- **Page scene:** ordered, immutable geometry and resource data with page dimensions, rotation/crop metadata, and explicit feature-coverage diagnostics.
-- **Viewport painter:** maps page-space points into the current egui viewport and tessellates curves at a tolerance derived from display scale. Rebuild only scale-dependent tessellation when zoom changes; do not re-open or re-parse the PDF for every frame.
+- **PDF display:** PDFium opens the original source and renders the active page at a target resolution derived from the viewport size and zoom. The first implementation may render the whole page at an appropriate resolution; the preferred large-sheet implementation is viewport tiles if the pinned PDFium API supports reliable clipping. Cache rendered output by drawing identity, page index, source file identity/modified time, zoom/resolution bucket, and tile coordinates. Never stretch a low-resolution cache entry after zooming beyond its useful scale.
+- **Snap extraction:** PDFium adapters inspect ordered page objects and convert supported paths and text geometry into owned page-space candidates. This data is independent of the display bitmap and can be cached separately.
+- **Canvas composition:** egui composites the PDFium-rendered texture or tiles and then draws PlanCrawler takeoff/markup overlays. Existing page-to-screen transforms remain responsible for mouse interaction and overlay placement.
 
-The painter should emit egui vector shapes/meshes for paths and glyph outlines, and image primitives for embedded raster objects. It should clip to the page viewport and preserve source z-order. Cache extracted scenes by drawing identity, page index, source file identity/modified time, and renderer version. Keep scene data independent of pan/zoom.
+Do not implement a second PDF renderer in egui. PDFium remains responsible for clipping, glyph rendering, line styles, images, masks, transparency, nested forms, and PDF paint order.
 
 ## Coordinate contract
 
@@ -52,7 +54,7 @@ The painter should emit egui vector shapes/meshes for paths and glyph outlines, 
 
 Do not switch the default canvas to an incomplete renderer. First implement object inventory and vector geometry extraction, then path and glyph painting. For features not yet faithfully supported (notably image masks, soft masks, shadings, nested forms, transparency groups, clipping, and blend modes), use a page-level PDFium bitmap fallback until a correct compositing strategy is implemented. Expose whether a page is using full vector/hybrid rendering or fallback in diagnostics so the user is never misled.
 
-A high-DPI or tiled bitmap cache may be used only as a transitional fallback or for raster image resources. It is not the vector renderer and must not be described as one.
+Zoom-aware PDFium rendering is the primary display strategy, not a fallback. Be precise in documentation: the source is vector PDF content, but PDFium's page-render API returns a bitmap for display. The improvement is that PDFium re-renders the original page at the needed resolution instead of enlarging a fixed low-resolution page bitmap.
 
 ## Snap-ready geometry
 
@@ -67,10 +69,10 @@ The index must retain source object identity and page-space coordinates. Cursor 
 
 ## Acceptance tests before enabling by default
 
-- Vector linework and text remain crisp at high zoom without a fixed 1,600-pixel ceiling.
+- Vector linework and text remain crisp at high zoom because PDFium re-renders the original source at the required resolution, without a fixed 1,600-pixel ceiling.
 - Rotated and cropped pages align with the existing page image and takeoff overlays.
-- Path curves, fills, strokes, colors, alpha, text glyphs, and z-order match PDFium reference renders for the supported feature set.
-- Unsupported objects trigger the documented fidelity fallback; they are never silently dropped.
+- The zoom-aware PDFium display matches its own reference rendering for page crop, rotation, fonts, fills, strokes, alpha, images, and z-order.
+- Snap extraction reports its supported object coverage and never affects the fidelity of the displayed PDF.
 - Existing .plan files retain identical measurement geometry and quantities.
 - Zoom/pan do not cause re-extraction or alter page coordinates.
 - Large civil plan sets remain responsive and scene caching has bounded memory use.
@@ -81,4 +83,4 @@ The index must retain source object identity and page-space coordinates. Cursor 
 
 The desktop renderer now captures an owned inventory of PDFium page-object categories for each displayed page. It walks `PdfPage::objects()` by index and preserves source paint order for path, text, image, shading, XObject form, and unsupported objects. The inventory is captured from the same loaded page used for the current PDFium reference bitmap.
 
-This stage is diagnostic and establishes the extraction boundary only. The bitmap remains the displayed page. Pages containing shading, XObject forms, or unsupported objects are flagged as requiring page-level fidelity fallback. Path and text objects are inventoried but are not yet converted to vector geometry.
+This stage is diagnostic and establishes the extraction boundary only. PDFium remains responsible for rendering the complete original page, including shading, XObject forms, and other complex objects. The inventory flags these object categories because they may need dedicated handling or coverage diagnostics in the later snap index. Path and text objects are inventoried but are not yet converted into snap candidates.

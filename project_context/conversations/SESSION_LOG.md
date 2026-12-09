@@ -1,3 +1,10 @@
+## 2026-12-08 — Bundle missing-source test failure and correction
+
+- After adding the desktop `tempfile` dev-dependency, the workspace compiled and the test suite ran.
+- On commit `a0c480c2434546cf8f1429db7603bc74d9e8e263`, 32 of 33 core tests passed. The failing test was `bundle::tests::export_rejects_missing_pdf_without_leaving_partial_bundle`.
+- Root cause: export called `symlink_metadata` before checking whether the PDF existed. For a missing file, that returned `BundleError::Io(NotFound)` instead of the intended `BundleError::MissingSource`. The exporter now checks existence first, then rejects symlinks and verifies it is a regular file.
+- Clippy did not run because the test step failed. No full-suite pass is claimed until CI reruns.
+
 ## 2026-12-08 — Desktop test dependency uncovered by CI
 
 - The cleaned main commit `6f2d746cc2025974d62df179f4f31d32c30b4f72` passed `cargo fmt --all --check`.

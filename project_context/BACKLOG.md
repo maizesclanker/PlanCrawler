@@ -46,4 +46,5 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Signed installers / native distribution formats and release process for 1.0.
 
 - [x] Resolve repository-wide `cargo fmt --all --check` failures in `app.rs`, `bundle.rs`, `model.rs`, and `storage.rs` with canonical `cargo fmt --all`; committed as `70fcee289079d510200475ee4c5bf1766ad4a910`.
-- [ ] Fix the desktop test compile failure found on `6f2d746cc2025974d62df179f4f31d32c30b4f72`: add the existing workspace `tempfile` dependency to the desktop crate's dev-dependencies, then rerun formatting, tests, and Clippy.
+- [x] Fix the desktop test compile failure by declaring `tempfile.workspace = true` under desktop dev-dependencies (`a0c480c2434546cf8f1429db7603bc74d9e8e263`).
+- [ ] Fix bundle export's missing-source error classification: check source existence before calling `symlink_metadata`, so a missing PDF returns `BundleError::MissingSource`; rerun all CI checks.

@@ -79,6 +79,9 @@ pub fn export_project_bundle(
             } else {
                 base.join(original)
             };
+            if !resolved.exists() {
+                return Err(BundleError::MissingSource(resolved));
+            }
             reject_symlink(&resolved)?;
             if !resolved.is_file() {
                 return Err(BundleError::MissingSource(resolved));

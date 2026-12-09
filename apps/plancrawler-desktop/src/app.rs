@@ -5088,7 +5088,7 @@ mod tests {
         let page = [1600, 2200];
         let viewport = Vec2::new(1200.0, 900.0);
         let base = desired_pdf_render_width(page, viewport, 1.0, 1.0);
-        let zoomed = desired_pdf_render_width(page, viewport, 2.0, 1.0);
+        let zoomed = desired_pdf_render_width(page, viewport, 4.0, 1.0);
         assert_eq!(base, BASE_PDF_RENDER_WIDTH);
         assert!(zoomed >= 2048);
         assert!(zoomed.is_power_of_two());

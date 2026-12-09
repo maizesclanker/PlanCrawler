@@ -25,7 +25,10 @@ pub struct RecoverySettings {
 
 impl Default for RecoverySettings {
     fn default() -> Self {
-        Self { autosave_enabled: true, debounce_seconds: DEFAULT_RECOVERY_DEBOUNCE_SECONDS }
+        Self {
+            autosave_enabled: true,
+            debounce_seconds: DEFAULT_RECOVERY_DEBOUNCE_SECONDS,
+        }
     }
 }
 
@@ -43,23 +46,33 @@ impl RecoverySettings {
 /// Load recovery preferences, using safe defaults when no settings file exists.
 pub fn load_recovery_settings(path: impl AsRef<Path>) -> Result<RecoverySettings, RecoveryError> {
     let path = path.as_ref();
-    if !path.exists() { return Ok(RecoverySettings::default()); }
+    if !path.exists() {
+        return Ok(RecoverySettings::default());
+    }
     let settings: RecoverySettings = serde_json::from_reader(File::open(path)?)?;
     settings.validate()?;
     Ok(settings)
 }
 
 /// Persist recovery preferences atomically without touching project or recovery snapshots.
-pub fn save_recovery_settings(settings: &RecoverySettings, path: impl AsRef<Path>) -> Result<(), RecoveryError> {
+pub fn save_recovery_settings(
+    settings: &RecoverySettings,
+    path: impl AsRef<Path>,
+) -> Result<(), RecoveryError> {
     settings.validate()?;
     let path = path.as_ref();
-    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent)?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
     serde_json::to_writer_pretty(&mut temporary, settings)?;
     temporary.write_all(b"\n")?;
     temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| RecoveryError::Io(error.error))?;
+    temporary
+        .persist(path)
+        .map_err(|error| RecoveryError::Io(error.error))?;
     Ok(())
 }
 
@@ -198,8 +211,14 @@ mod tests {
     fn recovery_settings_default_when_missing_and_round_trip_when_saved() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("settings.json");
-        assert_eq!(load_recovery_settings(&path).unwrap(), RecoverySettings::default());
-        let settings = RecoverySettings { autosave_enabled: false, debounce_seconds: 30 };
+        assert_eq!(
+            load_recovery_settings(&path).unwrap(),
+            RecoverySettings::default()
+        );
+        let settings = RecoverySettings {
+            autosave_enabled: false,
+            debounce_seconds: 30,
+        };
         save_recovery_settings(&settings, &path).unwrap();
         assert_eq!(load_recovery_settings(&path).unwrap(), settings);
     }
@@ -209,11 +228,24 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("settings.json");
         fs::write(&path, b"existing-settings").unwrap();
-        let invalid = RecoverySettings { autosave_enabled: true, debounce_seconds: 0 };
-        assert!(matches!(save_recovery_settings(&invalid, &path), Err(RecoveryError::InvalidSettings(_))));
+        let invalid = RecoverySettings {
+            autosave_enabled: true,
+            debounce_seconds: 0,
+        };
+        assert!(matches!(
+            save_recovery_settings(&invalid, &path),
+            Err(RecoveryError::InvalidSettings(_))
+        ));
         assert_eq!(fs::read(&path).unwrap(), b"existing-settings");
-        fs::write(&path, br#"{"autosave_enabled":true,"debounce_seconds":301}"#).unwrap();
-        assert!(matches!(load_recovery_settings(&path), Err(RecoveryError::InvalidSettings(_))));
+        fs::write(
+            &path,
+            br#"{"autosave_enabled":true,"debounce_seconds":301}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            load_recovery_settings(&path),
+            Err(RecoveryError::InvalidSettings(_))
+        ));
     }
 
     #[test]

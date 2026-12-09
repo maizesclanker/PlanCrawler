@@ -16,6 +16,7 @@ pub use model::{
 pub use recovery::{
     RecoveryError, RecoverySettings, RecoverySnapshot, list_recovery_snapshots,
     load_recovery_settings, load_recovery_snapshot, prune_recovery_snapshots,
-    recovery_snapshot_path, remove_recovery_snapshot, save_recovery_settings, save_recovery_snapshot,
+    recovery_snapshot_path, remove_recovery_snapshot, save_recovery_settings,
+    save_recovery_snapshot,
 };
 pub use storage::{StorageError, load_project, save_project};

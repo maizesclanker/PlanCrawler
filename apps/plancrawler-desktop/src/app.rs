@@ -8,10 +8,10 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, Text
 use pdfium_render::prelude::*;
 use plancrawler_core::{
     Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
-    PageMarkupGeometry, PageScale, Point2D, Project, RecoverySnapshot, TakeoffItem, TakeoffKind,
-    export_project_bundle, import_project_bundle, list_recovery_snapshots, load_project,
-    load_recovery_settings, load_recovery_snapshot, remove_recovery_snapshot, save_project,
-    save_recovery_settings, save_recovery_snapshot, RecoverySettings,
+    PageMarkupGeometry, PageScale, Point2D, Project, RecoverySettings, RecoverySnapshot,
+    TakeoffItem, TakeoffKind, export_project_bundle, import_project_bundle,
+    list_recovery_snapshots, load_project, load_recovery_settings, load_recovery_snapshot,
+    remove_recovery_snapshot, save_project, save_recovery_settings, save_recovery_snapshot,
 };
 use uuid::Uuid;
 
@@ -399,11 +399,14 @@ impl PlanCrawlerApp {
     pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
         let pdfium = init_pdfium().ok();
         let recovery_directory = recovery_directory();
-        let (recovery_settings, recovery_settings_error) = recovery_directory.as_ref()
-            .map(|directory| match load_recovery_settings(recovery_settings_path(directory)) {
-                Ok(settings) => (settings, None),
-                Err(error) => (RecoverySettings::default(), Some(error.to_string())),
-            })
+        let (recovery_settings, recovery_settings_error) = recovery_directory
+            .as_ref()
+            .map(
+                |directory| match load_recovery_settings(recovery_settings_path(directory)) {
+                    Ok(settings) => (settings, None),
+                    Err(error) => (RecoverySettings::default(), Some(error.to_string())),
+                },
+            )
             .unwrap_or((RecoverySettings::default(), None));
         let mut app = Self {
             project: Project::new("Untitled Project"),
@@ -485,7 +488,8 @@ impl PlanCrawlerApp {
             app.status = "Ready — import a PDF to begin a takeoff.".to_owned();
         }
         if let Some(error) = recovery_settings_error {
-            app.status = format!("Recovery settings could not be loaded; defaults are active: {error}");
+            app.status =
+                format!("Recovery settings could not be loaded; defaults are active: {error}");
         }
         app
     }
@@ -757,7 +761,9 @@ impl PlanCrawlerApp {
 
     fn persist_recovery_settings(&mut self) {
         let Some(directory) = self.recovery_directory.as_ref() else {
-            self.status = "Recovery preferences cannot be saved: application data directory is unavailable.".to_owned();
+            self.status =
+                "Recovery preferences cannot be saved: application data directory is unavailable."
+                    .to_owned();
             return;
         };
         match save_recovery_settings(&self.recovery_settings, recovery_settings_path(directory)) {
@@ -2575,13 +2581,27 @@ impl PlanCrawlerApp {
                 });
                 ui.menu_button("Preferences", |ui| {
                     ui.label("Recovery");
-                    let mut recovery_changed = ui.checkbox(&mut self.recovery_settings.autosave_enabled, "Enable automatic recovery snapshots").changed();
+                    let mut recovery_changed = ui
+                        .checkbox(
+                            &mut self.recovery_settings.autosave_enabled,
+                            "Enable automatic recovery snapshots",
+                        )
+                        .changed();
                     ui.add_enabled_ui(self.recovery_settings.autosave_enabled, |ui| {
                         egui::ComboBox::from_id_salt("recovery_autosave_interval")
-                            .selected_text(format!("{} seconds", self.recovery_settings.debounce_seconds))
+                            .selected_text(format!(
+                                "{} seconds",
+                                self.recovery_settings.debounce_seconds
+                            ))
                             .show_ui(ui, |ui| {
                                 for seconds in [2_u64, 5, 10, 30, 60] {
-                                    recovery_changed |= ui.selectable_value(&mut self.recovery_settings.debounce_seconds, seconds, format!("{seconds} seconds")).changed();
+                                    recovery_changed |= ui
+                                        .selectable_value(
+                                            &mut self.recovery_settings.debounce_seconds,
+                                            seconds,
+                                            format!("{seconds} seconds"),
+                                        )
+                                        .changed();
                                 }
                             });
                     });
@@ -2589,11 +2609,17 @@ impl PlanCrawlerApp {
                         self.persist_recovery_settings();
                         self.recovery_dirty_since = None;
                     }
-                    ui.label(format!("Recovery snapshots available: {}", self.recovery_candidates.len()));
+                    ui.label(format!(
+                        "Recovery snapshots available: {}",
+                        self.recovery_candidates.len()
+                    ));
                     if let Some(directory) = self.recovery_directory.as_ref() {
                         ui.label(format!("Recovery folder: {}", directory.display()));
                     } else {
-                        ui.colored_label(Color32::YELLOW, "Recovery folder unavailable on this system.");
+                        ui.colored_label(
+                            Color32::YELLOW,
+                            "Recovery folder unavailable on this system.",
+                        );
                     }
                     ui.separator();
                     ui.label("Quantity display units");
@@ -4151,7 +4177,10 @@ impl eframe::App for PlanCrawlerApp {
 }
 
 fn recovery_settings_path(recovery_directory: &Path) -> PathBuf {
-    recovery_directory.parent().unwrap_or(recovery_directory).join("recovery-settings.json")
+    recovery_directory
+        .parent()
+        .unwrap_or(recovery_directory)
+        .join("recovery-settings.json")
 }
 
 fn recovery_directory() -> Option<PathBuf> {

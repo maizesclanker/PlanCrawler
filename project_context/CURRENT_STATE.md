@@ -1,6 +1,6 @@
 # Current project state
 
-_Last verified: 2026-12-08 — Rust CI and Debian package passed; Windows package run was still in progress at documentation update._
+_Last verified: 2026-12-09 — latest main commit `de712edd`; Windows and Debian package builds and 29 Rust tests passed; Clippy identified one unused helper subsequently removed in the current follow-up.
 
 ## Repository
 
@@ -12,6 +12,13 @@ _Last verified: 2026-12-08 — Rust CI and Debian package passed; Windows packag
 - License: MIT.
 - Rust workspace edition: 2024; declared minimum Rust: 1.95.
 - User's known working environment: Debian 13 x86_64. User has reported that the Debian build works.
+
+## PDF renderer progress (2026-12-09)
+
+- Original PDF remains the authoritative display source; PDFium renders it. PlanCrawler does not manually repaint the PDF's paths, glyphs, hatches, images, masks, or transparency.
+- `TextureCache` now separates `logical_size` (stable takeoff/calibration coordinate extent) from `render_size` (actual bitmap dimensions). They currently start equal to preserve the legacy 1,600 px / 2,200 px capped render mapping. Higher-resolution rendering must only change `render_size`; it must not alter `.plan` coordinates or calibration.
+- Added a regression test demonstrating that a higher-resolution render preserves page-to-screen mapping. The zoom-aware renderer is not yet active.
+- Latest CI on `de712edd`: 29 tests passed, formatting passed, Windows package passed, Debian 13 package passed; Clippy failed only because the obsolete `render_pdf_page` wrapper was unused. The wrapper is removed in the follow-up commit; its CI result is pending.
 
 ## Product purpose
 

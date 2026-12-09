@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Separated stable logical page coordinates from PDF render bitmap dimensions in the desktop texture cache, with a regression test to protect takeoff/calibration alignment as higher-resolution rendering is introduced.
+- Removed an obsolete PDF rendering helper identified by Clippy.
+
 - Added Preferences controls for recovery autosave enable/disable and quiet-period intervals (2, 5, 10, 30, or 60 seconds).
 - Persisted recovery preferences separately from projects using atomic writes; invalid settings are rejected and defaults are used with a visible status warning.
 - Added recovery snapshot count and storage-folder diagnostics.

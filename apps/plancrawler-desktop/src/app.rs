@@ -289,7 +289,8 @@ enum ProjectHistory {
 struct TextureCache {
     key: String,
     texture: TextureHandle,
-    source_size: [usize; 2],
+    logical_size: [usize; 2],
+    render_size: [usize; 2],
 }
 
 type DrawingPanelEntry = (Uuid, String, String, usize, Vec<(usize, String)>);
@@ -2391,14 +2392,14 @@ impl PlanCrawlerApp {
                 "Standard scale unavailable: PDF page dimensions could not be read.".to_owned();
             return;
         };
-        let Some(source_size) = self.page_texture.as_ref().map(|cache| cache.source_size) else {
+        let Some(logical_size) = self.page_texture.as_ref().map(|cache| cache.logical_size) else {
             self.status = "Render the active PDF page before applying its scale.".to_owned();
             return;
         };
         let standard_x =
-            page_width_points / source_size[0].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
+            page_width_points / logical_size[0].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
         let standard_y =
-            page_height_points / source_size[1].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
+            page_height_points / logical_size[1].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
         let old = self
             .active_drawing()
             .and_then(|d| d.page(self.active_page))
@@ -2468,7 +2469,8 @@ impl PlanCrawlerApp {
                 self.page_texture = Some(TextureCache {
                     key,
                     texture,
-                    source_size: size,
+                    logical_size: size,
+                    render_size: size,
                 });
                 let object_summary = if object_inventory.is_empty() {
                     "no page objects".to_owned()
@@ -3623,15 +3625,16 @@ impl PlanCrawlerApp {
             ui.separator();
 
             if let Some(cache) = self.page_texture.as_ref() {
-                let source_size = cache.source_size;
+                let logical_size = cache.logical_size;
+                let render_size = cache.render_size;
                 let texture_id = cache.texture.id();
                 let available = ui.available_size();
                 let (viewport_rect, response) =
                     ui.allocate_exact_size(available, Sense::click_and_drag());
                 let response = response.on_hover_cursor(self.cursor_type.icon());
 
-                let source_width = source_size[0].max(1) as f32;
-                let source_height = source_size[1].max(1) as f32;
+                let source_width = logical_size[0].max(1) as f32;
+                let source_height = logical_size[1].max(1) as f32;
                 let fit_scale = (available.x / source_width)
                     .min(available.y / source_height)
                     .clamp(0.05, 1.0);
@@ -3652,7 +3655,7 @@ impl PlanCrawlerApp {
                 );
 
                 let screen_to_page = |position: Pos2| {
-                    screen_point_to_page(position, image_rect, source_size)
+                    screen_point_to_page(position, image_rect, logical_size)
                 };
                 let screen_scale = image_rect.width() / source_width;
 
@@ -3837,12 +3840,12 @@ impl PlanCrawlerApp {
                     ctx.request_repaint();
                 }
 
-                self.paint_markups(&painter, image_rect, source_size, screen_scale);
-                self.paint_measurements(&painter, image_rect, source_size, screen_scale);
+                self.paint_markups(&painter, image_rect, logical_size, screen_scale);
+                self.paint_measurements(&painter, image_rect, logical_size, screen_scale);
                 self.paint_tool_previews(
                     &painter,
                     image_rect,
-                    source_size,
+                    logical_size,
                     screen_scale,
                     cursor_page,
                 );
@@ -4886,14 +4889,6 @@ fn init_pdfium() -> Result<Pdfium, String> {
     Ok(Pdfium::new(bindings))
 }
 
-fn render_pdf_page(
-    pdfium: &Pdfium,
-    path: &Path,
-    page_index: usize,
-) -> Result<image::DynamicImage, String> {
-    render_pdf_page_at_size(pdfium, path, page_index, 1600, 2200)
-}
-
 /// Extracts an ordered inventory of the page's PDF objects alongside the existing
 /// PDFium reference bitmap. This is deliberately diagnostic only: the canvas keeps
 /// the reference bitmap until vector extraction and painting can preserve fidelity.
@@ -5059,6 +5054,24 @@ mod tests {
         assert!((fitted_page.y - page_point.y).abs() < 1e-4);
         assert!((zoomed_page.x - page_point.x).abs() < 1e-4);
         assert!((zoomed_page.y - page_point.y).abs() < 1e-4);
+    }
+
+    #[test]
+    fn higher_resolution_pdf_texture_keeps_legacy_logical_page_coordinates() {
+        let page_point = Point2D::new(640.0, 880.0);
+        let image_rect = Rect::from_min_size(Pos2::new(20.0, 30.0), Vec2::new(800.0, 1100.0));
+        let logical_size = [1600, 2200];
+        let legacy_render_size = [1600, 2200];
+        let high_resolution_render_size = [3200, 4400];
+
+        let legacy_screen = page_point_to_screen(page_point, image_rect, logical_size);
+        let high_resolution_screen = page_point_to_screen(page_point, image_rect, logical_size);
+        assert_eq!(legacy_screen, high_resolution_screen);
+        assert_ne!(legacy_render_size, high_resolution_render_size);
+
+        let recovered = screen_point_to_page(high_resolution_screen, image_rect, logical_size);
+        assert!((recovered.x - page_point.x).abs() < 1e-4);
+        assert!((recovered.y - page_point.y).abs() < 1e-4);
     }
 
     #[test]

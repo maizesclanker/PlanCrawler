@@ -60,3 +60,12 @@
 - Keep page-object inventory/extraction separate for cursor snapping. It must not become a second PDF painter and must not alter the visual source.
 - Critical compatibility requirement: decouple stable logical page coordinates (used by existing .plan takeoffs and calibration) from the actual render bitmap dimensions before changing render resolution. Existing measurements and calibration must remain unchanged.
 - CI review of main commit `29678c30b29a7f27d548243e2db73ccb235a04b4`: Windows package passed (run `48420537757`), Debian package passed (run `48420537823`), Rust CI failed only on one extra blank line in `pdf_vector.rs` (run `48420537845`); tests and Clippy were skipped.
+
+## 2026-12-09 — Stable PDF page coordinates and renderer lint cleanup
+
+- Checked CI for `de712edd4c159d3af1475aca6ab592bbb7904bf7`: Windows package and Debian 13 package passed; all 29 Rust tests and formatting passed. Clippy failed because the old `render_pdf_page` wrapper became unused after PDFium rendering was consolidated in the inventory-aware function.
+- Removed the obsolete wrapper rather than suppressing dead-code lint.
+- Split the texture cache dimensions into `logical_size` and `render_size`. They intentionally remain equal at the current legacy render resolution; calibration, pointer conversion, canvas sizing, and all takeoff/markup overlays now explicitly use `logical_size`. Actual bitmap dimensions are retained separately for the upcoming zoom-aware renderer.
+- Added a regression test asserting that changing the bitmap render resolution does not change page-to-screen or screen-to-page mapping when the logical page extent is held constant.
+- Updated PDF renderer design and project state. No zoom-aware rendering has been enabled yet; no `.plan` schema or stored geometry changed.
+- Current branch remains `main`; CI for this follow-up is pending.

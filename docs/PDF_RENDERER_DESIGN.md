@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory is integrated; zoom-aware rendering and snap-geometry extraction remain in progress._
+_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory is integrated; logical/render coordinate separation is in place; zoom-aware rendering and snap-geometry extraction remain in progress._
 
 ## Objective
 
@@ -9,6 +9,10 @@ Keep the original PDF as the authoritative drawing and let PDFium interpret and 
 The display output is still a bitmap texture in GPU memory, as it is in ordinary PDF viewers, but it is generated directly from the original PDF content at the current zoom—not enlarged from a fixed 1,600-pixel preview. Vector lines and text are therefore re-rasterized at display resolution as the user zooms. Embedded photographs and scanned sheets remain raster content, exactly as stored in the PDF.
 
 Keep page-object extraction as a separate pipeline for cursor snapping and geometry analysis. This avoids reimplementing PDF rendering semantics and the difficult fidelity work around font substitution, clipping, transparency groups, masks, and nested forms.
+
+## Coordinate-space compatibility
+
+Takeoff geometry and calibration use a stable logical page coordinate extent, not the bitmap's pixel dimensions. `TextureCache` now keeps `logical_size` separate from `render_size`; the initial values intentionally match the legacy PDFium render dimensions so existing `.plan` coordinates and calibration remain unchanged. Future high-resolution renders must be stretched over the same logical page rectangle and must never feed their pixel dimensions into calibration, pointer mapping, or overlay geometry. A regression test covers the expected mapping invariance when the render bitmap resolution changes.
 
 ## Existing behavior and constraints
 

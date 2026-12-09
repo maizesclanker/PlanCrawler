@@ -30,3 +30,5 @@ For each future PlanCrawler conversation:
 - Include user requirements, implementation details, commit SHA, tests, CI runs, artifacts, decisions, unresolved issues, and follow-ups.
 - Update `CURRENT_STATE.md`, `DECISIONS.md`, and `BACKLOG.md` where applicable.
 | 2026-12-09 | PDFium ordered page-object inventory extraction milestone | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
+
+- 2026-12-09 — Stable logical PDF page coordinates and separation from render bitmap dimensions are recorded in `SESSION_LOG.md` and `CURRENT_STATE.md`.

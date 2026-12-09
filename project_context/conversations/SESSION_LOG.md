@@ -1,3 +1,9 @@
+## 2026-12-08 — Desktop test dependency uncovered by CI
+
+- The cleaned main commit `6f2d746cc2025974d62df179f4f31d32c30b4f72` passed `cargo fmt --all --check`.
+- `cargo test --workspace --all-targets` then failed compiling desktop tests: `apps/plancrawler-desktop/src/app.rs` contains tests using `tempfile::tempdir()`, but the desktop crate did not declare `tempfile` as a dev-dependency. The root workspace already declares `tempfile`; the fix is to add `tempfile.workspace = true` under the desktop crate's `[dev-dependencies]`.
+- Clippy was skipped because the test step failed. No unit-test or Clippy pass is claimed for this commit.
+
 ## 2026-12-08 — Rust formatting repair and CI restart
 
 - Continued the portable project bundle milestone after the first Rust CI run failed at `cargo fmt --all --check`; tests and Clippy had not run on that commit.

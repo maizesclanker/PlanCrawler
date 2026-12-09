@@ -19,3 +19,4 @@ uuid.workspace = true
 
 [dev-dependencies]
 egui_kittest = "0.38"
+tempfile.workspace = true

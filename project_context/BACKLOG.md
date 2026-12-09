@@ -6,7 +6,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Immediate follow-up / verification
 
-- [ ] Verify CI after removing the obsolete renderer helper and separating logical page coordinates from render bitmap dimensions.
+- [ ] Verify CI after replacing the deprecated egui texture resolution accessor and removing unnecessary casts (follow-up to `a141d34`).
 - [ ] Implement zoom-bucketed PDFium re-rendering from the original PDF, using only `render_size` for bitmap dimensions and retaining `logical_size` for every takeoff/calibration transform. Add memory bounds and cache invalidation before enabling it.
 
 - [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `960025ffc5bc2d7054e3397b263122559633b9d2`; Rust CI reports 49 tests passed (4 AI, 25 core, 20 desktop), formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--recovery-milestone-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).

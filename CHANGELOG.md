@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Corrected the PDF texture-dimension consistency assertion to use egui's current `resolution()` API without redundant casts.
+
 - Added a stable logical page coordinate extent separate from PDF render bitmap dimensions, protecting takeoff/calibration mapping as higher-resolution PDF rendering is introduced.
 
 - Separated stable logical page coordinates from PDF render bitmap dimensions in the desktop texture cache, with a regression test to protect takeoff/calibration alignment as higher-resolution rendering is introduced.

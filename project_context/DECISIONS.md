@@ -1,6 +1,6 @@
 # Durable product and engineering decisions
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 These are user-approved requirements or established architecture decisions. Change them only when the user asks or when a necessary technical constraint is explained and approved.
 
@@ -54,3 +54,11 @@ These are user-approved requirements or established architecture decisions. Chan
 - Store preferences in a separate atomically replaced JSON file under the application state directory, not in project files.
 - Disabling autosave only stops future snapshots; existing snapshots remain available for explicit startup restore/discard.
 - Recovery retention remains five snapshots. This milestone does not add manual backup/export or alter primary `.plan` save semantics.
+
+
+## PDF display and snapping (2026-12-09)
+
+- Keep the original PDF as the authoritative drawing source and use PDFium to re-render it at the resolution required by the current viewport/zoom. Do not recreate PDF appearance by manually repainting paths, glyphs, images, or effects in egui.
+- Keep stable logical page coordinates separate from render bitmap dimensions. Existing `.plan` measurements and calibration must remain unchanged as render resolution changes.
+- Keep PDF page-object extraction separate from display rendering; use it to build snap geometry only after source-render behavior is stable.
+- Start with bounded whole-page resolution buckets; investigate viewport tiles only after verifying the exact clipping/render API exposed by pinned `pdfium-render 0.9.6`.

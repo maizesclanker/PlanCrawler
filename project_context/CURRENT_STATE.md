@@ -1,6 +1,6 @@
 # Current project state
 
-_Last verified: 2026-12-09 — `af32628` builds for Windows and Debian 13; formatting and tests pass. Clippy currently fails on one unused render-dimension local, being fixed in the next commit.
+_Last verified: 2026-12-09 — `a141d34` builds for Windows and Debian 13; formatting and tests pass. Clippy reports a deprecated egui texture-size accessor and two unnecessary casts; corrected in the follow-up commit, with CI pending.
 
 ## Repository
 
@@ -14,6 +14,8 @@ _Last verified: 2026-12-09 — `af32628` builds for Windows and Debian 13; forma
 - User's known working environment: Debian 13 x86_64. User has reported that the Debian build works.
 
 ## PDF renderer progress (2026-12-09)
+
+- CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows x64 package passed (run `48431334312`); Debian 13 x86_64 package passed (run `48431334323`); formatting and all Rust tests passed; Clippy failed only on the deprecated `TextureHandle::size()` call and two unnecessary `usize` casts in the debug assertion (run `48431334280`). The follow-up replaces this with `resolution()` and removes the casts; follow-up CI pending.
 
 - Original PDF remains the authoritative display source; PDFium renders it. PlanCrawler does not manually repaint the PDF's paths, glyphs, hatches, images, masks, or transparency.
 - `TextureCache` separates `logical_size` (stable takeoff/calibration coordinate extent) from `render_size` (actual bitmap dimensions). They currently start equal to preserve the legacy capped render mapping. Future higher-resolution rendering must change only `render_size`; `.plan` coordinates and calibration must not change.

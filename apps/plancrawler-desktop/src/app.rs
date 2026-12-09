@@ -3629,10 +3629,10 @@ impl PlanCrawlerApp {
                 let logical_size = cache.logical_size;
                 let render_size = cache.render_size;
                 let texture_id = cache.texture.id();
-                let texture_size = cache.texture.size();
+                let texture_size = cache.texture.resolution();
                 debug_assert_eq!(
                     render_size,
-                    [texture_size[0] as usize, texture_size[1] as usize],
+                    texture_size,
                     "cached render dimensions must match the uploaded PDF texture"
                 );
                 let available = ui.available_size();

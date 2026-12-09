@@ -82,3 +82,10 @@
 - Reviewed the current `main` documentation files: `docs/PDF_RENDERER_DESIGN.md`, `project_context/CURRENT_STATE.md`, `project_context/BACKLOG.md`, `project_context/conversations/SESSION_LOG.md`, `project_context/CONVERSATION_INDEX.md`, and `CHANGELOG.md` contain the renderer architecture and coordinate-separation work. Updated the backlog to mark logical/render coordinate separation complete and retain zoom-aware rendering, tiling, and snapping as pending.
 - CI for `af32628976814e380d6ee45d3266f2777874b350`: Windows and Debian 13 package workflows passed; formatting and tests passed; Clippy failed because the local `render_size` was read but not yet used. Added a debug assertion that the cached render dimensions equal the uploaded texture dimensions; rerun CI pending.
 - Current renderer still uses the legacy render resolution. Zoom-aware PDFium re-rendering and viewport tiles are not implemented. Original PDF remains the source of truth; logical coordinates remain unchanged.
+
+
+## 2026-12-09 — PDF renderer CI correction and next implementation phase
+
+- Checked CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows package (run `48431334312`) and Debian 13 package (run `48431334323`) passed; Rust formatting and tests passed; Clippy (run `48431334280`) failed on use of deprecated `TextureHandle::size()` and two unnecessary casts in the new texture-dimension assertion.
+- Corrected the assertion to use `TextureHandle::resolution()` and compare the `[usize; 2]` values directly. Follow-up CI is pending; no claim of Clippy success until that run completes.
+- Next implementation phase: render the original PDF with PDFium at zoom-aware resolution buckets while preserving `logical_size` for all page geometry, calibration, pointer mapping, and overlays. Bound memory and invalidate cache on page/source changes. Defer tiles until the pinned PDFium clipping API is verified. Keep vector snapping as a separate page-object geometry pipeline.

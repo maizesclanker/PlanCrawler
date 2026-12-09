@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added bounded zoom-aware PDFium re-rendering from the original PDF, with stable logical page coordinates, power-of-two resolution buckets, and a render memory ceiling.
+
 - Corrected the PDF texture-dimension consistency assertion to use egui's current `resolution()` API without redundant casts.
 
 - Added a stable logical page coordinate extent separate from PDF render bitmap dimensions, protecting takeoff/calibration mapping as higher-resolution PDF rendering is introduced.

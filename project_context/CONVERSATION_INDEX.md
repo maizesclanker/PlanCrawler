@@ -36,3 +36,5 @@ For each future PlanCrawler conversation:
 - 2026-12-09 — Renderer coordinate separation and render-cache consistency follow-up are tracked in `SESSION_LOG.md`, `CURRENT_STATE.md`, and `BACKLOG.md`.
 
 - 2026-12-09 — PDFium render-cache assertion lint correction and zoom-aware renderer implementation phase recorded in `SESSION_LOG.md` and `CURRENT_STATE.md`.
+
+- 2026-12-09 — Initial bounded zoom-aware PDFium re-rendering is implemented; verify CI and Windows alignment/sharpness before moving to tile rendering and snap geometry.

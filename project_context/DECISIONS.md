@@ -62,3 +62,10 @@ These are user-approved requirements or established architecture decisions. Chan
 - Keep stable logical page coordinates separate from render bitmap dimensions. Existing `.plan` measurements and calibration must remain unchanged as render resolution changes.
 - Keep PDF page-object extraction separate from display rendering; use it to build snap geometry only after source-render behavior is stable.
 - Start with bounded whole-page resolution buckets; investigate viewport tiles only after verifying the exact clipping/render API exposed by pinned `pdfium-render 0.9.6`.
+
+
+## PDF zoom rendering implementation (2026-12-09)
+
+- Render the original PDF again through PDFium when the visible page needs more physical pixels than the current cached texture provides.
+- Use power-of-two width buckets, a baseline of 1,600 pixels, a maximum dimension of 8,192 pixels, and a 32-million-pixel texture budget. Preserve the existing logical page coordinate extent; only the bitmap dimensions change.
+- Keep the previous texture if a higher-resolution render fails. Keep rendering and snapping as separate pipelines. This first version performs the rerender synchronously and caches only the active page; do not treat it as the final large-sheet tiling solution.

@@ -89,3 +89,12 @@
 - Checked CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows package (run `48431334312`) and Debian 13 package (run `48431334323`) passed; Rust formatting and tests passed; Clippy (run `48431334280`) failed on use of deprecated `TextureHandle::size()` and two unnecessary casts in the new texture-dimension assertion.
 - Corrected the assertion to use `TextureHandle::resolution()` and compare the `[usize; 2]` values directly. Follow-up CI is pending; no claim of Clippy success until that run completes.
 - Next implementation phase: render the original PDF with PDFium at zoom-aware resolution buckets while preserving `logical_size` for all page geometry, calibration, pointer mapping, and overlays. Bound memory and invalidate cache on page/source changes. Defer tiles until the pinned PDFium clipping API is verified. Keep vector snapping as a separate page-object geometry pipeline.
+
+
+## 2026-12-09 — Initial zoom-aware PDFium source rendering
+
+- Added a canvas-resolution check after viewport layout. It derives a desired render width from logical page dimensions, available viewport size, view zoom, and egui physical-pixel scale.
+- Added power-of-two render buckets with a 1,600-pixel baseline, 8,192-pixel dimension ceiling, and 32-million-pixel budget. Higher-resolution renders reopen and render the original PDF with PDFium; they do not enlarge the existing preview.
+- `logical_size` is unchanged. Only `render_size` and the texture's render bucket change, so takeoff/calibration and overlays retain their existing page coordinate mapping.
+- The previous texture is retained on render failure, and the failed bucket is remembered to avoid retrying on every frame. Added a pure test for bucket growth and memory bounds.
+- This initial implementation is synchronous and whole-page. CI and Windows manual verification are pending; viewport tiles, asynchronous rendering, and vector snap candidates remain future work.

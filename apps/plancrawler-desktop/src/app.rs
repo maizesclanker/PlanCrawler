@@ -291,6 +291,8 @@ struct TextureCache {
     texture: TextureHandle,
     logical_size: [usize; 2],
     render_size: [usize; 2],
+    render_width_bucket: usize,
+    failed_render_width_bucket: Option<usize>,
 }
 
 type DrawingPanelEntry = (Uuid, String, String, usize, Vec<(usize, String)>);
@@ -357,6 +359,37 @@ pub struct PlanCrawlerApp {
     status: String,
     pdfium: Option<Pdfium>,
     page_texture: Option<TextureCache>,
+}
+
+const BASE_PDF_RENDER_WIDTH: usize = 1600;
+const MAX_PDF_RENDER_DIMENSION: usize = 8192;
+const MAX_PDF_RENDER_PIXELS: f64 = 32_000_000.0;
+
+fn desired_pdf_render_width(
+    logical_size: [usize; 2],
+    viewport_size: Vec2,
+    zoom: f32,
+    pixels_per_point: f32,
+) -> usize {
+    let logical_width = logical_size[0].max(1) as f32;
+    let logical_height = logical_size[1].max(1) as f32;
+    let fit_scale = (viewport_size.x / logical_width)
+        .min(viewport_size.y / logical_height)
+        .clamp(0.05, 1.0);
+    let desired_width = logical_width * fit_scale * zoom.max(0.05) * pixels_per_point.max(1.0);
+    let desired_width = if desired_width.is_finite() {
+        desired_width.ceil().clamp(BASE_PDF_RENDER_WIDTH as f32, MAX_PDF_RENDER_DIMENSION as f32)
+            as usize
+    } else {
+        BASE_PDF_RENDER_WIDTH
+    };
+    let bucket = desired_width.next_power_of_two().min(MAX_PDF_RENDER_DIMENSION);
+    let aspect_ratio = logical_height as f64 / logical_width as f64;
+    let max_width_for_height = MAX_PDF_RENDER_DIMENSION as f64 / aspect_ratio;
+    let max_width_for_pixels = (MAX_PDF_RENDER_PIXELS / aspect_ratio).sqrt();
+    let bounded_width = bucket.min(max_width_for_height.floor() as usize)
+        .min(max_width_for_pixels.floor() as usize);
+    bounded_width.max(BASE_PDF_RENDER_WIDTH)
 }
 
 fn resolve_project_drawing_paths(project: &mut Project, project_path: Option<&Path>) -> usize {
@@ -2472,6 +2505,8 @@ impl PlanCrawlerApp {
                     texture,
                     logical_size: size,
                     render_size: size,
+                    render_width_bucket: 1600,
+                    failed_render_width_bucket: None,
                 });
                 let object_summary = if object_inventory.is_empty() {
                     "no page objects".to_owned()
@@ -2497,6 +2532,65 @@ impl PlanCrawlerApp {
             Err(error) => {
                 self.page_texture = None;
                 self.status = format!("Could not render PDF page: {error}");
+            }
+        }
+    }
+
+    fn ensure_page_texture_resolution(&mut self, ctx: &egui::Context, render_width_bucket: usize) {
+        let Some(cache) = self.page_texture.as_ref() else {
+            return;
+        };
+        if render_width_bucket <= cache.render_width_bucket
+            || cache.failed_render_width_bucket == Some(render_width_bucket)
+        {
+            return;
+        }
+
+        let key = cache.key.clone();
+        let Some(drawing) = self.active_drawing() else {
+            return;
+        };
+        let path = PathBuf::from(&drawing.source_path);
+        let drawing_title = drawing.title.clone();
+        let page_index = self.active_page;
+        let Some(pdfium) = self.pdfium.as_ref() else {
+            return;
+        };
+
+        match render_pdf_page_at_size(
+            pdfium,
+            &path,
+            page_index,
+            render_width_bucket as i32,
+            MAX_PDF_RENDER_DIMENSION as i32,
+        ) {
+            Ok(image) => {
+                let rgba = image.to_rgba8();
+                let size = [rgba.width() as usize, rgba.height() as usize];
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                let texture = ctx.load_texture(
+                    format!("page-{key}-{render_width_bucket}"),
+                    color_image,
+                    TextureOptions::LINEAR,
+                );
+                if let Some(cache) = self.page_texture.as_mut()
+                    && cache.key == key
+                {
+                    cache.texture = texture;
+                    cache.render_size = size;
+                    cache.render_width_bucket = render_width_bucket;
+                    cache.failed_render_width_bucket = None;
+                }
+            }
+            Err(error) => {
+                if let Some(cache) = self.page_texture.as_mut()
+                    && cache.key == key
+                {
+                    cache.failed_render_width_bucket = Some(render_width_bucket);
+                }
+                self.status = format!(
+                    "Could not increase PDF render resolution for {drawing_title}: {error}"
+                );
             }
         }
     }
@@ -3625,6 +3719,21 @@ impl PlanCrawlerApp {
             });
             ui.separator();
 
+            let available = ui.available_size();
+            let (viewport_rect, response) =
+                ui.allocate_exact_size(available, Sense::click_and_drag());
+            let response = response.on_hover_cursor(self.cursor_type.icon());
+
+            if let Some(cache) = self.page_texture.as_ref() {
+                let desired_width = desired_pdf_render_width(
+                    cache.logical_size,
+                    available,
+                    self.view_zoom,
+                    ctx.pixels_per_point(),
+                );
+                self.ensure_page_texture_resolution(&ctx, desired_width);
+            }
+
             if let Some(cache) = self.page_texture.as_ref() {
                 let logical_size = cache.logical_size;
                 let render_size = cache.render_size;
@@ -3635,11 +3744,6 @@ impl PlanCrawlerApp {
                     texture_size,
                     "cached render dimensions must match the uploaded PDF texture"
                 );
-                let available = ui.available_size();
-                let (viewport_rect, response) =
-                    ui.allocate_exact_size(available, Sense::click_and_drag());
-                let response = response.on_hover_cursor(self.cursor_type.icon());
-
                 let source_width = logical_size[0].max(1) as f32;
                 let source_height = logical_size[1].max(1) as f32;
                 let fit_scale = (available.x / source_width)
@@ -4974,6 +5078,23 @@ fn render_pdf_page_at_size(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desired_pdf_render_width_uses_resolution_buckets_and_respects_memory_bounds() {
+        let page = [1600, 2200];
+        let viewport = Vec2::new(1200.0, 900.0);
+        let base = desired_pdf_render_width(page, viewport, 1.0, 1.0);
+        let zoomed = desired_pdf_render_width(page, viewport, 2.0, 1.0);
+        assert_eq!(base, BASE_PDF_RENDER_WIDTH);
+        assert!(zoomed >= 2048);
+        assert!(zoomed.is_power_of_two());
+
+        let large = desired_pdf_render_width(page, Vec2::new(4000.0, 3000.0), 4.0, 2.0);
+        let rendered_height = (large as f64 * page[1] as f64 / page[0] as f64).ceil();
+        assert!(large <= MAX_PDF_RENDER_DIMENSION);
+        assert!(rendered_height <= MAX_PDF_RENDER_DIMENSION as f64);
+        assert!(large as f64 * rendered_height <= MAX_PDF_RENDER_PIXELS);
+    }
 
     #[test]
     fn project_relative_pdf_paths_resolve_beside_the_project_file() {

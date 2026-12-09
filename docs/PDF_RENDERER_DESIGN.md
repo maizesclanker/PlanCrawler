@@ -92,3 +92,10 @@ The index must retain source object identity and page-space coordinates. Cursor 
 The desktop renderer now captures an owned inventory of PDFium page-object categories for each displayed page. It walks `PdfPage::objects()` by index and preserves source paint order for path, text, image, shading, XObject form, and unsupported objects. The inventory is captured from the same loaded page used for the current PDFium reference bitmap.
 
 This stage is diagnostic and establishes the extraction boundary only. PDFium remains responsible for rendering the complete original page, including shading, XObject forms, and other complex objects. The inventory flags these object categories because they may need dedicated handling or coverage diagnostics in the later snap index. Path and text objects are inventoried but are not yet converted into snap candidates.
+
+
+## Zoom-aware source rendering (2026-12-09)
+
+The first zoom-aware rendering pass is integrated into the desktop canvas. After the canvas viewport is known, the app computes the needed physical-pixel width and re-renders the original PDF through PDFium when a larger texture is needed. Resolution is bucketed to avoid rerendering continuously during zoom gestures. The 1,600-pixel baseline remains in place; larger textures are limited to 8,192 pixels per dimension and approximately 32 million pixels. The prior texture remains visible if a larger render fails. Takeoff geometry, calibration, pointer mapping, and overlays continue using the unchanged logical page coordinate extent.
+
+This is whole-page, synchronous rendering with one active page texture. Viewport tiles and asynchronous rendering are not implemented yet. Vector page-object extraction remains separate and is reserved for snapping, not display painting.

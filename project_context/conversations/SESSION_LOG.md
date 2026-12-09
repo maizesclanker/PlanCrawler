@@ -42,3 +42,11 @@
 - Checked CI for `27228306e767e89f6c0b18ef36c7440e0db83e8b`: Windows x64 package succeeded (run `48410126980`); Debian 13 x86_64 package succeeded (run `48410127012`). Rust CI run `48410126996` failed at `cargo fmt --all --check` due to formatting in `pdf_vector.rs`; tests and Clippy were skipped. Applying the exact rustfmt changes and rerunning CI.
 - Confirmed the new page-space model is registered in `main.rs`, but not yet connected to PDFium extraction or canvas painting. Existing renderer remains fixed-width raster. No claim of vector rendering or passing unit tests until the next CI run completes.
 - API research reaffirmed the important object coverage: PDFium distinguishes path, text, image, shading, XObject form, and unsupported page objects. Shading/forms/unsupported content need faithful handling or a clearly visible fallback. Text extraction also needs exact font/glyph correspondence; Unicode character extraction alone is not sufficient to synthesize outlines safely.
+
+
+## 2026-12-09 — Ordered PDF object inventory
+
+- Confirmed `044944595a19334ed12f0a30dc17240c89707cbe` passes Rust CI (formatting, tests, Clippy), Windows x64 packaging, and Debian 13 x86_64 packaging.
+- Implemented a real PDFium page-object inventory in the desktop renderer path. Each page load now walks `page.objects()` by index and captures each object's kind in source order, then renders the existing PDFium bitmap from that same page. The inventory is owned and survives the PDFium page borrow.
+- Added pure unit tests for paint-order retention, per-kind counts, empty pages, and fallback classification. Shading, nested XObject forms, and unsupported objects are explicitly marked as requiring page-level fallback. The UI status explicitly notes that raster display remains active.
+- No vector path geometry, text outlines, or viewport vector painting are integrated yet. No snap behavior or `.plan` coordinate changes were introduced. CI for this inventory commit is pending.

@@ -15,7 +15,10 @@ use plancrawler_core::{
 };
 use uuid::Uuid;
 
-use crate::panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button};
+use crate::{
+    panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button},
+    pdf_vector::{PdfPageObjectInventory, PdfPageObjectKind},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ToolMode {
@@ -2455,8 +2458,8 @@ impl PlanCrawlerApp {
             return;
         };
 
-        match render_pdf_page(pdfium, &path, self.active_page) {
-            Ok(image) => {
+        match render_pdf_page_with_inventory(pdfium, &path, self.active_page) {
+            Ok((image, object_inventory)) => {
                 let rgba = image.to_rgba8();
                 let size = [rgba.width() as usize, rgba.height() as usize];
                 let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
@@ -2467,7 +2470,26 @@ impl PlanCrawlerApp {
                     texture,
                     source_size: size,
                 });
-                self.status = format!("Viewing {drawing_title}, page {}.", self.active_page + 1);
+                let object_summary = if object_inventory.is_empty() {
+                    "no page objects".to_owned()
+                } else {
+                    format!(
+                        "{} objects ({} paths, {} text, {} images)",
+                        object_inventory.len(),
+                        object_inventory.count(PdfPageObjectKind::Path),
+                        object_inventory.count(PdfPageObjectKind::Text),
+                        object_inventory.count(PdfPageObjectKind::Image),
+                    )
+                };
+                let fallback_note = if object_inventory.requires_page_fallback() {
+                    " Unsupported/shading/form content detected; full-page bitmap fidelity fallback retained."
+                } else {
+                    " Full-page bitmap remains active pending vector painter validation."
+                };
+                self.status = format!(
+                    "Viewing {drawing_title}, page {}. Indexed {object_summary} in PDF paint order.{fallback_note}",
+                    self.active_page + 1
+                );
             }
             Err(error) => {
                 self.page_texture = None;
@@ -4870,6 +4892,51 @@ fn render_pdf_page(
     page_index: usize,
 ) -> Result<image::DynamicImage, String> {
     render_pdf_page_at_size(pdfium, path, page_index, 1600, 2200)
+}
+
+/// Extracts an ordered inventory of the page's PDF objects alongside the existing
+/// PDFium reference bitmap. This is deliberately diagnostic only: the canvas keeps
+/// the reference bitmap until vector extraction and painting can preserve fidelity.
+fn render_pdf_page_with_inventory(
+    pdfium: &Pdfium,
+    path: &Path,
+    page_index: usize,
+) -> Result<(image::DynamicImage, PdfPageObjectInventory), String> {
+    let document = pdfium
+        .load_pdf_from_file(path, None)
+        .map_err(|error| error.to_string())?;
+    let page = document
+        .pages()
+        .get(page_index as _)
+        .map_err(|error| error.to_string())?;
+
+    let object_inventory = {
+        let objects = page.objects();
+        let mut kinds = Vec::with_capacity(objects.len());
+        for index in 0..objects.len() {
+            let object = objects.get(index).map_err(|error| error.to_string())?;
+            let kind = match object.object_type() {
+                PdfPageObjectType::Path => PdfPageObjectKind::Path,
+                PdfPageObjectType::Text => PdfPageObjectKind::Text,
+                PdfPageObjectType::Image => PdfPageObjectKind::Image,
+                PdfPageObjectType::Shading => PdfPageObjectKind::Shading,
+                PdfPageObjectType::XObjectForm => PdfPageObjectKind::XObjectForm,
+                PdfPageObjectType::Unsupported => PdfPageObjectKind::Unsupported,
+            };
+            kinds.push(kind);
+        }
+        PdfPageObjectInventory::from_ordered_objects(kinds)
+    };
+
+    let config = PdfRenderConfig::new()
+        .set_target_width(1600)
+        .set_maximum_height(2200);
+    let image = page
+        .render_with_config(&config)
+        .and_then(|bitmap| bitmap.as_image())
+        .map_err(|error| error.to_string())?;
+
+    Ok((image, object_inventory))
 }
 
 fn render_pdf_thumbnail(

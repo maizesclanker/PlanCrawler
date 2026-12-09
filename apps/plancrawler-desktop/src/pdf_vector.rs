@@ -225,3 +225,107 @@ mod tests {
         assert!(fine.len() > coarse.len());
     }
 }
+
+
+/// PDFium page-object categories in their original paint order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PdfPageObjectKind {
+    Path,
+    Text,
+    Image,
+    Shading,
+    XObjectForm,
+    Unsupported,
+}
+
+/// Immutable page-object inventory captured while the PDFium page is open.
+/// This is the first extraction-stage artifact; it does not claim that objects
+/// have been converted into drawable vector geometry yet.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PdfPageObjectInventory {
+    ordered_objects: Vec<PdfPageObjectKind>,
+}
+
+impl PdfPageObjectInventory {
+    pub(crate) fn from_ordered_objects(ordered_objects: Vec<PdfPageObjectKind>) -> Self {
+        Self { ordered_objects }
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.ordered_objects.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.ordered_objects.is_empty()
+    }
+
+    pub(crate) fn count(&self, kind: PdfPageObjectKind) -> usize {
+        self.ordered_objects
+            .iter()
+            .filter(|candidate| **candidate == kind)
+            .count()
+    }
+
+    /// Until the renderer handles shadings, nested forms, and unknown objects,
+    /// any page containing one of them must retain the PDFium bitmap fallback.
+    pub(crate) fn requires_page_fallback(&self) -> bool {
+        self.count(PdfPageObjectKind::Shading) > 0
+            || self.count(PdfPageObjectKind::XObjectForm) > 0
+            || self.count(PdfPageObjectKind::Unsupported) > 0
+    }
+
+    #[cfg(test)]
+    fn ordered_objects(&self) -> &[PdfPageObjectKind] {
+        &self.ordered_objects
+    }
+}
+
+#[cfg(test)]
+mod inventory_tests {
+    use super::*;
+
+    #[test]
+    fn inventory_preserves_pdf_paint_order_and_counts_object_types() {
+        let inventory = PdfPageObjectInventory::from_ordered_objects(vec![
+            PdfPageObjectKind::Path,
+            PdfPageObjectKind::Text,
+            PdfPageObjectKind::Image,
+            PdfPageObjectKind::Path,
+        ]);
+
+        assert_eq!(
+            inventory.ordered_objects(),
+            &[
+                PdfPageObjectKind::Path,
+                PdfPageObjectKind::Text,
+                PdfPageObjectKind::Image,
+                PdfPageObjectKind::Path,
+            ]
+        );
+        assert_eq!(inventory.len(), 4);
+        assert_eq!(inventory.count(PdfPageObjectKind::Path), 2);
+        assert_eq!(inventory.count(PdfPageObjectKind::Text), 1);
+        assert_eq!(inventory.count(PdfPageObjectKind::Image), 1);
+        assert!(!inventory.requires_page_fallback());
+    }
+
+    #[test]
+    fn inventory_requires_fallback_for_unimplemented_page_object_categories() {
+        for kind in [
+            PdfPageObjectKind::Shading,
+            PdfPageObjectKind::XObjectForm,
+            PdfPageObjectKind::Unsupported,
+        ] {
+            let inventory = PdfPageObjectInventory::from_ordered_objects(vec![kind]);
+            assert!(inventory.requires_page_fallback());
+        }
+    }
+
+    #[test]
+    fn empty_inventory_is_valid() {
+        let inventory = PdfPageObjectInventory::default();
+        assert!(inventory.is_empty());
+        assert_eq!(inventory.len(), 0);
+        assert!(!inventory.requires_page_fallback());
+    }
+}

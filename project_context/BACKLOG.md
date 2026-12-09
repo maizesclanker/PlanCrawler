@@ -53,3 +53,12 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [x] Fix the Clippy `collapsible_if` in `Project::validate`'s optional page-scale validation. Final Rust CI on `dba43a33352aa8bffed4188ac273eedeec7dc604` passed formatting, all 59 workspace tests (4 AI, 33 core, 22 desktop), and Clippy.
 
 - [x] Correct the `rustfmt` differences in the new `pdf_vector.rs` identified by Rust CI run `48410126996`; rerun format, tests, and Clippy before extending renderer code.
+
+
+## PDF renderer progress
+
+- [x] Capture an owned, ordered PDFium page-object inventory (path/text/image/shading/XObject form/unsupported) alongside the existing reference render; commit pending CI.
+- [ ] Extract transformed path segments, paint attributes, clipping, and alpha into the owned scene.
+- [ ] Resolve exact text glyph identity and extract true embedded/substituted font outlines without approximating with unrelated fonts.
+- [ ] Preserve image resources and unsupported-feature page fallback; implement hybrid painter only when fidelity coverage is proven.
+- [ ] Add page-scene caching and zoom-dependent tessellation; validate high-zoom visual fidelity and existing measurement alignment.

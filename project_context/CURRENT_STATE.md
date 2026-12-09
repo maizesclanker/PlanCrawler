@@ -178,3 +178,11 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 
 - On commit `27228306e767e89f6c0b18ef36c7440e0db83e8b`, Windows packaging passed (run `48410126980`) and Debian 13 packaging passed (run `48410127012`). Rust quality CI run `48410126996` failed only at `cargo fmt --all --check` in the new `pdf_vector.rs`; tests and Clippy were skipped by the workflow. The formatting differences are being corrected. No unit-test pass is claimed for this commit.
 - The current renderer is still raster-only. Next implementation must verify the exact 0.9.6 API signatures and glyph identity mapping before adding extraction; page objects that PDFium reports as unsupported, shading, and nested forms require explicit fidelity fallback rather than omission.
+
+
+## PDF object inventory milestone — 2026-12-09
+
+- CI for formatting-fix commit `044944595a19334ed12f0a30dc17240c89707cbe` passed all three workflows: Rust formatting/tests/Clippy (run `48415373794`), Windows x64 packaging (run `48415373802`), and Debian 13 x86_64 packaging (run `48415375768`).
+- Added the first live PDFium extraction-stage artifact: an owned ordered inventory of page object categories (path, text, image, shading, XObject form, unsupported), captured from `PdfPage::objects()` while the page is loaded. The reference bitmap is still rendered from the same open page and remains the canvas display.
+- Inventory preserves source paint order, counts categories, and flags shading/forms/unsupported objects as requiring the current whole-page fidelity fallback. This is not vector rendering; it establishes a verified extraction boundary without dropping content or changing takeoff coordinates.
+- Exact pinned crate APIs were checked against `pdfium-render 0.9.6` documentation: `PdfPageObjectsCommon::len/get`, `PdfPageObject::object_type`, and `PdfPageObjectType` categories. Glyph-to-font-outline mapping and path segment transformation still need dedicated extraction work.

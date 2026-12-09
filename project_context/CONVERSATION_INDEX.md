@@ -29,3 +29,4 @@ For each future PlanCrawler conversation:
 - Add a dated entry to `SESSION_LOG.md`.
 - Include user requirements, implementation details, commit SHA, tests, CI runs, artifacts, decisions, unresolved issues, and follow-ups.
 - Update `CURRENT_STATE.md`, `DECISIONS.md`, and `BACKLOG.md` where applicable.
+| 2026-12-09 | PDFium ordered page-object inventory extraction milestone | [SESSION_LOG.md](conversations/SESSION_LOG.md) |

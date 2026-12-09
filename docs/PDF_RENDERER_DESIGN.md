@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: implementation design approved; renderer code not yet integrated._
+_Status: staged implementation; page-object inventory is integrated, but vector geometry extraction and viewport painting are not yet integrated._
 
 ## Objective
 
@@ -75,3 +75,10 @@ The index must retain source object identity and page-space coordinates. Cursor 
 - Zoom/pan do not cause re-extraction or alter page coordinates.
 - Large civil plan sets remain responsive and scene caching has bounded memory use.
 - Windows and Debian package builds pass, followed by manual visual comparison on both platforms.
+
+
+## Implemented extraction stage
+
+The desktop renderer now captures an owned inventory of PDFium page-object categories for each displayed page. It walks `PdfPage::objects()` by index and preserves source paint order for path, text, image, shading, XObject form, and unsupported objects. The inventory is captured from the same loaded page used for the current PDFium reference bitmap.
+
+This stage is diagnostic and establishes the extraction boundary only. The bitmap remains the displayed page. Pages containing shading, XObject forms, or unsupported objects are flagged as requiring page-level fidelity fallback. Path and text objects are inventoried but are not yet converted to vector geometry.

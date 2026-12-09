@@ -1,3 +1,12 @@
+## 2026-12-08 — Rust formatting repair and CI restart
+
+- Continued the portable project bundle milestone after the first Rust CI run failed at `cargo fmt --all --check`; tests and Clippy had not run on that commit.
+- Added a temporary one-time GitHub Actions workflow on `main` to run the repository's pinned stable rustfmt and commit its exact formatting output. The formatter job completed successfully.
+- Formatting-only commit: `70fcee289079d510200475ee4c5bf1766ad4a910` (`Apply rustfmt across workspace`). It reformatted `app.rs`, `bundle.rs`, `model.rs`, and `storage.rs`; no functional edits were intended.
+- The temporary formatter workflow is being removed in the follow-up documentation commit. The standard Rust CI, Debian packaging, and Windows packaging workflows will then run against the cleaned main commit.
+- No test or Clippy pass is claimed yet. Debian desktop manual testing remains deferred because the user does not currently have access to that machine.
+- Authorship remains explicitly **100% clanker-coded**: application code and project documentation are authored by ChatGPT (the clanker), with requirements and product direction from the human owner.
+
 # PlanCrawler session log
 
 Append new entries at the top. Do not delete or rewrite older entries; add a correction entry if needed.

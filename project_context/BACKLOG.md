@@ -36,7 +36,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 6. Revision overlay/comparison, bookmarks, hyperlinks, and sheet sets.
 7. OCR, schedules/legend extraction, symbol detection and repeated-count assistance.
 8. Desktop AI proposal review/edit/approval UI, image tiling, cross-sheet context, and local vision-model adapter.
-9. Portability follow-ups: add optional SHA-256 asset digests, a user-selectable import folder name, richer conflict recovery, and bundle version migration policy. Core directory bundle export/import is implemented but awaits CI verification and manual desktop checks.
+9. Portability follow-ups: add optional SHA-256 asset digests, a user-selectable import folder name, richer conflict recovery, and bundle version migration policy. Core directory bundle export/import is implemented; automated CI verification is pending, while manual desktop checks remain deferred.
 
 ## Quality and release readiness
 - [ ] Native OS-level floating-panel test on Linux and Windows; current headless tests do not fully validate window-manager behavior.
@@ -45,4 +45,4 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Security/privacy review of AI provider configuration and project file handling.
 - [ ] Signed installers / native distribution formats and release process for 1.0.
 
-- [ ] Resolve repository-wide `cargo fmt --all --check` failures in `app.rs`, `bundle.rs`, `model.rs`, and `storage.rs`; Rust CI currently stops before unit tests and Clippy. Re-run all three checks after formatting.
+- [x] Resolve repository-wide `cargo fmt --all --check` failures in `app.rs`, `bundle.rs`, `model.rs`, and `storage.rs` with canonical `cargo fmt --all`; committed as `70fcee289079d510200475ee4c5bf1766ad4a910`. Re-run formatting, workspace tests, and Clippy on the cleaned main branch; update this item if any follow-up issue appears.

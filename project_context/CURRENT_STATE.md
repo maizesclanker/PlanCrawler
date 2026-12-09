@@ -1,12 +1,12 @@
 # Current project state
 
-_Last verified: 2026-12-08_
+_Last verified: 2026-12-08 (source formatting corrected; full CI rerun pending)_
 
 ## Repository
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified HEAD: `bbd480e83fd9ae298fc0fd33f50963c9deb1432f` (`Archive recovery implementation and CI verification`).
+- Latest verified application source baseline: `70fcee289079d510200475ee4c5bf1766ad4a910` (`Apply rustfmt across workspace`). Documentation/CI verification commit is pending.
 - Latest application code commit: `960025ffc5bc2d7054e3397b263122559633b9d2` (`Fix recovery prompt egui identifier`); includes the autosave/recovery implementation.
 - Workspace version: `0.1.0`
 - License: MIT.
@@ -76,7 +76,7 @@ User requested:
 
 Implemented on `main`. Arc preview is expanded into curve segments, and arc input state is reset when pending geometry is cleared. Exact arc endpoints are retained during tessellation.
 
-## Latest CI verification — recovery milestone 2026-12-08
+## Latest previously verified CI — recovery milestone 2026-12-08
 
 All three GitHub Actions workflows completed successfully on commit `960025ffc5bc2d7054e3397b263122559633b9d2`:
 
@@ -130,14 +130,14 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - Local Rust/Cargo build environment was previously unavailable in the assistant's execution environment. Do not claim an assistant-side local native build was run. CI packages are the current verified builds.
 
 
-## Portable project bundles (implementation in progress; 2026-12-08)
+## Portable project bundles (implemented; automated verification pending; 2026-12-08)
 
 - Added a core directory-bundle format with `project.plan`, `manifest.json`, and UUID-named PDF assets under `drawings/`.
 - Export rewrites only the bundled copy to relative PDF paths; original project state and source PDFs are preserved.
 - Import validates bundle version, project schema/integrity, drawing IDs/page counts/paths, expected relative asset names, file presence and byte sizes. Symlinks and unsafe paths are rejected.
 - Import copies into a new project-named destination and refuses to overwrite. Partial export/import directories are cleaned up on failure.
 - Desktop File menu now has Import portable bundle and Export portable bundle actions. Import prompts for bundle folder and destination parent.
-- Automated tests authored for round-trip, missing PDF cleanup, destination no-overwrite, and traversal rejection. On commit `f50a55653b0f279fd25c5029d482f263ae699668`, Debian and Windows packaging builds succeeded. Rust CI failed at `cargo fmt --all --check`; test and Clippy steps were skipped. The bundle tests have therefore not yet been executed by CI.
+- Automated tests authored for round-trip, missing PDF cleanup, destination no-overwrite, and traversal rejection. On implementation commit `f50a55653b0f279fd25c5029d482f263ae699668`, Debian and Windows packaging builds succeeded; Rust CI stopped at formatting. A one-time GitHub Actions formatter then applied canonical rustfmt output and committed it as `70fcee289079d510200475ee4c5bf1766ad4a910`. The normal Rust CI run on the formatting-fix commit is being rerun after removal of the temporary formatter workflow; bundle tests and Clippy remain unverified until that run completes.
 - Bundle format is a directory, not an archive. Byte-size checks detect truncation/mismatch but are not cryptographic checksums.
 
 ## Authorship

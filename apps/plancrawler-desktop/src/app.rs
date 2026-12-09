@@ -2652,7 +2652,11 @@ impl PlanCrawlerApp {
                                 .fill(Color32::from_rgb(rgb[0], rgb[1], rgb[2]))
                                 .stroke(Stroke::new(
                                     if selected { 2.0 } else { 1.0 },
-                                    if selected { Color32::WHITE } else { Color32::GRAY },
+                                    if selected {
+                                        Color32::WHITE
+                                    } else {
+                                        Color32::GRAY
+                                    },
                                 ));
                             if ui.add(button).on_hover_text(label).clicked() {
                                 self.crosshair_color = rgb;

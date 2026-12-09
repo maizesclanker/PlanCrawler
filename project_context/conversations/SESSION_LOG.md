@@ -1,3 +1,14 @@
+## 2026-12-08 — Bundle, formatting, tests, and Clippy verified
+
+- Fixed the bundle exporter to check for a missing source PDF before attempting symlink metadata inspection. Missing files now return the documented `BundleError::MissingSource` and failed exports clean up partial bundle directories.
+- Added the desktop crate's missing `tempfile.workspace = true` dev-dependency so its unit-test targets compile.
+- Applied canonical rustfmt output to `app.rs`, `bundle.rs`, `model.rs`, and `storage.rs` in commit `70fcee289079d510200475ee4c5bf1766ad4a910`; removed the temporary formatter workflow in the subsequent docs cleanup.
+- Fixed Clippy's `collapsible_if` finding in project page-scale validation in `dba43a33352aa8bffed4188ac273eedeec7dc604`.
+- Final Rust CI run `48198772935` passed formatting, tests, and Clippy. Exact test results: 4 AI + 33 core + 22 desktop = 59 passed, 0 failed.
+- Debian package workflow `48198772832` succeeded on the same source commit.
+- Windows package workflow `48198772981` was still in progress at the time of this log update; its outcome will be recorded once complete.
+- No Debian desktop manual testing was attempted because the user still does not have access to that machine. No local assistant-side build is claimed.
+
 ## 2026-12-08 — Clippy follow-up from project validation
 
 - On commit `1246c574d92324a2480b17c9380776c99f2f3c9c`, `cargo fmt --all --check` passed and the complete workspace test suite passed: 53 tests, 0 failures (4 AI, 33 core, 16 desktop).

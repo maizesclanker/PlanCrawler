@@ -1,12 +1,12 @@
 # Current project state
 
-_Last verified: 2026-12-08 (source formatting corrected; full CI rerun pending)_
+_Last verified: 2026-12-08 — Rust CI and Debian package passed; Windows package run was still in progress at documentation update._
 
 ## Repository
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified application source baseline: `70fcee289079d510200475ee4c5bf1766ad4a910` (`Apply rustfmt across workspace`). Documentation/CI verification commit is pending.
+- Latest verified application source baseline: `dba43a33352aa8bffed4188ac273eedeec7dc604` (`Simplify project scale validation for Clippy`).
 - Latest application code commit: `960025ffc5bc2d7054e3397b263122559633b9d2` (`Fix recovery prompt egui identifier`); includes the autosave/recovery implementation.
 - Workspace version: `0.1.0`
 - License: MIT.

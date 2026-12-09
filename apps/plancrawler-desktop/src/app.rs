@@ -2514,7 +2514,7 @@ impl PlanCrawlerApp {
                     texture,
                     logical_size: size,
                     render_size: size,
-                    render_width_bucket: 1600,
+                    render_width_bucket: size[0],
                     failed_render_width_bucket: None,
                 });
                 let object_summary = if object_inventory.is_empty() {

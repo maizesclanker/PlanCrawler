@@ -18,7 +18,7 @@ _Last verified: 2026-12-09 — latest main commit `de712edd`; Windows and Debian
 - Original PDF remains the authoritative display source; PDFium renders it. PlanCrawler does not manually repaint the PDF's paths, glyphs, hatches, images, masks, or transparency.
 - `TextureCache` now separates `logical_size` (stable takeoff/calibration coordinate extent) from `render_size` (actual bitmap dimensions). They currently start equal to preserve the legacy 1,600 px / 2,200 px capped render mapping. Higher-resolution rendering must only change `render_size`; it must not alter `.plan` coordinates or calibration.
 - Added a regression test demonstrating that a higher-resolution render preserves page-to-screen mapping. The zoom-aware renderer is not yet active.
-- Latest CI on `de712edd`: 29 tests passed, formatting passed, Windows package passed, Debian 13 package passed; Clippy failed only because the obsolete `render_pdf_page` wrapper was unused. The wrapper is removed in the follow-up commit; its CI result is pending.
+- Latest CI on `de712edd`: 29 tests passed, formatting passed, Windows package passed, Debian 13 package passed; Clippy failed only because the obsolete `render_pdf_page` wrapper was unused. The wrapper is removed in the follow-up commit; the first formatting check found one line-wrap difference, corrected in the next commit.
 
 ## Product purpose
 

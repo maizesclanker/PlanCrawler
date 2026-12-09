@@ -69,3 +69,9 @@
 - Added a regression test asserting that changing the bitmap render resolution does not change page-to-screen or screen-to-page mapping when the logical page extent is held constant.
 - Updated PDF renderer design and project state. No zoom-aware rendering has been enabled yet; no `.plan` schema or stored geometry changed.
 - Current branch remains `main`; CI for this follow-up is pending.
+
+
+## 2026-12-09 — PDF coordinate refactor formatting correction
+
+- CI for `fcbf82907279db9a1964b68384d041442b1db22c` stopped at `cargo fmt --all --check`; the only reported difference was rustfmt's preferred line wrapping for the Y-axis scale calculation after renaming the coordinate variable.
+- Applied the exact rustfmt layout. Test and Clippy steps were skipped in that run; Windows and Debian package builds were still in progress at the time of this correction.

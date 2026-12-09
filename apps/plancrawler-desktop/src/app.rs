@@ -2398,8 +2398,9 @@ impl PlanCrawlerApp {
         };
         let standard_x =
             page_width_points / logical_size[0].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
-        let standard_y =
-            page_height_points / logical_size[1].max(1) as f64 / 72.0 * feet_per_paper_inch * 0.3048;
+        let standard_y = page_height_points / logical_size[1].max(1) as f64 / 72.0
+            * feet_per_paper_inch
+            * 0.3048;
         let old = self
             .active_drawing()
             .and_then(|d| d.page(self.active_page))

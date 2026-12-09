@@ -6,7 +6,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Immediate follow-up / verification
 
-- [ ] Verify CI after replacing the deprecated egui texture resolution accessor and removing unnecessary casts (follow-up to `a141d34`).
+- [x] Resolve Clippy's deprecated texture-resolution accessor and unnecessary casts in `4981f4b`; final Rust CI, Windows, and Debian workflows pass on `01903dd`.
 - [x] Verify CI for the initial zoom-bucketed PDFium re-rendering implementation on `01903dd`: Rust formatting, 70 tests, and Clippy passed; Windows x64 and Debian 13 packages passed.
 - [ ] Manual Windows regression test: zoom into fine text/linework at multiple levels, verify overlays and calibration remain aligned, pan/fit, switch pages, and inspect portrait/landscape sheets. Windows artifact is available from run `48432677760` until 2027-01-08.
 

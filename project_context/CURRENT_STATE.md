@@ -6,8 +6,8 @@ _Last verified: 2026-12-09 — `01903dd` passes Rust formatting, all 70 tests, a
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified application source baseline: `dba43a33352aa8bffed4188ac273eedeec7dc604` (`Simplify project scale validation for Clippy`).
-- Latest application code commit: `960025ffc5bc2d7054e3397b263122559633b9d2` (`Fix recovery prompt egui identifier`); includes the autosave/recovery implementation.
+- Latest verified application source baseline: `01903dd2ed7587c6edae9ed766014c52a93d6e17` (`Track actual initial PDF texture width`); all CI checks passed.
+- Latest application code commit: `01903dd2ed7587c6edae9ed766014c52a93d6e17` (`Track actual initial PDF texture width`); documentation follow-up: `187e3e63d9eb722239533163901d756f5ef43366`.
 - Workspace version: `0.1.0`
 - License: MIT.
 - Rust workspace edition: 2024; declared minimum Rust: 1.95.
@@ -19,11 +19,11 @@ _Last verified: 2026-12-09 — `01903dd` passes Rust formatting, all 70 tests, a
 - `logical_size` remains fixed for page geometry, calibration, pointer mapping, and overlays. Only `render_size` and the render bucket change. Failed higher-resolution renders preserve the previous texture and are not retried continuously at the same bucket.
 - Added a regression test for bucket selection and render memory bounds. The first implementation rerenders synchronously on the UI thread and keeps one active page texture; asynchronous rendering and viewport tiles remain future optimizations. CI for `01903dd2ed7587c6edae9ed766014c52a93d6e17` passed: Rust formatting, 70 tests, and Clippy (run `48432677665`); Debian 13 package (run `48432677722`); Windows x64 package (run `48432677760`). Windows test artifact `PlanCrawler-Windows-x64-v0.1.0` is available from the Windows workflow run until 2027-01-08.
 
-- CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows x64 package passed (run `48431334312`); Debian 13 x86_64 package passed (run `48431334323`); formatting and all Rust tests passed; Clippy failed only on the deprecated `TextureHandle::size()` call and two unnecessary `usize` casts in the debug assertion (run `48431334280`). The follow-up replaces this with `resolution()` and removes the casts; follow-up CI pending.
+- CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows x64 package passed (run `48431334312`); Debian 13 x86_64 package passed (run `48431334323`); formatting and all Rust tests passed; Clippy failed only on the deprecated `TextureHandle::size()` call and two unnecessary `usize` casts in the debug assertion (run `48431334280`). The follow-up in `4981f4b` replaces this with `resolution()` and removes the casts; subsequent Rust CI, Windows, and Debian workflows passed.
 
 - Original PDF remains the authoritative display source; PDFium renders it. PlanCrawler does not manually repaint the PDF's paths, glyphs, hatches, images, masks, or transparency.
-- `TextureCache` separates `logical_size` (stable takeoff/calibration coordinate extent) from `render_size` (actual bitmap dimensions). They currently start equal to preserve the legacy capped render mapping. Future higher-resolution rendering must change only `render_size`; `.plan` coordinates and calibration must not change.
-- Added a coordinate-mapping regression test and a debug assertion that cached render dimensions match the uploaded texture. The zoom-aware renderer is not active yet.
+- `TextureCache` separates `logical_size` (stable takeoff/calibration coordinate extent) from `render_size` (actual bitmap dimensions). They currently start equal to preserve the legacy capped render mapping. Higher-resolution rendering changes only `render_size`; `.plan` coordinates and calibration remain unchanged.
+- Added a coordinate-mapping regression test and a debug assertion that cached render dimensions match the uploaded texture. The zoom-aware renderer is active in bounded whole-page form; viewport tiles and snap geometry remain pending.
 - CI for `af32628`: Windows and Debian 13 packages passed; formatting and all tests passed; Clippy failed on one unused local binding for `render_size`. The next commit uses that value to assert texture/cache consistency and reruns CI.
 
 ## Product purpose

@@ -154,3 +154,14 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - The Preferences crosshair color edit button dismisses the Preferences menu instead of allowing selection. The menu nests egui's color-picker popup; the fix replaces it with an inline palette of direct color buttons.
 - User requested true full-resolution vector PDF display followed by cursor snapping to PDF vector points. Current renderer is confirmed to be raster-only: the page render function fixes target width at 1,600 pixels and the UI uploads the result as an egui texture.
 - Vector-native rendering is an architectural feature, not a resolution bump. Required design: page-space object model, vector path/text rendering, image-object support, transforms/clipping/transparency, fidelity fallback for unsupported PDF features, and a separate geometry index reusable by snapping. It is not implemented in this UI-fix commit.
+
+
+## PDF renderer work — 2026-12-09
+
+- User requested replacing rasterized PDF display with full-resolution vector graphics, followed by cursor snapping to PDF vector points.
+- Latest source inspected at `0d6a4ac5b158a3db026240dcebb6f338eac30f95`: `ensure_page_texture()` invokes `render_pdf_page()`, which renders a 1,600-pixel-wide bitmap and uploads it as an egui texture. This is the current raster-only canvas path.
+- The pinned `pdfium-render 0.9.6` API exposes ordered page objects, path segments, text characters, and font glyph-outline paths. This supports a custom vector page-scene/painter approach; PDFium's regular page render remains bitmap output.
+- Added detailed implementation contract in `docs/PDF_RENDERER_DESIGN.md`. The renderer code is not yet implemented or integrated. Next code work is PDFium object extraction into an owned immutable page scene, including paths and glyph outlines, with embedded images retained as raster resources and an explicit fallback for unsupported PDF features.
+- Critical compatibility constraint: preserve the existing logical page-image coordinate extent used by .plan measurements, calibration, overlays, and hit testing. Add a reversible PDF-points-to-existing-page-coordinates mapping; do not migrate project data as part of renderer work.
+- Snap geometry must be stored separately from paint commands and use the same stable page coordinate space. Cursor snapping follows renderer validation.
+- User's current manual test platform is Windows; Debian has not been manually tested in this feedback cycle.

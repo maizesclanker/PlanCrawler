@@ -13,6 +13,7 @@ This index covers PlanCrawler-related ChatGPT project conversations known to the
 | 2026-12-02 to 2026-12-05 | Continued development, builds, scale/rendering, cursor preferences, arcs, toolbar and packaging | [2026-12-02-05-feature-work.md](conversations/2026-12-02-05-feature-work.md) |
 | 2026-12-08 | CI verification, schema integrity, portable project bundles, formatting repair, and 100% clanker-coded authorship declaration | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 | 2026-12-09 | Windows feedback: crosshair color picker dismissal and vector-native PDF rendering requirement | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
+| 2026-12-09 | Vector PDF renderer architecture and snap-ready page geometry | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 | Ongoing | Append-only session notes | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 
 ## Archive completeness

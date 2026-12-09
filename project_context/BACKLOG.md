@@ -16,6 +16,8 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.
 
 ## Next implementation work (not blocked by desktop access)
+- [ ] **Vector PDF renderer (highest priority):** implement the owned PDF page scene and vector painter per [PDF_RENDERER_DESIGN.md](../docs/PDF_RENDERER_DESIGN.md). Extract ordered path and glyph outlines in PDF page space, preserve embedded images as raster resources, and use explicit page-level fallback for unsupported PDF features. Keep existing .plan measurement coordinates unchanged. Do not ship incomplete vector coverage as the default until visual fidelity and fallback tests pass.
+- [ ] Build the snap-ready geometry index from the same page scene after the vector renderer is validated; add endpoint, segment, curve, glyph, and image-bound snap candidates with screen-scale-aware tolerance.
 - [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
 - [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
 - [x] Resolve relative drawing-PDF paths against the project directory and add a validated Relink PDF workflow for missing sources.

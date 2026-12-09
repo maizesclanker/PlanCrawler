@@ -62,6 +62,8 @@ The roadmap is directional; milestones will change as users test the application
 
 ## Delivery priority
 
+0. Replace fixed-resolution PDF page textures with the vector/hybrid page-scene renderer defined in [PDF_RENDERER_DESIGN.md](PDF_RENDERER_DESIGN.md); preserve existing .plan coordinates and use the scene geometry for the subsequent PDF snap feature.
+
 0. Replace the fixed 1,600-pixel raster PDF page display with a vector-native PDF renderer that preserves source page coordinates and object geometry; then build PDF vector-point snapping on that shared geometry model.
 
 1. Complete and field-test page scaling and basic markup tools on real civil/site plan sets.

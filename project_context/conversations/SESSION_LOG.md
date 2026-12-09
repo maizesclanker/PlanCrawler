@@ -15,3 +15,13 @@
 - Confirmed the current PDF path is raster-only: PDFium renders each page at a fixed 1,600-pixel target width, then the app uploads the bitmap as an egui texture. This is not full-resolution vector display.
 - Recorded a vector-native renderer as the next architectural priority. It must preserve page-space PDF object geometry and render paths/text at display scale, retain embedded images, handle transforms/clipping/transparency, and expose geometry independently for subsequent cursor snapping. A higher-DPI bitmap/tile cache is explicitly not considered a vector-rendering implementation.
 - Commit: pending; CI and Windows package validation pending.
+
+
+## 2026-12-09 — Vector PDF renderer implementation design
+
+- Continued the user's request to replace rasterized PDF display with full-resolution vector rendering, with cursor snapping as the following feature.
+- Inspected the active renderer in `app.rs`: PDFium renders each active page to a bitmap with a fixed 1,600-pixel target width; the UI displays that bitmap as an egui texture. The existing page-image coordinate extent is also used by measurement geometry, calibration, overlays, and hit testing.
+- Confirmed the pinned `pdfium-render 0.9.6` API exposes page-object collections, vector path segments, text characters, and font glyph-outline paths. This is the foundation for a custom owned page-scene and egui vector painter. PDFium's standard page-render function itself remains bitmap based.
+- Added `docs/PDF_RENDERER_DESIGN.md` specifying ordered page-object extraction, path and glyph outline painting, raster image resource handling, unsupported-feature fallback, coordinate compatibility, caching, fidelity checks, and the later snap-ready geometry index.
+- No renderer code has been changed yet. The design explicitly requires an owned immutable scene, preserving PDF source order and the existing .plan coordinate model; incomplete feature coverage must use a visible/documented fallback rather than silently dropping PDF content.
+- Source baseline: `0d6a4ac5b158a3db026240dcebb6f338eac30f95`. Documentation commit pending. Tests not run because this is design/documentation only.

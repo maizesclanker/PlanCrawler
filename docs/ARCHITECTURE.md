@@ -119,3 +119,8 @@ The current desktop canvas is not vector-native: it rasterizes each PDF page to 
 The next renderer should keep the PDF as the source of truth and retain PDF page-space coordinates independently of view zoom and pan. It must render vector paths and text at display scale, preserve embedded raster images as image objects, and account for transforms, clipping, fills/strokes, transparency, and page rotation/crop boxes. Unsupported or complex PDF features must not silently disappear; the implementation should retain a fidelity-preserving fallback for those cases while the vector coverage grows.
 
 Expose a page-object geometry/index layer separately from painting. That layer will later supply cursor-snap candidates (path endpoints, segment intersections, curve extrema/control geometry where appropriate, and text/image bounds) without coupling snapping to its screen-space output. The current bitmap renderer remains in place until a replacement passes visual-fidelity, coordinate-mapping, zoom, and performance tests.
+
+
+## Vector PDF rendering implementation plan
+
+The detailed implementation contract is maintained in [PDF_RENDERER_DESIGN.md](PDF_RENDERER_DESIGN.md). The renderer will extract an owned page scene from PDFium's ordered page objects, paint path and glyph outlines as vector geometry, preserve embedded raster images as images, and use an explicit fallback for PDF features not yet faithfully composited. PDF page-space coordinates will be mapped into the existing logical page-image coordinate system so saved .plan measurements and calibration remain unchanged. The same owned scene will provide a separate geometry index for later cursor snapping.

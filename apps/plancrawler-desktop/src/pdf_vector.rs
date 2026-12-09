@@ -78,7 +78,10 @@ impl PdfVectorPageSpace {
         logical_height: f64,
     ) -> Option<Self> {
         let values = [width_points, height_points, logical_width, logical_height];
-        if values.iter().any(|value| !value.is_finite() || *value <= 0.0) {
+        if values
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0)
+        {
             return None;
         }
         Some(Self {
@@ -128,15 +131,7 @@ pub(crate) fn tessellate_cubic(
         0.25
     };
     let mut points = vec![start];
-    tessellate_cubic_into(
-        start,
-        control1,
-        control2,
-        end,
-        tolerance,
-        0,
-        &mut points,
-    );
+    tessellate_cubic_into(start, control1, control2, end, tolerance, 0, &mut points);
     points
 }
 
@@ -201,12 +196,16 @@ mod tests {
     fn invalid_page_space_and_non_finite_points_are_rejected() {
         assert!(PdfVectorPageSpace::new(0.0, 792.0, 1600.0, 2000.0).is_none());
         let space = PdfVectorPageSpace::new(612.0, 792.0, 1600.0, 2000.0).unwrap();
-        assert!(space
-            .pdf_to_logical(PdfVectorPoint::new(f64::NAN, 0.0))
-            .is_none());
-        assert!(space
-            .logical_to_pdf(PdfVectorPoint::new(0.0, f64::INFINITY))
-            .is_none());
+        assert!(
+            space
+                .pdf_to_logical(PdfVectorPoint::new(f64::NAN, 0.0))
+                .is_none()
+        );
+        assert!(
+            space
+                .logical_to_pdf(PdfVectorPoint::new(0.0, f64::INFINITY))
+                .is_none()
+        );
     }
 
     #[test]

@@ -51,3 +51,5 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [x] Fix the desktop test compile failure by declaring `tempfile.workspace = true` under desktop dev-dependencies (`a0c480c2434546cf8f1429db7603bc74d9e8e263`).
 - [x] Fix bundle export's missing-source error classification: check source existence before calling `symlink_metadata`, so a missing PDF returns `BundleError::MissingSource` (`1246c574d92324a2480b17c9380776c99f2f3c9c`).
 - [x] Fix the Clippy `collapsible_if` in `Project::validate`'s optional page-scale validation. Final Rust CI on `dba43a33352aa8bffed4188ac273eedeec7dc604` passed formatting, all 59 workspace tests (4 AI, 33 core, 22 desktop), and Clippy.
+
+- [x] Correct the `rustfmt` differences in the new `pdf_vector.rs` identified by Rust CI run `48410126996`; rerun format, tests, and Clippy before extending renderer code.

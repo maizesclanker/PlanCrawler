@@ -172,3 +172,9 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - Added `apps/plancrawler-desktop/src/pdf_vector.rs` as the owned page-space scene foundation: PDF vector point/path/command/stroke types, reversible PDF-points-to-existing-logical-page coordinate mapping, and adaptive cubic Bézier tessellation.
 - The module intentionally stores no borrowed PDFium handles. This allows the renderer scene and future snap index to outlive a PDFium page borrow and remain independent of viewport zoom/pan.
 - Four unit tests cover page-origin mapping, coordinate round-trip, invalid numeric inputs, and adaptive curve subdivision. PDFium page-object extraction and actual canvas painting are still pending; the current raster renderer remains active.
+
+
+## PDF renderer CI follow-up — 2026-12-09
+
+- On commit `27228306e767e89f6c0b18ef36c7440e0db83e8b`, Windows packaging passed (run `48410126980`) and Debian 13 packaging passed (run `48410127012`). Rust quality CI run `48410126996` failed only at `cargo fmt --all --check` in the new `pdf_vector.rs`; tests and Clippy were skipped by the workflow. The formatting differences are being corrected. No unit-test pass is claimed for this commit.
+- The current renderer is still raster-only. Next implementation must verify the exact 0.9.6 API signatures and glyph identity mapping before adding extraction; page objects that PDFium reports as unsupported, shading, and nested forms require explicit fidelity fallback rather than omission.

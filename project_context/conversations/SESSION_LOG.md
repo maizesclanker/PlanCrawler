@@ -35,3 +35,10 @@
 - Added four unit tests: PDF-to-logical corner mapping, round-trip coordinate conversion, rejection of invalid dimensions/non-finite points, and adaptive curve tessellation retaining exact endpoints.
 - Renderer extraction and UI painting are not yet integrated; the existing fixed-width bitmap renderer remains active until the object extraction and fidelity fallback work is complete.
 - Source parent: `84cc79629fbf8b3d39b49eb0a78289176dbfb04d`; code commit pending. CI not yet run.
+
+
+## 2026-12-09 — Renderer foundation CI review
+
+- Checked CI for `27228306e767e89f6c0b18ef36c7440e0db83e8b`: Windows x64 package succeeded (run `48410126980`); Debian 13 x86_64 package succeeded (run `48410127012`). Rust CI run `48410126996` failed at `cargo fmt --all --check` due to formatting in `pdf_vector.rs`; tests and Clippy were skipped. Applying the exact rustfmt changes and rerunning CI.
+- Confirmed the new page-space model is registered in `main.rs`, but not yet connected to PDFium extraction or canvas painting. Existing renderer remains fixed-width raster. No claim of vector rendering or passing unit tests until the next CI run completes.
+- API research reaffirmed the important object coverage: PDFium distinguishes path, text, image, shading, XObject form, and unsupported page objects. Shading/forms/unsupported content need faithful handling or a clearly visible fallback. Text extraction also needs exact font/glyph correspondence; Unicode character extraction alone is not sufficient to synthesize outlines safely.

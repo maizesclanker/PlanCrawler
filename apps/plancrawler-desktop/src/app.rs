@@ -383,7 +383,11 @@ fn desired_pdf_render_width(
     } else {
         BASE_PDF_RENDER_WIDTH
     };
-    let bucket = desired_width.next_power_of_two().min(MAX_PDF_RENDER_DIMENSION);
+    let bucket = if desired_width <= BASE_PDF_RENDER_WIDTH {
+        BASE_PDF_RENDER_WIDTH
+    } else {
+        desired_width.next_power_of_two().min(MAX_PDF_RENDER_DIMENSION)
+    };
     let aspect_ratio = logical_height as f64 / logical_width as f64;
     let max_width_for_height = MAX_PDF_RENDER_DIMENSION as f64 / aspect_ratio;
     let max_width_for_pixels = (MAX_PDF_RENDER_PIXELS / aspect_ratio).sqrt();

@@ -1,25 +1,25 @@
 # Project backlog and next steps
 
-_Last reviewed: 2026-12-08_
+_Last reviewed: 2026-12-09_
 
 This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.md](../docs/ROADMAP.md); update both when priorities or status change.
 
 ## Immediate follow-up / verification
 
 - [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `960025ffc5bc2d7054e3397b263122559633b9d2`; Rust CI reports 49 tests passed (4 AI, 25 core, 20 desktop), formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--recovery-milestone-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).
-- [ ] **Deferred — user currently has no access to Debian machine:** Manually exercise the Arrow option and other cursor selections in Preferences on Debian 13.
-- [ ] **Deferred — Debian desktop access unavailable:** Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
-- [ ] **Deferred — Debian desktop access unavailable:** Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.
-- [ ] **Deferred — requires desktop access and a sample drawing:** Confirm arc midpoint behavior on real drawings; inspect closure behavior for areas/perimeters.
-- [ ] **Deferred — Debian desktop access unavailable:** Test View toolbar visibility combinations and ensure hidden controls remain accessible through menus/keyboard shortcuts.
-- [ ] **Deferred — Debian desktop access unavailable:** Test imperial defaults for new projects, calibration distance entry, and all length/area/volume displays; confirm existing project compatibility.
-- [ ] **Deferred — user currently has no access to Debian machine:** Run packaged Debian 13 build on the target machine. CI packaging has passed, but local runtime verification remains unperformed.
+- [ ] **User can now test Debian 13:** Manually exercise the Arrow option and other cursor selections in Preferences; record results when supplied.
+- [ ] **User can now test Debian 13:** Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
+- [ ] **User can now test Debian 13:** Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.
+- [ ] **User can now test Debian 13 with a sample drawing:** Confirm arc midpoint behavior on real drawings; inspect closure behavior for areas/perimeters.
+- [ ] **User can now test Debian 13:** Test View toolbar visibility combinations and ensure hidden controls remain accessible through menus/keyboard shortcuts.
+- [ ] **User can now test Debian 13:** Test imperial defaults for new projects, calibration distance entry, and all length/area/volume displays; confirm existing project compatibility.
+- [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.
 
 ## Next implementation work (not blocked by desktop access)
 - [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
 - [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
 - [x] Resolve relative drawing-PDF paths against the project directory and add a validated Relink PDF workflow for missing sources.
-- [ ] Add configurable autosave intervals, user-visible recovery settings, and richer recovery diagnostics.
+- [x] Add configurable autosave intervals, user-visible recovery settings, and basic recovery diagnostics (enabled state, interval, snapshot count, storage path). Manual backup/export and richer diagnostics remain future work.
 - [x] Add an explicit schema-version gate and validate project references, geometry, scale values, and appearance data before loading or saving.
 - [ ] Add version-to-version migration functions when the schema next changes; no speculative rewrite of current v1 data.
 
@@ -36,7 +36,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 6. Revision overlay/comparison, bookmarks, hyperlinks, and sheet sets.
 7. OCR, schedules/legend extraction, symbol detection and repeated-count assistance.
 8. Desktop AI proposal review/edit/approval UI, image tiling, cross-sheet context, and local vision-model adapter.
-9. Portability follow-ups: add optional SHA-256 asset digests, a user-selectable import folder name, richer conflict recovery, and bundle version migration policy. Core directory bundle export/import is implemented; automated CI verification is pending, while manual desktop checks remain deferred.
+9. Portability follow-ups: add optional SHA-256 asset digests, a user-selectable import folder name, richer conflict recovery, and bundle version migration policy. Core directory bundle export/import is implemented and Rust tests, Clippy, Debian packaging, and Windows packaging passed on `ababd05e5e112388bb7be55c5df0eaf2eb63b5c1`; manual desktop bundle checks remain pending.
 
 ## Quality and release readiness
 - [ ] Native OS-level floating-panel test on Linux and Windows; current headless tests do not fully validate window-manager behavior.

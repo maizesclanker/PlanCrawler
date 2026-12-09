@@ -76,7 +76,7 @@ User requested:
 
 Implemented on `main`. Arc preview is expanded into curve segments, and arc input state is reset when pending geometry is cleared. Exact arc endpoints are retained during tessellation.
 
-## Latest previously verified CI — recovery milestone 2026-12-08
+## Latest verified CI — recovery settings milestone 2026-12-09
 
 All three GitHub Actions workflows completed successfully on commit `960025ffc5bc2d7054e3397b263122559633b9d2`:
 
@@ -95,11 +95,14 @@ The automated suite does not exercise all production menu and preference interac
 
 The Rust CI log also contains two non-fatal Cargo manifest warnings: unused workspace dependency `tokio` and unused workspace package field `authors`. They do not fail the quality checks. GitHub Actions also emitted a Node.js 20 deprecation notice for existing actions; it did not affect the run.
 
-## Project recovery (initial implementation)
+## Project recovery and user settings (2026-12-09)
 
 - Desktop autosaves a recovery snapshot after a 2-second quiet period following project-model edits.
 - Recovery files are stored under the OS user state/application-data directory, not alongside the executable or source `.plan` file.
 - Snapshots use atomic temporary-file replacement and are capped at five newest files.
+- Preferences let users enable/disable automatic recovery snapshots and select a quiet-period interval of 2, 5, 10, 30, or 60 seconds. Defaults preserve the original behavior: enabled, 2 seconds.
+- Recovery preferences are stored separately as `recovery-settings.json` in the PlanCrawler application state directory, written atomically, and validated on load. Disabling automatic snapshots does not delete existing recovery files or suppress the startup restore/discard prompt.
+- Preferences display the number of available recovery snapshots and the recovery folder path to aid diagnostics.
 - Startup offers explicit Restore or Discard. Restore loads into memory and preserves the original `.plan` file; a subsequent normal Save is required to update that file.
 - A successful normal Save removes that project's recovery snapshot.
 - Core tests cover snapshot round-trip, preservation of the original `.plan`, corrupt/unsupported schema handling, failed writes, newest-first listing, and retention. Desktop manual testing remains deferred while the user lacks Debian access.

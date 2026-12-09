@@ -45,3 +45,12 @@ These are user-approved requirements or established architecture decisions. Chan
 27. Project authorship is explicitly described as **100% clanker-coded**: ChatGPT authors application code and project documentation; the human owner supplies requirements and product direction.
 28. Portable project bundles use an inspectable directory format rather than ZIP. The bundle contains a versioned manifest, a project copy, and UUID-named PDF assets.
 29. Bundle export/import never modifies original source PDFs or overwrites an existing destination. Import rejects symlinks, unsafe paths, and mismatched manifest/project/asset metadata.
+
+
+## Recovery preferences (2026-12-09)
+
+- Keep recovery autosave enabled by default with a 2-second quiet period to preserve existing behavior.
+- Expose enable/disable and fixed intervals (2, 5, 10, 30, 60 seconds) in Preferences; avoid arbitrary values that could create excessively frequent disk writes or long recovery gaps.
+- Store preferences in a separate atomically replaced JSON file under the application state directory, not in project files.
+- Disabling autosave only stops future snapshots; existing snapshots remain available for explicit startup restore/discard.
+- Recovery retention remains five snapshots. This milestone does not add manual backup/export or alter primary `.plan` save semantics.

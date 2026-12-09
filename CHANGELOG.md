@@ -1,4 +1,8 @@
-# Changelog
+## Unreleased
+
+- Added Preferences controls for recovery autosave enable/disable and quiet-period intervals (2, 5, 10, 30, or 60 seconds).
+- Persisted recovery preferences separately from projects using atomic writes; invalid settings are rejected and defaults are used with a visible status warning.
+- Added recovery snapshot count and storage-folder diagnostics.
 
 ## [Unreleased]
 

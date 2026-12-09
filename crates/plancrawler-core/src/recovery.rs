@@ -13,6 +13,55 @@ use crate::model::{PROJECT_SCHEMA_VERSION, Project};
 
 const RECOVERY_SUFFIX: &str = ".recovery.json";
 const MAX_RECOVERY_SNAPSHOTS: usize = 5;
+const DEFAULT_RECOVERY_DEBOUNCE_SECONDS: u64 = 2;
+const MAX_RECOVERY_DEBOUNCE_SECONDS: u64 = 300;
+
+/// User-controlled recovery policy. Disabling autosave does not delete existing snapshots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecoverySettings {
+    pub autosave_enabled: bool,
+    pub debounce_seconds: u64,
+}
+
+impl Default for RecoverySettings {
+    fn default() -> Self {
+        Self { autosave_enabled: true, debounce_seconds: DEFAULT_RECOVERY_DEBOUNCE_SECONDS }
+    }
+}
+
+impl RecoverySettings {
+    pub fn validate(&self) -> Result<(), RecoveryError> {
+        if !(1..=MAX_RECOVERY_DEBOUNCE_SECONDS).contains(&self.debounce_seconds) {
+            return Err(RecoveryError::InvalidSettings(format!(
+                "autosave interval must be between 1 and {MAX_RECOVERY_DEBOUNCE_SECONDS} seconds"
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// Load recovery preferences, using safe defaults when no settings file exists.
+pub fn load_recovery_settings(path: impl AsRef<Path>) -> Result<RecoverySettings, RecoveryError> {
+    let path = path.as_ref();
+    if !path.exists() { return Ok(RecoverySettings::default()); }
+    let settings: RecoverySettings = serde_json::from_reader(File::open(path)?)?;
+    settings.validate()?;
+    Ok(settings)
+}
+
+/// Persist recovery preferences atomically without touching project or recovery snapshots.
+pub fn save_recovery_settings(settings: &RecoverySettings, path: impl AsRef<Path>) -> Result<(), RecoveryError> {
+    settings.validate()?;
+    let path = path.as_ref();
+    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    serde_json::to_writer_pretty(&mut temporary, settings)?;
+    temporary.write_all(b"\n")?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(path).map_err(|error| RecoveryError::Io(error.error))?;
+    Ok(())
+}
 
 #[derive(Debug, Error)]
 pub enum RecoveryError {
@@ -26,6 +75,8 @@ pub enum RecoveryError {
     UnsupportedSchema(u32),
     #[error("recovery snapshot is missing a project identifier")]
     InvalidProjectId,
+    #[error("recovery settings are invalid: {0}")]
+    InvalidSettings(String),
 }
 
 /// A recovery copy is intentionally distinct from the user's primary .plan file.
@@ -142,6 +193,28 @@ mod tests {
     use super::*;
     use crate::storage::{load_project, save_project};
     use crate::{TakeoffItem, TakeoffKind};
+
+    #[test]
+    fn recovery_settings_default_when_missing_and_round_trip_when_saved() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.json");
+        assert_eq!(load_recovery_settings(&path).unwrap(), RecoverySettings::default());
+        let settings = RecoverySettings { autosave_enabled: false, debounce_seconds: 30 };
+        save_recovery_settings(&settings, &path).unwrap();
+        assert_eq!(load_recovery_settings(&path).unwrap(), settings);
+    }
+
+    #[test]
+    fn recovery_settings_reject_invalid_intervals_and_preserve_existing_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.json");
+        fs::write(&path, b"existing-settings").unwrap();
+        let invalid = RecoverySettings { autosave_enabled: true, debounce_seconds: 0 };
+        assert!(matches!(save_recovery_settings(&invalid, &path), Err(RecoveryError::InvalidSettings(_))));
+        assert_eq!(fs::read(&path).unwrap(), b"existing-settings");
+        fs::write(&path, br#"{"autosave_enabled":true,"debounce_seconds":301}"#).unwrap();
+        assert!(matches!(load_recovery_settings(&path), Err(RecoveryError::InvalidSettings(_))));
+    }
 
     #[test]
     fn recovery_round_trip_keeps_primary_project_untouched() {

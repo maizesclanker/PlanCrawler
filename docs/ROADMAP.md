@@ -74,7 +74,8 @@ The roadmap is directional; milestones will change as users test the application
 - [x] Portable project bundle directory format with PDF asset packaging and validated import/export.
 - [ ] Signed Windows/macOS installers and Linux packages.
 - [x] Initial crash recovery snapshots: debounced autosave, explicit startup restore/discard, atomic writes, five-snapshot retention, and separation from primary `.plan` files.
-- [ ] Expand recovery policy with configurable intervals, backup/export controls, and recovery diagnostics.
+- [x] Add configurable recovery autosave intervals, enable/disable control, and basic diagnostics.
+- [ ] Add manual backup/export controls, richer recovery diagnostics, and recovery snapshot browsing.
 - [ ] Accessibility and keyboard-first workflows.
 - [ ] Performance testing on large multi-sheet plan sets.
 - [ ] Security and privacy review for AI providers and project storage.

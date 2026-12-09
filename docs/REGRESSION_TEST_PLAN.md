@@ -62,6 +62,9 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 ### Preferences and View menu
 
 - [ ] Open Preferences and select Arrow, Crosshair, Hand, Move, and Text cursor; verify each selection applies and the menu closes/responds.
+- [ ] In Preferences, disable recovery autosave; make a project edit and verify no new snapshot is written after the quiet period.
+- [ ] Re-enable recovery autosave and test each interval (2/5/10/30/60 seconds); verify snapshot timing and persistence after restarting the app.
+- [ ] Confirm Preferences shows the recovery snapshot count and storage folder; verify existing recovery candidates still prompt for Restore/Discard while autosave is disabled.
 - [ ] Toggle orthogonal crosshair visibility.
 - [ ] Change crosshair color and line weight; verify visibility and contrast at multiple zoom levels.
 - [ ] Change units and verify the preference is retained after restarting, if persistence is intended.

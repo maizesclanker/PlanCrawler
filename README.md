@@ -25,6 +25,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - JSON project files that retain drawing references, calibration, takeoff items, and measurements.
 - A separate AI-provider crate with an OpenAI Responses API adapter. It accepts page images and returns typed, reviewable takeoff proposals; it does not silently write measurements into a bid.
 - Persistent drawing annotations (pen and revision clouds) kept separate from calculated takeoff quantities.
+- Configurable recovery autosave (enable/disable and 2–60 second quiet-period choices), with separate saved preferences and visible recovery-storage diagnostics.
 - Automated formatting, lint, and test checks through GitHub Actions.
 
 ## Current limitations

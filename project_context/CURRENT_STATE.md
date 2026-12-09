@@ -137,7 +137,7 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - Import validates bundle version, project schema/integrity, drawing IDs/page counts/paths, expected relative asset names, file presence and byte sizes. Symlinks and unsafe paths are rejected.
 - Import copies into a new project-named destination and refuses to overwrite. Partial export/import directories are cleaned up on failure.
 - Desktop File menu now has Import portable bundle and Export portable bundle actions. Import prompts for bundle folder and destination parent.
-- Automated tests authored for round-trip, missing PDF cleanup, destination no-overwrite, and traversal rejection. CI is required to establish whether these compile and pass; do not mark as verified until the exact commit's workflows finish.
+- Automated tests authored for round-trip, missing PDF cleanup, destination no-overwrite, and traversal rejection. On commit `f50a55653b0f279fd25c5029d482f263ae699668`, Debian and Windows packaging builds succeeded. Rust CI failed at `cargo fmt --all --check`; test and Clippy steps were skipped. The bundle tests have therefore not yet been executed by CI.
 - Bundle format is a directory, not an archive. Byte-size checks detect truncation/mismatch but are not cryptographic checksums.
 
 ## Authorship

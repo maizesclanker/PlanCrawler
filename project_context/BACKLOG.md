@@ -44,3 +44,5 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Accessibility and keyboard-first workflow review.
 - [ ] Security/privacy review of AI provider configuration and project file handling.
 - [ ] Signed installers / native distribution formats and release process for 1.0.
+
+- [ ] Resolve repository-wide `cargo fmt --all --check` failures in `app.rs`, `bundle.rs`, `model.rs`, and `storage.rs`; Rust CI currently stops before unit tests and Clippy. Re-run all three checks after formatting.

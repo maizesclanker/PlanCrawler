@@ -72,4 +72,7 @@ Append new entries at the top. Do not delete or rewrite older entries; add a cor
 - Authored automated coverage for round-trip, missing source cleanup, existing destination preservation, and traversal rejection. These tests have not yet been executed; exact-commit GitHub Actions results will be recorded after push.
 - Updated README, changelog, architecture, roadmap, regression test plan, current state, decisions, backlog, and this archive.
 - No Debian manual testing was attempted because the user previously said that machine is unavailable. No assistant-side local build is claimed.
-- Commit and workflow run IDs to be appended after repository push and CI verification.
+- Commit: `f50a55653b0f279fd25c5029d482f263ae699668` (main).
+- CI: Debian build run `48192590146` succeeded; Windows build run `48192590092` succeeded; Rust CI run `48192590084` failed at `cargo fmt --all --check`, so test and Clippy steps were skipped.
+- Previous schema commit `a61436bab70d1066037ac1246fe7b03ffd96325f`: Debian run `48186669735` and Windows run `48186669769` succeeded; Rust CI run `48186669571` also failed at formatting.
+- Follow-up: format the flagged Rust files and rerun formatting, workspace tests, and Clippy. No test pass is claimed for the bundle code yet.

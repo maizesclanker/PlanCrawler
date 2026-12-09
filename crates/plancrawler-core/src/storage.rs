@@ -59,9 +59,13 @@ pub fn load_project(path: impl AsRef<Path>) -> Result<Project, StorageError> {
 
 /// Add one explicit migration per version transition when the on-disk format advances.
 fn migrate_project_json(value: serde_json::Value) -> Result<serde_json::Value, StorageError> {
-    let version = value.get("schema_version").and_then(serde_json::Value::as_u64)
+    let version = value
+        .get("schema_version")
+        .and_then(serde_json::Value::as_u64)
         .and_then(|v| u32::try_from(v).ok())
-        .ok_or_else(|| StorageError::InvalidProject("missing or invalid schema_version".to_owned()))?;
+        .ok_or_else(|| {
+            StorageError::InvalidProject("missing or invalid schema_version".to_owned())
+        })?;
     match version {
         PROJECT_SCHEMA_VERSION => Ok(value),
         other => Err(StorageError::UnsupportedSchema(other)),
@@ -118,13 +122,18 @@ mod tests {
         let mut p = Project::new("Orphan");
         let item = p.add_takeoff_item(TakeoffItem::new("Length", TakeoffKind::Linear));
         p.measurements.push(crate::model::Measurement::new(
-            uuid::Uuid::new_v4(), 0, item,
+            uuid::Uuid::new_v4(),
+            0,
+            item,
             crate::geometry::MeasurementGeometry::Line {
                 start: crate::geometry::Point2D::new(0.0, 0.0),
                 end: crate::geometry::Point2D::new(1.0, 1.0),
-            }));
+            },
+        ));
         std::fs::write(&path, serde_json::to_vec(&p).unwrap()).unwrap();
-        assert!(matches!(load_project(path), Err(StorageError::InvalidProject(message)) if message.contains("missing drawing")));
+        assert!(
+            matches!(load_project(path), Err(StorageError::InvalidProject(message)) if message.contains("missing drawing"))
+        );
     }
 
     #[test]
@@ -134,14 +143,23 @@ mod tests {
         std::fs::write(&path, b"keep-original").unwrap();
         let mut p = Project::new("Invalid");
         p.name.clear();
-        assert!(matches!(save_project(&p, &path), Err(StorageError::InvalidProject(_))));
+        assert!(matches!(
+            save_project(&p, &path),
+            Err(StorageError::InvalidProject(_))
+        ));
         assert_eq!(std::fs::read(&path).unwrap(), b"keep-original");
     }
 
     #[test]
     fn schema_gate_rejects_missing_and_unknown_versions() {
-        assert!(matches!(migrate_project_json(serde_json::json!({"name":"no version"})), Err(StorageError::InvalidProject(_))));
-        assert!(matches!(migrate_project_json(serde_json::json!({"schema_version": PROJECT_SCHEMA_VERSION + 1})), Err(StorageError::UnsupportedSchema(_))));
+        assert!(matches!(
+            migrate_project_json(serde_json::json!({"name":"no version"})),
+            Err(StorageError::InvalidProject(_))
+        ));
+        assert!(matches!(
+            migrate_project_json(serde_json::json!({"schema_version": PROJECT_SCHEMA_VERSION + 1})),
+            Err(StorageError::UnsupportedSchema(_))
+        ));
     }
 
     #[test]

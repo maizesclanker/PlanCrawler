@@ -8,10 +8,9 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, Text
 use pdfium_render::prelude::*;
 use plancrawler_core::{
     Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
-    export_project_bundle, import_project_bundle,
     PageMarkupGeometry, PageScale, Point2D, Project, RecoverySnapshot, TakeoffItem, TakeoffKind,
-    list_recovery_snapshots, load_project, load_recovery_snapshot, remove_recovery_snapshot,
-    save_project, save_recovery_snapshot,
+    export_project_bundle, import_project_bundle, list_recovery_snapshots, load_project,
+    load_recovery_snapshot, remove_recovery_snapshot, save_project, save_recovery_snapshot,
 };
 use uuid::Uuid;
 
@@ -354,7 +353,6 @@ pub struct PlanCrawlerApp {
     page_texture: Option<TextureCache>,
 }
 
-
 fn resolve_project_drawing_paths(project: &mut Project, project_path: Option<&Path>) -> usize {
     if let Some(parent) = project_path.and_then(Path::parent) {
         for drawing in &mut project.drawings {
@@ -367,7 +365,11 @@ fn resolve_project_drawing_paths(project: &mut Project, project_path: Option<&Pa
             }
         }
     }
-    project.drawings.iter().filter(|drawing| !Path::new(&drawing.source_path).is_file()).count()
+    project
+        .drawings
+        .iter()
+        .filter(|drawing| !Path::new(&drawing.source_path).is_file())
+        .count()
 }
 
 impl PlanCrawlerApp {
@@ -555,7 +557,13 @@ impl PlanCrawlerApp {
                 self.view_offset = Vec2::ZERO;
                 self.undo_stack.clear();
                 self.redo_stack.clear();
-                self.status = if missing_sources == 0 { "Project opened.".to_owned() } else { format!("{missing_sources} drawing PDF reference(s) are missing. Use Relink PDF in the Drawings panel.") };
+                self.status = if missing_sources == 0 {
+                    "Project opened.".to_owned()
+                } else {
+                    format!(
+                        "{missing_sources} drawing PDF reference(s) are missing. Use Relink PDF in the Drawings panel."
+                    )
+                };
             }
             Err(error) => self.status = format!("Could not open project: {error}"),
         }
@@ -566,24 +574,47 @@ impl PlanCrawlerApp {
             self.status = "Save the project before exporting a portable bundle.".to_owned();
             return;
         };
-        let Some(parent) = rfd::FileDialog::new().set_title("Choose bundle destination folder").pick_folder() else {
+        let Some(parent) = rfd::FileDialog::new()
+            .set_title("Choose bundle destination folder")
+            .pick_folder()
+        else {
             return;
         };
-        let folder: String = self.project.name.chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        let folder: String = self
+            .project
+            .name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let destination = parent.join(format!("{}.planbundle", folder.trim_matches('_')));
         match export_project_bundle(&self.project, source_path, &destination) {
-            Ok(()) => self.status = format!("Portable project bundle exported to {}.", destination.display()),
+            Ok(()) => {
+                self.status = format!(
+                    "Portable project bundle exported to {}.",
+                    destination.display()
+                )
+            }
             Err(error) => self.status = format!("Could not export project bundle: {error}"),
         }
     }
 
     fn import_project_bundle_dialog(&mut self) {
-        let Some(bundle) = rfd::FileDialog::new().set_title("Select PlanCrawler bundle folder").pick_folder() else {
+        let Some(bundle) = rfd::FileDialog::new()
+            .set_title("Select PlanCrawler bundle folder")
+            .pick_folder()
+        else {
             return;
         };
-        let Some(parent) = rfd::FileDialog::new().set_title("Choose import destination folder").pick_folder() else {
+        let Some(parent) = rfd::FileDialog::new()
+            .set_title("Choose import destination folder")
+            .pick_folder()
+        else {
             return;
         };
         match import_project_bundle(&bundle, &parent) {
@@ -615,17 +646,26 @@ impl PlanCrawlerApp {
                         format!("{missing_sources} bundled PDF reference(s) are missing.")
                     };
                 }
-                Err(error) => self.status = format!("Bundle was copied but its project could not be opened: {error}"),
+                Err(error) => {
+                    self.status =
+                        format!("Bundle was copied but its project could not be opened: {error}")
+                }
             },
             Err(error) => self.status = format!("Could not import project bundle: {error}"),
         }
     }
 
     fn relink_drawing_source(&mut self, drawing_id: Uuid) {
-        let Some(path) = rfd::FileDialog::new().add_filter("PDF drawings", &["pdf"]).pick_file() else { return; };
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("PDF drawings", &["pdf"])
+            .pick_file()
+        else {
+            return;
+        };
         let page_count = {
             let Some(pdfium) = self.pdfium.as_ref() else {
-                self.status = "PDFium is unavailable; cannot validate the replacement PDF.".to_owned();
+                self.status =
+                    "PDFium is unavailable; cannot validate the replacement PDF.".to_owned();
                 return;
             };
             match pdfium.load_pdf_from_file(&path, None) {
@@ -636,12 +676,20 @@ impl PlanCrawlerApp {
                 }
             }
         };
-        let Some(drawing) = self.project.drawings.iter_mut().find(|drawing| drawing.id == drawing_id) else {
+        let Some(drawing) = self
+            .project
+            .drawings
+            .iter_mut()
+            .find(|drawing| drawing.id == drawing_id)
+        else {
             self.status = "Drawing no longer exists in this project.".to_owned();
             return;
         };
         if page_count != drawing.page_count {
-            self.status = format!("Replacement PDF has {page_count} pages; this drawing expects {}. The reference was not changed.", drawing.page_count);
+            self.status = format!(
+                "Replacement PDF has {page_count} pages; this drawing expects {}. The reference was not changed.",
+                drawing.page_count
+            );
             return;
         }
         let resolved_path = path.canonicalize().unwrap_or(path);
@@ -649,8 +697,11 @@ impl PlanCrawlerApp {
         let drawing_title = drawing.title.clone();
         self.project.touch();
         self.page_texture = None;
-        self.page_thumbnail_cache.retain(|(id, _), _| *id != drawing_id);
-        self.status = format!("PDF source relinked for {drawing_title}. Save the project to keep the repaired reference.");
+        self.page_thumbnail_cache
+            .retain(|(id, _), _| *id != drawing_id);
+        self.status = format!(
+            "PDF source relinked for {drawing_title}. Save the project to keep the repaired reference."
+        );
     }
 
     fn save_project_dialog(&mut self) {
@@ -730,7 +781,10 @@ impl PlanCrawlerApp {
     fn restore_recovery_candidate(&mut self, path: &Path) {
         match load_recovery_snapshot(path) {
             Ok(mut snapshot) => {
-                let missing_sources = resolve_project_drawing_paths(&mut snapshot.project, snapshot.source_path.as_deref());
+                let missing_sources = resolve_project_drawing_paths(
+                    &mut snapshot.project,
+                    snapshot.source_path.as_deref(),
+                );
                 self.active_drawing_id =
                     snapshot.project.drawings.first().map(|drawing| drawing.id);
                 self.active_page = 0;
@@ -753,7 +807,13 @@ impl PlanCrawlerApp {
                 self.recovery_candidates
                     .retain(|candidate| candidate != path);
                 self.show_recovery_prompt = !self.recovery_candidates.is_empty();
-                self.status = if missing_sources == 0 { "Recovered the most recent project snapshot. Save the project to update its .plan file.".to_owned() } else { format!("Recovered the project, but {missing_sources} drawing PDF reference(s) are missing. Relink them in the Drawings panel; the original .plan file remains untouched.") };
+                self.status = if missing_sources == 0 {
+                    "Recovered the most recent project snapshot. Save the project to update its .plan file.".to_owned()
+                } else {
+                    format!(
+                        "Recovered the project, but {missing_sources} drawing PDF reference(s) are missing. Relink them in the Drawings panel; the original .plan file remains untouched."
+                    )
+                };
             }
             Err(error) => self.status = format!("Could not restore recovery snapshot: {error}"),
         }
@@ -2628,7 +2688,11 @@ impl PlanCrawlerApp {
                 }
                 let source_exists = Path::new(&source_path).is_file();
                 ui.horizontal(|ui| {
-                    ui.small(if source_exists { "PDF linked" } else { "PDF missing" });
+                    ui.small(if source_exists {
+                        "PDF linked"
+                    } else {
+                        "PDF missing"
+                    });
                     if !source_exists && ui.button("Relink PDF").clicked() {
                         self.relink_drawing_source(drawing_id);
                     }

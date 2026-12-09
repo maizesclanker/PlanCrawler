@@ -1,6 +1,5 @@
 use std::{
-    fs,
-    io,
+    fs, io,
     path::{Component, Path, PathBuf},
 };
 
@@ -59,7 +58,10 @@ pub fn export_project_bundle(
     if destination.exists() {
         return Err(BundleError::DestinationExists(destination.to_path_buf()));
     }
-    let parent = destination.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
     fs::create_dir(destination)?;
 
@@ -72,7 +74,11 @@ pub fn export_project_bundle(
 
         for drawing in &mut bundled_project.drawings {
             let original = PathBuf::from(&drawing.source_path);
-            let resolved = if original.is_absolute() { original } else { base.join(original) };
+            let resolved = if original.is_absolute() {
+                original
+            } else {
+                base.join(original)
+            };
             reject_symlink(&resolved)?;
             if !resolved.is_file() {
                 return Err(BundleError::MissingSource(resolved));
@@ -98,7 +104,10 @@ pub fn export_project_bundle(
             project_file: PROJECT_FILE.to_owned(),
             drawings: manifest_drawings,
         };
-        fs::write(destination.join(MANIFEST_FILE), serde_json::to_vec_pretty(&manifest)?)?;
+        fs::write(
+            destination.join(MANIFEST_FILE),
+            serde_json::to_vec_pretty(&manifest)?,
+        )?;
         Ok(())
     })();
 
@@ -120,43 +129,72 @@ pub fn import_project_bundle(
     let manifest_path = bundle_directory.join(MANIFEST_FILE);
     reject_symlink(&manifest_path)?;
     let manifest: BundleManifest = serde_json::from_slice(&fs::read(&manifest_path)?)?;
-    if manifest.format != "PlanCrawler project bundle" || manifest.bundle_version != BUNDLE_VERSION {
-        return Err(BundleError::Invalid("unsupported bundle format or version".to_owned()));
+    if manifest.format != "PlanCrawler project bundle" || manifest.bundle_version != BUNDLE_VERSION
+    {
+        return Err(BundleError::Invalid(
+            "unsupported bundle format or version".to_owned(),
+        ));
     }
     if manifest.project_file != PROJECT_FILE {
-        return Err(BundleError::Invalid("unexpected project filename".to_owned()));
+        return Err(BundleError::Invalid(
+            "unexpected project filename".to_owned(),
+        ));
     }
 
     let project_path = bundle_directory.join(PROJECT_FILE);
     reject_symlink(&project_path)?;
     let project = load_project(&project_path)?;
     if manifest.drawings.len() != project.drawings.len() {
-        return Err(BundleError::Invalid("manifest drawing count does not match project".to_owned()));
+        return Err(BundleError::Invalid(
+            "manifest drawing count does not match project".to_owned(),
+        ));
     }
 
     for entry in &manifest.drawings {
         let relative = Path::new(&entry.file);
         if !is_safe_relative_path(relative)
-            || relative != Path::new(&format!("drawings/{}.pdf", entry.drawing_id)) {
-            return Err(BundleError::Invalid(format!("unsafe drawing path: {}", entry.file)));
+            || relative != Path::new(&format!("drawings/{}.pdf", entry.drawing_id))
+        {
+            return Err(BundleError::Invalid(format!(
+                "unsafe drawing path: {}",
+                entry.file
+            )));
         }
-        let drawing = project.drawings.iter().find(|d| d.id == entry.drawing_id)
-            .ok_or_else(|| BundleError::Invalid("manifest references an unknown drawing".to_owned()))?;
+        let drawing = project
+            .drawings
+            .iter()
+            .find(|d| d.id == entry.drawing_id)
+            .ok_or_else(|| {
+                BundleError::Invalid("manifest references an unknown drawing".to_owned())
+            })?;
         if drawing.page_count != entry.page_count || Path::new(&drawing.source_path) != relative {
-            return Err(BundleError::Invalid("manifest drawing metadata does not match project".to_owned()));
+            return Err(BundleError::Invalid(
+                "manifest drawing metadata does not match project".to_owned(),
+            ));
         }
         let source = bundle_directory.join(relative);
         reject_symlink(&source)?;
         let metadata = fs::metadata(&source)?;
         if !metadata.is_file() || metadata.len() != entry.size_bytes {
-            return Err(BundleError::Invalid(format!("drawing file is missing or has an unexpected size: {}", entry.file)));
+            return Err(BundleError::Invalid(format!(
+                "drawing file is missing or has an unexpected size: {}",
+                entry.file
+            )));
         }
     }
 
     // Validate every project reference is accounted for by exactly one manifest entry.
     for drawing in &project.drawings {
-        if manifest.drawings.iter().filter(|e| e.drawing_id == drawing.id).count() != 1 {
-            return Err(BundleError::Invalid("duplicate or missing drawing manifest entry".to_owned()));
+        if manifest
+            .drawings
+            .iter()
+            .filter(|e| e.drawing_id == drawing.id)
+            .count()
+            != 1
+        {
+            return Err(BundleError::Invalid(
+                "duplicate or missing drawing manifest entry".to_owned(),
+            ));
         }
     }
 
@@ -187,7 +225,9 @@ fn copy_bundle_tree(source: &Path, destination: &Path) -> Result<(), BundleError
         } else if file_type.is_file() {
             fs::copy(path, target)?;
         } else {
-            return Err(BundleError::Invalid("bundle contains a special filesystem entry".to_owned()));
+            return Err(BundleError::Invalid(
+                "bundle contains a special filesystem entry".to_owned(),
+            ));
         }
     }
     Ok(())
@@ -196,22 +236,38 @@ fn copy_bundle_tree(source: &Path, destination: &Path) -> Result<(), BundleError
 fn reject_symlink(path: &Path) -> Result<(), BundleError> {
     let metadata = fs::symlink_metadata(path)?;
     if metadata.file_type().is_symlink() {
-        return Err(BundleError::Invalid(format!("symbolic links are not allowed: {}", path.display())));
+        return Err(BundleError::Invalid(format!(
+            "symbolic links are not allowed: {}",
+            path.display()
+        )));
     }
     Ok(())
 }
 
 fn is_safe_relative_path(path: &Path) -> bool {
     !path.as_os_str().is_empty()
-        && path.components().all(|component| matches!(component, Component::Normal(_)))
+        && path
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)))
 }
 
 fn safe_folder_name(name: &str) -> String {
-    let cleaned: String = name.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     let cleaned = cleaned.trim_matches('_');
-    if cleaned.is_empty() { "Imported_Project".to_owned() } else { cleaned.to_owned() }
+    if cleaned.is_empty() {
+        "Imported_Project".to_owned()
+    } else {
+        cleaned.to_owned()
+    }
 }
 
 #[cfg(test)]
@@ -222,7 +278,11 @@ mod tests {
     fn project_with_pdf(path: &Path) -> Project {
         fs::write(path, b"%PDF-placeholder").unwrap();
         let mut project = Project::new("Civil Site Plan");
-        project.add_drawing(Drawing::new("Sheet C1".to_owned(), path.to_string_lossy().into_owned(), 2));
+        project.add_drawing(Drawing::new(
+            "Sheet C1".to_owned(),
+            path.to_string_lossy().into_owned(),
+            2,
+        ));
         project.add_takeoff_item(TakeoffItem::new("Concrete", TakeoffKind::Area));
         project
     }
@@ -240,8 +300,17 @@ mod tests {
         let imported = import_project_bundle(&bundle, &imported_parent).unwrap();
         let loaded = load_project(&imported).unwrap();
         assert_eq!(loaded.drawings.len(), 1);
-        assert_eq!(loaded.drawings[0].source_path, format!("drawings/{}.pdf", project.drawings[0].id));
-        assert!(imported.parent().unwrap().join(&loaded.drawings[0].source_path).is_file());
+        assert_eq!(
+            loaded.drawings[0].source_path,
+            format!("drawings/{}.pdf", project.drawings[0].id)
+        );
+        assert!(
+            imported
+                .parent()
+                .unwrap()
+                .join(&loaded.drawings[0].source_path)
+                .is_file()
+        );
         assert!(pdf.is_file());
     }
 
@@ -253,7 +322,10 @@ mod tests {
         let plan = temp.path().join("original.plan");
         save_project(&project, &plan).unwrap();
         let bundle = temp.path().join("bundle");
-        assert!(matches!(export_project_bundle(&project, &plan, &bundle), Err(BundleError::MissingSource(_))));
+        assert!(matches!(
+            export_project_bundle(&project, &plan, &bundle),
+            Err(BundleError::MissingSource(_))
+        ));
         assert!(!bundle.exists());
     }
 
@@ -267,7 +339,10 @@ mod tests {
         let bundle = temp.path().join("bundle");
         fs::create_dir(&bundle).unwrap();
         fs::write(bundle.join("keep.txt"), b"keep").unwrap();
-        assert!(matches!(export_project_bundle(&project, &plan, &bundle), Err(BundleError::DestinationExists(_))));
+        assert!(matches!(
+            export_project_bundle(&project, &plan, &bundle),
+            Err(BundleError::DestinationExists(_))
+        ));
         assert_eq!(fs::read(bundle.join("keep.txt")).unwrap(), b"keep");
     }
 
@@ -288,7 +363,14 @@ mod tests {
                 size_bytes: 1,
             }],
         };
-        fs::write(bundle.join(MANIFEST_FILE), serde_json::to_vec(&manifest).unwrap()).unwrap();
-        assert!(matches!(import_project_bundle(&bundle, temp.path().join("imports")), Err(BundleError::Storage(_)) | Err(BundleError::Invalid(_))));
+        fs::write(
+            bundle.join(MANIFEST_FILE),
+            serde_json::to_vec(&manifest).unwrap(),
+        )
+        .unwrap();
+        assert!(matches!(
+            import_project_bundle(&bundle, temp.path().join("imports")),
+            Err(BundleError::Storage(_)) | Err(BundleError::Invalid(_))
+        ));
     }
 }

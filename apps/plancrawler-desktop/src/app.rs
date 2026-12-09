@@ -378,20 +378,25 @@ fn desired_pdf_render_width(
         .clamp(0.05, 1.0);
     let desired_width = logical_width * fit_scale * zoom.max(0.05) * pixels_per_point.max(1.0);
     let desired_width = if desired_width.is_finite() {
-        desired_width.ceil().clamp(BASE_PDF_RENDER_WIDTH as f32, MAX_PDF_RENDER_DIMENSION as f32)
-            as usize
+        desired_width.ceil().clamp(
+            BASE_PDF_RENDER_WIDTH as f32,
+            MAX_PDF_RENDER_DIMENSION as f32,
+        ) as usize
     } else {
         BASE_PDF_RENDER_WIDTH
     };
     let bucket = if desired_width <= BASE_PDF_RENDER_WIDTH {
         BASE_PDF_RENDER_WIDTH
     } else {
-        desired_width.next_power_of_two().min(MAX_PDF_RENDER_DIMENSION)
+        desired_width
+            .next_power_of_two()
+            .min(MAX_PDF_RENDER_DIMENSION)
     };
     let aspect_ratio = logical_height as f64 / logical_width as f64;
     let max_width_for_height = MAX_PDF_RENDER_DIMENSION as f64 / aspect_ratio;
     let max_width_for_pixels = (MAX_PDF_RENDER_PIXELS / aspect_ratio).sqrt();
-    let bounded_width = bucket.min(max_width_for_height.floor() as usize)
+    let bounded_width = bucket
+        .min(max_width_for_height.floor() as usize)
         .min(max_width_for_pixels.floor() as usize);
     bounded_width.max(BASE_PDF_RENDER_WIDTH)
 }

@@ -128,3 +128,18 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - Project references external PDF files; moving a .plan file without its PDFs can break source references.
 - Native float-window behavior needs manual OS-level testing beyond headless UI tests.
 - Local Rust/Cargo build environment was previously unavailable in the assistant's execution environment. Do not claim an assistant-side local native build was run. CI packages are the current verified builds.
+
+
+## Portable project bundles (implementation in progress; 2026-12-08)
+
+- Added a core directory-bundle format with `project.plan`, `manifest.json`, and UUID-named PDF assets under `drawings/`.
+- Export rewrites only the bundled copy to relative PDF paths; original project state and source PDFs are preserved.
+- Import validates bundle version, project schema/integrity, drawing IDs/page counts/paths, expected relative asset names, file presence and byte sizes. Symlinks and unsafe paths are rejected.
+- Import copies into a new project-named destination and refuses to overwrite. Partial export/import directories are cleaned up on failure.
+- Desktop File menu now has Import portable bundle and Export portable bundle actions. Import prompts for bundle folder and destination parent.
+- Automated tests authored for round-trip, missing PDF cleanup, destination no-overwrite, and traversal rejection. CI is required to establish whether these compile and pass; do not mark as verified until the exact commit's workflows finish.
+- Bundle format is a directory, not an archive. Byte-size checks detect truncation/mismatch but are not cryptographic checksums.
+
+## Authorship
+
+- Project authorship declaration requested by the owner: **100% clanker-coded**. Product requirements and direction are supplied by the human owner; implementation and project documentation are authored by ChatGPT (the clanker).

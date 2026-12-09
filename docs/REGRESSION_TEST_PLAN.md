@@ -90,3 +90,16 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 For each failed item, record the app version, Debian version, steps, expected result, actual result, and (if possible) a screenshot using a non-confidential sample drawing. Do not attach customer-confidential plan sets to public issues or the repository.
 
 A clean CI run is not a substitute for these checks. Mark a checkbox complete only after the behavior has been observed in the packaged desktop application.
+
+
+### Portable project bundles
+
+- [ ] Export a saved project containing multiple PDFs, including source PDFs with identical filenames in different directories.
+- [ ] Verify the bundle contains `project.plan`, `manifest.json`, and one UUID-named PDF per drawing.
+- [ ] Verify exported project paths are relative and the original project file and source PDFs remain unchanged.
+- [ ] Import the bundle into a new parent directory; open every drawing and verify page counts, calibration, measurements, and markups.
+- [ ] Export and import a project whose source references were originally relative to its `.plan` file.
+- [ ] Verify export fails cleanly when a referenced PDF is missing and leaves no partial bundle.
+- [ ] Verify import rejects missing assets, byte-size mismatches, malformed/unsupported manifests, duplicate or mismatched drawing entries, traversal paths, and symbolic links.
+- [ ] Verify import/export refuse existing destinations and preserve existing files.
+- [ ] Verify a failed import removes its partially copied destination folder.

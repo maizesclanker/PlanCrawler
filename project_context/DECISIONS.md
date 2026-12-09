@@ -41,3 +41,7 @@ These are user-approved requirements or established architecture decisions. Chan
 ## Release packaging
 22. Linux and Windows package artifact names include the version read from workspace Cargo.toml, currently `v0.1.0`.
 23. Keep package documentation aligned with actual workflow output names.
+
+27. Project authorship is explicitly described as **100% clanker-coded**: ChatGPT authors application code and project documentation; the human owner supplies requirements and product direction.
+28. Portable project bundles use an inspectable directory format rather than ZIP. The bundle contains a versioned manifest, a project copy, and UUID-named PDF assets.
+29. Bundle export/import never modifies original source PDFs or overwrites an existing destination. Import rejects symlinks, unsafe paths, and mismatched manifest/project/asset metadata.

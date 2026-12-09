@@ -8,6 +8,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, Text
 use pdfium_render::prelude::*;
 use plancrawler_core::{
     Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
+    export_project_bundle, import_project_bundle,
     PageMarkupGeometry, PageScale, Point2D, Project, RecoverySnapshot, TakeoffItem, TakeoffKind,
     list_recovery_snapshots, load_project, load_recovery_snapshot, remove_recovery_snapshot,
     save_project, save_recovery_snapshot,
@@ -557,6 +558,66 @@ impl PlanCrawlerApp {
                 self.status = if missing_sources == 0 { "Project opened.".to_owned() } else { format!("{missing_sources} drawing PDF reference(s) are missing. Use Relink PDF in the Drawings panel.") };
             }
             Err(error) => self.status = format!("Could not open project: {error}"),
+        }
+    }
+
+    fn export_project_bundle_dialog(&mut self) {
+        let Some(source_path) = self.project_path.clone() else {
+            self.status = "Save the project before exporting a portable bundle.".to_owned();
+            return;
+        };
+        let Some(parent) = rfd::FileDialog::new().set_title("Choose bundle destination folder").pick_folder() else {
+            return;
+        };
+        let folder: String = self.project.name.chars()
+            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .collect();
+        let destination = parent.join(format!("{}.planbundle", folder.trim_matches('_')));
+        match export_project_bundle(&self.project, source_path, &destination) {
+            Ok(()) => self.status = format!("Portable project bundle exported to {}.", destination.display()),
+            Err(error) => self.status = format!("Could not export project bundle: {error}"),
+        }
+    }
+
+    fn import_project_bundle_dialog(&mut self) {
+        let Some(bundle) = rfd::FileDialog::new().set_title("Select PlanCrawler bundle folder").pick_folder() else {
+            return;
+        };
+        let Some(parent) = rfd::FileDialog::new().set_title("Choose import destination folder").pick_folder() else {
+            return;
+        };
+        match import_project_bundle(&bundle, &parent) {
+            Ok(path) => match load_project(&path) {
+                Ok(mut project) => {
+                    let missing_sources = resolve_project_drawing_paths(&mut project, Some(&path));
+                    self.active_drawing_id = project.drawings.first().map(|drawing| drawing.id);
+                    self.active_page = 0;
+                    self.active_item_id = project.takeoff_items.first().map(|item| item.id);
+                    self.project = project;
+                    self.project_path = Some(path);
+                    self.last_autosaved_modified_at = self.project.modified_at;
+                    self.recovery_dirty_since = None;
+                    self.mode = ToolMode::Select;
+                    self.pending_points.clear();
+                    self.pending_arc_points.clear();
+                    self.mark_next_point_as_arc = false;
+                    self.selected_measurement_id = None;
+                    self.selected_markup_id = None;
+                    self.selected_vertex = None;
+                    self.active_drag = None;
+                    self.page_texture = None;
+                    self.page_thumbnail_cache.clear();
+                    self.undo_stack.clear();
+                    self.redo_stack.clear();
+                    self.status = if missing_sources == 0 {
+                        "Portable project bundle imported.".to_owned()
+                    } else {
+                        format!("{missing_sources} bundled PDF reference(s) are missing.")
+                    };
+                }
+                Err(error) => self.status = format!("Bundle was copied but its project could not be opened: {error}"),
+            },
+            Err(error) => self.status = format!("Could not import project bundle: {error}"),
         }
     }
 
@@ -2339,6 +2400,14 @@ impl PlanCrawlerApp {
                     }
                     if ui.button("Save As…").clicked() {
                         self.save_project_dialog();
+                        ui.close();
+                    }
+                    if ui.button("Import portable bundle…").clicked() {
+                        self.import_project_bundle_dialog();
+                        ui.close();
+                    }
+                    if ui.button("Export portable bundle…").clicked() {
+                        self.export_project_bundle_dialog();
                         ui.close();
                     }
                     ui.separator();

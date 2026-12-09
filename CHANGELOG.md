@@ -52,6 +52,15 @@ All notable changes to PlanCrawler are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0), and this project follows semantic versioning once public releases begin.
 
+## [Unreleased]
+
+### Added
+- Portable project bundle export/import: self-contained project folder, referenced PDF copies, manifest validation, safe relative paths, and no-overwrite import behavior.
+- Explicit project authorship statement: 100% clanker-coded.
+
+### Security
+- Bundle import rejects symbolic links, path traversal, mismatched drawing metadata, missing assets, and unexpected PDF sizes.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added

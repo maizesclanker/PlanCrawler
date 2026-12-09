@@ -1,8 +1,10 @@
+pub mod bundle;
 pub mod geometry;
 pub mod model;
 pub mod recovery;
 pub mod storage;
 
+pub use bundle::{BundleError, export_project_bundle, import_project_bundle};
 pub use geometry::{
     GeometryError, MeasurementGeometry, Point2D, compute_quantity, polygon_area_pixels,
     polygon_perimeter_pixels, polyline_length_pixels,

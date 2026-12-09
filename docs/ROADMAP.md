@@ -70,7 +70,8 @@ The roadmap is directional; milestones will change as users test the application
 
 ## Production readiness — 1.0
 
-- [ ] Stable project format and migrations.
+- [x] Stable project format gate and integrity validation for the current schema; explicit migration dispatcher is in place.
+- [x] Portable project bundle directory format with PDF asset packaging and validated import/export.
 - [ ] Signed Windows/macOS installers and Linux packages.
 - [x] Initial crash recovery snapshots: debounced autosave, explicit startup restore/discard, atomic writes, five-snapshot retention, and separation from primary `.plan` files.
 - [ ] Expand recovery policy with configurable intervals, backup/export controls, and recovery diagnostics.

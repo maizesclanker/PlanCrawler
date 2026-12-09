@@ -36,7 +36,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 6. Revision overlay/comparison, bookmarks, hyperlinks, and sheet sets.
 7. OCR, schedules/legend extraction, symbol detection and repeated-count assistance.
 8. Desktop AI proposal review/edit/approval UI, image tiling, cross-sheet context, and local vision-model adapter.
-9. Portability improvements: package source PDF assets, repair missing file paths, project migrations, autosave/crash recovery.
+9. Portability follow-ups: add optional SHA-256 asset digests, a user-selectable import folder name, richer conflict recovery, and bundle version migration policy. Core directory bundle export/import is implemented but awaits CI verification and manual desktop checks.
 
 ## Quality and release readiness
 - [ ] Native OS-level floating-panel test on Linux and Windows; current headless tests do not fully validate window-manager behavior.

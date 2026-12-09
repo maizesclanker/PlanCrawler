@@ -2,6 +2,8 @@
 
 **Open-source construction drawing review and takeoff — built around a Rust measurement core.**
 
+> **Authorship: 100% clanker-coded.** PlanCrawler's application code and project documentation are authored by the clanker (ChatGPT), with product direction and requirements supplied by the human project owner.
+
 PlanCrawler is an early-stage, native desktop takeoff application. Its goal is to combine the drawing review and markup workflow of tools such as Bluebeam with the calibrated quantity takeoff workflow of tools such as PlanSwift, while keeping project data and AI integration open and extensible.
 
 > **Project status: foundation / MVP (0.1.0).** This repository establishes the first working architecture and a small end-to-end takeoff workflow. It is not yet a feature-complete replacement for PlanSwift or Bluebeam. See the [roadmap](docs/ROADMAP.md).
@@ -146,7 +148,7 @@ See [architecture](docs/ARCHITECTURE.md), [takeoff workflow](docs/TAKEOFF_WORKFL
 
 ## Project file format
 
-A .plan file is UTF-8 JSON with a schema version. Drawing PDFs are referenced by their file paths; the PDFs are not copied into the project file. Keep source drawings available when moving a project between computers. Paths are currently stored as provided by the file picker; portable project-relative asset packaging is planned.
+A .plan file is UTF-8 JSON with a schema version. Drawing PDFs are normally external path references. Use **File → Export portable bundle** to create a self-contained `.planbundle` directory containing the project, every referenced PDF, and a manifest. Use **File → Import portable bundle** to validate and copy that bundle into a new folder on another machine. The original project and PDFs are not modified. Bundle import refuses path traversal, symbolic links, invalid metadata, missing files, and existing destination folders; it never overwrites an existing destination. The manifest records each PDF's drawing ID, page count, relative path, and byte size.
 
 ## Contributing
 

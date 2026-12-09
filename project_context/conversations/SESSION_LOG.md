@@ -60,3 +60,16 @@ Append new entries at the top. Do not delete or rewrite older entries; add a cor
 - All three workflows on that commit passed: Rust CI, Debian Linux package, Windows package.
 - Latest artifact names: `PlanCrawler-Debian13-x86_64-v0.1.0`, `PlanCrawler-Windows-x64-v0.1.0`.
 - Going forward, append a dated summary for every meaningful PlanCrawler chat and keep the state/decision/backlog docs synchronized.
+
+
+## 2026-12-08 — Portable project bundles and authorship declaration
+
+- User instructed to continue with portable project bundles, keep all documentation updated as work proceeds, and clearly identify the project as **100% clanker-coded**.
+- Added core bundle directory format: `.planbundle/` containing `project.plan`, `manifest.json`, and UUID-named PDF assets under `drawings/`.
+- Export resolves absolute and project-relative source paths, copies each PDF, rewrites only the bundled project copy to relative paths, and preserves original project/PDF files.
+- Import validates the bundle format/version, project schema and integrity, manifest-to-project drawing references, UUID-derived safe relative paths, symbolic-link exclusion, asset existence, and byte sizes. Existing destinations are not overwritten; partial copies are removed after failure.
+- Added desktop File menu actions for bundle import/export. Export requires a saved project; import asks for the bundle folder and destination parent.
+- Authored automated coverage for round-trip, missing source cleanup, existing destination preservation, and traversal rejection. These tests have not yet been executed; exact-commit GitHub Actions results will be recorded after push.
+- Updated README, changelog, architecture, roadmap, regression test plan, current state, decisions, backlog, and this archive.
+- No Debian manual testing was attempted because the user previously said that machine is unavailable. No assistant-side local build is claimed.
+- Commit and workflow run IDs to be appended after repository push and CI verification.

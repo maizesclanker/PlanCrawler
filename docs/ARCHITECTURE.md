@@ -101,3 +101,12 @@ The Rust application uses pdfium-render bindings. PDFium itself is a native libr
 - Add a renderer abstraction if PDF, raster, or CAD sources need a common canvas contract.
 - Implement TakeoffAiProvider for local inference or another cloud provider.
 - Keep approval, scale validation, and project mutations in the application/core boundary rather than in provider code.
+
+
+## Portable project bundles
+
+The core `bundle` module exports a project into a new `.planbundle` directory. The directory contains `project.plan`, `manifest.json`, and one PDF per drawing under `drawings/`. The exported project copy uses bundle-relative PDF paths; the in-memory project, original `.plan`, and source PDFs are not changed. Asset names are derived from drawing UUIDs so same-named source PDFs cannot collide.
+
+The manifest is versioned independently from the project schema and records drawing UUID, relative asset path, page count, and byte size. Import validates the manifest against the project, requires the exact expected UUID-derived asset path, rejects symlinks and unsafe paths, verifies every referenced file and byte size, and copies the complete bundle into a new destination named from the project. Existing destinations are rejected; failed copies are cleaned up. The desktop UI then resolves the imported relative PDF paths beside the imported `.plan`.
+
+The bundle is a directory format, not a ZIP archive. It is directly inspectable and avoids archive extraction behavior such as ZIP-slip entry handling. File-size validation detects truncation or unexpected content length but is not a cryptographic authenticity check.

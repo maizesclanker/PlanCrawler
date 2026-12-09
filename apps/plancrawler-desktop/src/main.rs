@@ -2,6 +2,7 @@
 
 mod app;
 mod panel_ui;
+mod pdf_vector;
 
 use app::PlanCrawlerApp;
 

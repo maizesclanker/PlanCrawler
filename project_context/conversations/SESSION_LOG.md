@@ -25,3 +25,13 @@
 - Added `docs/PDF_RENDERER_DESIGN.md` specifying ordered page-object extraction, path and glyph outline painting, raster image resource handling, unsupported-feature fallback, coordinate compatibility, caching, fidelity checks, and the later snap-ready geometry index.
 - No renderer code has been changed yet. The design explicitly requires an owned immutable scene, preserving PDF source order and the existing .plan coordinate model; incomplete feature coverage must use a visible/documented fallback rather than silently dropping PDF content.
 - Source baseline: `0d6a4ac5b158a3db026240dcebb6f338eac30f95`. Documentation commit pending. Tests not run because this is design/documentation only.
+
+
+## 2026-12-09 — Vector page-space model foundation
+
+- Added `apps/plancrawler-desktop/src/pdf_vector.rs` and registered the module in `main.rs`.
+- Introduced owned vector point/path command/stroke models, a reversible mapping from PDF page points (bottom-left origin) into the existing logical page-image coordinate space (top-left origin), and adaptive cubic Bézier tessellation.
+- The model intentionally contains no borrowed PDFium handles, making it suitable for caching and reuse by a future snap index.
+- Added four unit tests: PDF-to-logical corner mapping, round-trip coordinate conversion, rejection of invalid dimensions/non-finite points, and adaptive curve tessellation retaining exact endpoints.
+- Renderer extraction and UI painting are not yet integrated; the existing fixed-width bitmap renderer remains active until the object extraction and fidelity fallback work is complete.
+- Source parent: `84cc79629fbf8b3d39b49eb0a78289176dbfb04d`; code commit pending. CI not yet run.

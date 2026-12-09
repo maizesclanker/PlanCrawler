@@ -165,3 +165,10 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - Critical compatibility constraint: preserve the existing logical page-image coordinate extent used by .plan measurements, calibration, overlays, and hit testing. Add a reversible PDF-points-to-existing-page-coordinates mapping; do not migrate project data as part of renderer work.
 - Snap geometry must be stored separately from paint commands and use the same stable page coordinate space. Cursor snapping follows renderer validation.
 - User's current manual test platform is Windows; Debian has not been manually tested in this feedback cycle.
+
+
+## Vector renderer code foundation — 2026-12-09
+
+- Added `apps/plancrawler-desktop/src/pdf_vector.rs` as the owned page-space scene foundation: PDF vector point/path/command/stroke types, reversible PDF-points-to-existing-logical-page coordinate mapping, and adaptive cubic Bézier tessellation.
+- The module intentionally stores no borrowed PDFium handles. This allows the renderer scene and future snap index to outlive a PDFium page borrow and remain independent of viewport zoom/pan.
+- Four unit tests cover page-origin mapping, coordinate round-trip, invalid numeric inputs, and adaptive curve subdivision. PDFium page-object extraction and actual canvas painting are still pending; the current raster renderer remains active.

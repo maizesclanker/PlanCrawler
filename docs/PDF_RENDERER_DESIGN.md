@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory is integrated; logical/render coordinate separation is implemented; zoom-aware rendering and snap-geometry extraction remain in progress._
+_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory and logical/render coordinate separation are integrated; bounded whole-page zoom-aware rendering is implemented and CI-verified; viewport tiles and snap-geometry extraction remain in progress._
 
 ## Objective
 
@@ -99,3 +99,8 @@ This stage is diagnostic and establishes the extraction boundary only. PDFium re
 The first zoom-aware rendering pass is integrated into the desktop canvas. After the canvas viewport is known, the app computes the needed physical-pixel width and re-renders the original PDF through PDFium when a larger texture is needed. Resolution is bucketed to avoid rerendering continuously during zoom gestures. The 1,600-pixel baseline remains in place; larger textures are limited to 8,192 pixels per dimension and approximately 32 million pixels. The prior texture remains visible if a larger render fails. Takeoff geometry, calibration, pointer mapping, and overlays continue using the unchanged logical page coordinate extent.
 
 This is whole-page, synchronous rendering with one active page texture. Viewport tiles and asynchronous rendering are not implemented yet. Vector page-object extraction remains separate and is reserved for snapping, not display painting.
+
+
+## Verified viewport tile API
+
+The pinned `pdfium-render 0.9.6` includes `PdfRenderConfig::set_origin()`, `PdfBitmap::empty()`, and `PdfPage::render_into_bitmap_with_config()`. `set_origin()` positions the page relative to the destination bitmap and clips output to that bitmap, allowing strips/tiles to be rendered without allocating a full-page bitmap. The next step is a fidelity test that stitches rendered strips and compares them pixel-for-pixel with a full-page render; only then should visible-tile caching replace whole-page textures. See the version-pinned [`PdfPage` API](https://docs.rs/pdfium-render/0.9.6/pdfium_render/prelude/struct.PdfPage.html) and [`PdfBitmap` API](https://docs.rs/pdfium-render/0.9.6/pdfium_render/prelude/struct.PdfBitmap.html).

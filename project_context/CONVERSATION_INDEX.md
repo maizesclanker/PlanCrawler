@@ -38,3 +38,5 @@ For each future PlanCrawler conversation:
 - 2026-12-09 — PDFium render-cache assertion lint correction and zoom-aware renderer implementation phase recorded in `SESSION_LOG.md` and `CURRENT_STATE.md`.
 
 - 2026-12-09 — Initial bounded zoom-aware PDFium re-rendering is implemented; verify CI and Windows alignment/sharpness before moving to tile rendering and snap geometry.
+
+- 2026-12-09 — Zoom-aware PDFium rendering, final CI verification (`01903dd`), and pinned 0.9.6 clipped-render API research recorded in `SESSION_LOG.md` and `CURRENT_STATE.md`.

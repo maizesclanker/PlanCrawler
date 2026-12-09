@@ -98,3 +98,13 @@
 - `logical_size` is unchanged. Only `render_size` and the texture's render bucket change, so takeoff/calibration and overlays retain their existing page coordinate mapping.
 - The previous texture is retained on render failure, and the failed bucket is remembered to avoid retrying on every frame. Added a pure test for bucket growth and memory bounds.
 - This initial implementation is synchronous and whole-page. CI and Windows manual verification are pending; viewport tiles, asynchronous rendering, and vector snap candidates remain future work.
+
+
+## 2026-12-09 — Zoom-aware PDF renderer CI verification and tile API research
+
+- Final source commit: `01903dd2ed7587c6edae9ed766014c52a93d6e17` (`Track actual initial PDF texture width`). It follows the zoom-aware renderer implementation (`f1d1be13`) and fixes discovered bucket-selection, regression-test, formatting, and initial texture-width edge cases.
+- CI passed on the final source commit: Rust formatting, 70 tests (4 AI, 35 core, 31 desktop), and Clippy (run `48432677665`); Debian 13 x86_64 package (run `48432677722`); Windows x64 package (run `48432677760`).
+- Windows test package artifact: `PlanCrawler-Windows-x64-v0.1.0`, artifact ID `16349031060`, available from the Windows Actions run until 2027-01-08.
+- The zoom-aware implementation derives physical render width from viewport size, zoom, and pixels-per-point; uses a 1,600-pixel baseline and bounded resolution buckets; caps dimensions at 8,192 and page textures at approximately 32 million pixels; preserves logical page coordinates; and retains the previous texture if an enhanced render fails. It is synchronous and whole-page, with one active texture.
+- Confirmed the pinned `pdfium-render 0.9.6` APIs needed for viewport tiles: `PdfBitmap::empty()`, `PdfRenderConfig::set_origin()`, and `PdfPage::render_into_bitmap_with_config()`. A strip-sized bitmap can receive the corresponding clipped region. Next step is a pixel comparison between stitched strips and a full-page render, then visible-tile caching. Do not assume fidelity until that comparison passes.
+- Manual Windows testing is still required for zoom sharpness, text/line fidelity, overlay alignment, calibration, pan/fit, and page switching. No manual runtime test has been performed by the assistant.

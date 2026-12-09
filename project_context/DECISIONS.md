@@ -69,3 +69,9 @@ These are user-approved requirements or established architecture decisions. Chan
 - Render the original PDF again through PDFium when the visible page needs more physical pixels than the current cached texture provides.
 - Use power-of-two width buckets, a baseline of 1,600 pixels, a maximum dimension of 8,192 pixels, and a 32-million-pixel texture budget. Preserve the existing logical page coordinate extent; only the bitmap dimensions change.
 - Keep the previous texture if a higher-resolution render fails. Keep rendering and snapping as separate pipelines. This first version performs the rerender synchronously and caches only the active page; do not treat it as the final large-sheet tiling solution.
+
+
+## PDF viewport tile rendering (2026-12-09)
+
+- The pinned `pdfium-render 0.9.6` exposes `PdfRenderConfig::set_origin()`, `PdfBitmap::empty()`, and `PdfPage::render_into_bitmap_with_config()`. These APIs permit rendering a strip or tile into a bounded bitmap while positioning the full page relative to that bitmap.
+- A tile renderer must use the same full-page render dimensions and origin offsets for every tile, preserve paint order and annotations, and verify that stitched tile output matches a full-page render before becoming the default. This API confirmation does not yet constitute a tested tile implementation.

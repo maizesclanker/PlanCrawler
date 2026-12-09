@@ -1,6 +1,6 @@
 # Current project state
 
-_Last verified: 2026-12-09 — `a141d34` builds for Windows and Debian 13; formatting and tests pass. Clippy reports a deprecated egui texture-size accessor and two unnecessary casts; corrected in the follow-up commit, with CI pending.
+_Last verified: 2026-12-09 — `01903dd` passes Rust formatting, all 70 tests, and Clippy; Windows x64 and Debian 13 package workflows also pass.
 
 ## Repository
 
@@ -17,7 +17,7 @@ _Last verified: 2026-12-09 — `a141d34` builds for Windows and Debian 13; forma
 
 - Implemented zoom-aware PDFium source re-rendering in the desktop canvas. After viewport layout, PlanCrawler estimates the required physical-pixel width, selects a power-of-two resolution bucket, and asks PDFium to render the original PDF again. The initial 1,600-pixel render remains the baseline; high-zoom requests are capped at 8,192 pixels per dimension and approximately 32 million pixels per page texture.
 - `logical_size` remains fixed for page geometry, calibration, pointer mapping, and overlays. Only `render_size` and the render bucket change. Failed higher-resolution renders preserve the previous texture and are not retried continuously at the same bucket.
-- Added a regression test for bucket selection and render memory bounds. The first implementation rerenders synchronously on the UI thread and keeps one active page texture; asynchronous rendering and viewport tiles remain future optimizations. CI for the implementation is pending.
+- Added a regression test for bucket selection and render memory bounds. The first implementation rerenders synchronously on the UI thread and keeps one active page texture; asynchronous rendering and viewport tiles remain future optimizations. CI for `01903dd2ed7587c6edae9ed766014c52a93d6e17` passed: Rust formatting, 70 tests, and Clippy (run `48432677665`); Debian 13 package (run `48432677722`); Windows x64 package (run `48432677760`). Windows test artifact `PlanCrawler-Windows-x64-v0.1.0` is available from the Windows workflow run until 2027-01-08.
 
 - CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows x64 package passed (run `48431334312`); Debian 13 x86_64 package passed (run `48431334323`); formatting and all Rust tests passed; Clippy failed only on the deprecated `TextureHandle::size()` call and two unnecessary `usize` casts in the debug assertion (run `48431334280`). The follow-up replaces this with `resolution()` and removes the casts; follow-up CI pending.
 

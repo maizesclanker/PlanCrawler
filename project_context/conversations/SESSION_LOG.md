@@ -1,3 +1,9 @@
+## 2026-12-08 — Clippy follow-up from project validation
+
+- On commit `1246c574d92324a2480b17c9380776c99f2f3c9c`, `cargo fmt --all --check` passed and the complete workspace test suite passed: 53 tests, 0 failures (4 AI, 33 core, 16 desktop).
+- Clippy then failed on one `clippy::collapsible-if` warning in `Project::validate` around optional page-scale validation. The nested `if let Some(scale)` and scale-value condition are being combined using a Rust let-chain; behavior remains unchanged.
+- No Clippy pass is claimed until the next run completes.
+
 ## 2026-12-08 — Bundle missing-source test failure and correction
 
 - After adding the desktop `tempfile` dev-dependency, the workspace compiled and the test suite ran.

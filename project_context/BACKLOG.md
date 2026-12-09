@@ -47,4 +47,5 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 - [x] Resolve repository-wide `cargo fmt --all --check` failures in `app.rs`, `bundle.rs`, `model.rs`, and `storage.rs` with canonical `cargo fmt --all`; committed as `70fcee289079d510200475ee4c5bf1766ad4a910`.
 - [x] Fix the desktop test compile failure by declaring `tempfile.workspace = true` under desktop dev-dependencies (`a0c480c2434546cf8f1429db7603bc74d9e8e263`).
-- [ ] Fix bundle export's missing-source error classification: check source existence before calling `symlink_metadata`, so a missing PDF returns `BundleError::MissingSource`; rerun all CI checks.
+- [x] Fix bundle export's missing-source error classification: check source existence before calling `symlink_metadata`, so a missing PDF returns `BundleError::MissingSource` (`1246c574d92324a2480b17c9380776c99f2f3c9c`).
+- [ ] Fix the Clippy `collapsible_if` in `Project::validate`'s optional page-scale validation, then rerun formatting, tests, and Clippy.

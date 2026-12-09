@@ -388,8 +388,8 @@ impl Project {
                         ));
                     }
                 }
-                if let Some(scale) = page.scale {
-                    if [
+                if let Some(scale) = page.scale
+                    && [
                         scale.reference_pixels,
                         scale.real_distance_m,
                         scale.meters_per_pixel_x(),
@@ -397,13 +397,12 @@ impl Project {
                     ]
                     .iter()
                     .any(|v| !v.is_finite() || *v <= 0.0)
-                    {
-                        return Err(format!(
-                            "drawing '{}' page {} has an invalid scale",
-                            drawing.title,
-                            page.page_index + 1
-                        ));
-                    }
+                {
+                    return Err(format!(
+                        "drawing '{}' page {} has an invalid scale",
+                        drawing.title,
+                        page.page_index + 1
+                    ));
                 }
             }
         }

@@ -1,6 +1,6 @@
 # Current project state
 
-_Last reviewed: 2026-12-09 — current main is f741d47d; Windows and Debian packaging passed, but Rust CI failed formatting. The PDF import crash remains unresolved and has not been runtime-tested by the assistant.
+_Last verified: 2026-12-09 — source commit 34547256224ec5617ed2a22f6bdba52dfcc41a10 passes Rust formatting, 71 workspace tests, Clippy, Debian 13 packaging, and Windows x64 packaging. Manual Windows PDF import testing remains outstanding; the user's crash is not yet confirmed fixed.
 
 ## Repository
 
@@ -228,3 +228,13 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - Added flushed-to-file stage diagnostics in the system temporary directory: PlanCrawler-pdf-import.log. It records only timestamps, operation stages, page indexes, render width, and file size (not the PDF path or drawing contents). Markers bracket PDFium document open, page-count access, page lookup, page rendering, and bitmap conversion. A native crash should leave the last completed stage in this file.
 - This is a diagnostic and avoidable-work reduction, not proof that the native crash is fixed. Windows runtime import verification remains required.
 - CI for prior commit f741d47d: Windows package passed (run 48441387462), Debian package passed (run 48441387357), Rust CI failed at formatting (run 48441387457; tests and Clippy skipped). The current change must restore formatting and obtain fresh CI results.
+
+
+## PDF import diagnostic change — CI verification
+
+- Latest source commit: 34547256224ec5617ed2a22f6bdba52dfcc41a10 (rustfmt correction atop the lazy-metadata and PDFium-stage-diagnostics change in f3af6ef218ee487cb8821e2b9e1c58879f223d99).
+- Rust CI run 48443341133 passed formatting, all 71 workspace tests (4 AI, 35 core, 32 desktop), and Clippy.
+- Debian 13 x86_64 package run 48443341208 passed.
+- Windows x64 package run 48443341193 passed and uploaded PlanCrawler-Windows-x64-v0.1.0 (artifact 16352098995; expires 2027-01-09).
+- These checks validate compilation, automated tests, and packaging only. They do not exercise opening the user's PDF or prove the native crash fixed.
+- Windows retest target: use the artifact from run 48443341193. If import still hangs/crashes, retrieve %TEMP%\\PlanCrawler-pdf-import.log and share its contents. The last completed stage will narrow the native failure to PDF open, page-count access, page lookup, page render, or bitmap conversion.

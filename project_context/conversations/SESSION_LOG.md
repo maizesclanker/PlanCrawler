@@ -139,3 +139,12 @@
 - Added stage-by-stage append-only diagnostics to %TEMP%\\PlanCrawler-pdf-import.log (Windows) / the OS temporary directory on other platforms. Stages bracket PDFium open, page-count read, first-page open, page lookup, render, and bitmap conversion. Only operation names and non-sensitive numeric details are recorded; no file path or PDF content is logged.
 - Rust formatting must be corrected as part of this commit. Prior f741d47d CI: Windows package succeeded (run 48441387462), Debian package succeeded (run 48441387357), Rust CI failed at cargo fmt --all --check (run 48441387457), so tests and Clippy were skipped.
 - Current change is intended to remove unnecessary import work and produce actionable crash-stage evidence; it is not a verified fix. Windows runtime test remains outstanding. If it still crashes, the final log entry identifies the last PDFium operation reached.
+
+
+### CI and package verification for the PDF import diagnostic change
+
+- Final code commit: 34547256224ec5617ed2a22f6bdba52dfcc41a10. The first code commit f3af6ef218ee487cb8821e2b9e1c58879f223d99 removed the eager all-page dimension scan and added stage logging; commit 3454725 applied rustfmt output after CI caught formatting-only differences.
+- Rust CI run 48443341133 passed cargo fmt --all --check, 71 tests (4 AI, 35 core, 32 desktop), and Clippy.
+- Debian 13 package run 48443341208 passed.
+- Windows x64 package run 48443341193 passed; artifact PlanCrawler-Windows-x64-v0.1.0, artifact ID 16352098995, expires 2027-01-09.
+- The user's PDF has not been tested in the assistant environment. The change is not marked as a confirmed runtime fix. User should test the new Windows package; if the crash persists, share %TEMP%\\PlanCrawler-pdf-import.log. Do not share the PDF itself unless they choose to.

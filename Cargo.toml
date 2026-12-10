@@ -20,7 +20,7 @@ chrono = { version = "0.4", features = ["serde", "clock"] }
 eframe = "0.38"
 egui = "0.38"
 image = "0.25"
-pdfium-render = { version = "0.9.6", features = ["image_latest"] }
+pdfium-render = { version = "0.9.6", default-features = false, features = ["pdfium_latest", "image_latest"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }

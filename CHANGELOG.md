@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Moved zoom-triggered PDFium renders to a debounced background worker, kept the previous texture visible during rendering, and moved RGBA conversion off the UI thread. Removed diagnostic page-object scanning from initial PDF display and serialized PDFium native calls with an app-owned mutex.
+
 - Added zoom-aware PDFium re-rendering from the original PDF with bounded resolution buckets, a page-texture memory ceiling, and stable logical coordinates.
 
 - Added bounded zoom-aware PDFium re-rendering from the original PDF, with stable logical page coordinates, power-of-two resolution buckets, and a render memory ceiling.

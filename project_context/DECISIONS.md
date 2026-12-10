@@ -75,3 +75,10 @@ These are user-approved requirements or established architecture decisions. Chan
 
 - The pinned `pdfium-render 0.9.6` exposes `PdfRenderConfig::set_origin()`, `PdfBitmap::empty()`, and `PdfPage::render_into_bitmap_with_config()`. These APIs permit rendering a strip or tile into a bounded bitmap while positioning the full page relative to that bitmap.
 - A tile renderer must use the same full-page render dimensions and origin offsets for every tile, preserve paint order and annotations, and verify that stitched tile output matches a full-page render before becoming the default. This API confirmation does not yet constitute a tested tile implementation.
+
+
+## PDF renderer responsiveness
+
+- High-resolution PDF renders must run outside egui's frame loop. Use one persistent worker, a short zoom-settle debounce, request identity checks, and UI-thread-only texture upload.
+- PDFium's native API must be serialized process-wide. The app owns a mutex that guards every PDFium call and teardown from both the UI and render worker. Keep each `Pdfium` instance on the thread that created it; do not share instances across threads or spawn parallel PDFium workers.
+- Keep the previous texture visible until the replacement is ready. Discard stale results after drawing/page changes. Keep page-object extraction out of the display-critical render path.

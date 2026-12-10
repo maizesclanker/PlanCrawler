@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: architecture revised to keep the original PDF as the display source. PDFium page-object inventory and logical/render coordinate separation are integrated; bounded whole-page zoom-aware rendering is implemented and CI-verified; viewport tiles and snap-geometry extraction remain in progress._
+_Status: original-PDF PDFium rendering is implemented with bounded zoom buckets, background high-resolution rendering, and stable logical/render coordinates. Viewport tiles and snap-geometry extraction remain in progress; performance work is under CI verification._
 
 ## Objective
 
@@ -104,3 +104,12 @@ This is whole-page, synchronous rendering with one active page texture. Viewport
 ## Verified viewport tile API
 
 The pinned `pdfium-render 0.9.6` includes `PdfRenderConfig::set_origin()`, `PdfBitmap::empty()`, and `PdfPage::render_into_bitmap_with_config()`. `set_origin()` positions the page relative to the destination bitmap and clips output to that bitmap, allowing strips/tiles to be rendered without allocating a full-page bitmap. The next step is a fidelity test that stitches rendered strips and compares them pixel-for-pixel with a full-page render; only then should visible-tile caching replace whole-page textures. See the version-pinned [`PdfPage` API](https://docs.rs/pdfium-render/0.9.6/pdfium_render/prelude/struct.PdfPage.html) and [`PdfBitmap` API](https://docs.rs/pdfium-render/0.9.6/pdfium_render/prelude/struct.PdfBitmap.html).
+
+
+## Rendering responsiveness and PDFium call ownership
+
+High-resolution zoom renders must never run synchronously in the egui frame. The desktop app now sends render requests to one persistent background worker, waits 180 ms after the requested resolution bucket settles, and keeps the current texture visible while PDFium renders the replacement. The worker converts the completed image to RGBA off the UI thread; the UI thread only creates/uploads the resulting egui texture. Requests are serialized through a single worker and tagged with drawing/page identity plus resolution bucket, so stale results are discarded after page changes. The worker requests a repaint when its result is ready.
+
+The initial 1,600-pixel page render remains synchronous for now. The page-object inventory scan was removed from this display-critical path because it was diagnostic only; page-object extraction belongs in a separate background snap-index pipeline. Thumbnail rendering remains cached. A process-wide mutex serializes all PDFium API use across the UI and worker threads, including binding initialization, document/page operations, rendering, and teardown. `pdfium-render` is built without its optional `thread_safe` feature; its `Pdfium` instances are created and used on their owning threads, and the app's explicit mutex guards native calls. Do not run concurrent PDFium calls or create parallel rendering workers inside this process.
+
+This change removes long high-resolution renders from the interactive frame loop, but it does not make PDFium rendering itself faster. CPU and memory cost still depend on PDF complexity and target resolution. The next performance step, after user validation, is viewport-tile rendering with a bounded LRU cache so large sheets do not require full-page high-resolution textures.

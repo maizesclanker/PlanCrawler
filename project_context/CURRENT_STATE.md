@@ -1,13 +1,13 @@
 # Current project state
 
-_Last verified: 2026-12-09 — `01903dd` passes Rust formatting, all 70 tests, and Clippy; Windows x64 and Debian 13 package workflows also pass.
+_Last verified: 2026-12-09 — renderer baseline `01903dd` passed Rust formatting, 70 tests, Clippy, and both platform package builds. Background-render responsiveness changes are now in CI verification.
 
 ## Repository
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified application source baseline: `01903dd2ed7587c6edae9ed766014c52a93d6e17` (`Track actual initial PDF texture width`); all CI checks passed.
-- Latest application code commit: `01903dd2ed7587c6edae9ed766014c52a93d6e17` (`Track actual initial PDF texture width`); documentation follow-up: `187e3e63d9eb722239533163901d756f5ef43366`.
+- Latest verified baseline before responsiveness work: `01903dd2ed7587c6edae9ed766014c52a93d6e17` (`Track actual initial PDF texture width`).
+- Current unverified implementation: background PDF render worker, zoom debounce, and explicit PDFium API serialization; CI pending.
 - Workspace version: `0.1.0`
 - License: MIT.
 - Rust workspace edition: 2024; declared minimum Rust: 1.95.
@@ -17,7 +17,10 @@ _Last verified: 2026-12-09 — `01903dd` passes Rust formatting, all 70 tests, a
 
 - Implemented zoom-aware PDFium source re-rendering in the desktop canvas. After viewport layout, PlanCrawler estimates the required physical-pixel width, selects a power-of-two resolution bucket, and asks PDFium to render the original PDF again. The initial 1,600-pixel render remains the baseline; high-zoom requests are capped at 8,192 pixels per dimension and approximately 32 million pixels per page texture.
 - `logical_size` remains fixed for page geometry, calibration, pointer mapping, and overlays. Only `render_size` and the render bucket change. Failed higher-resolution renders preserve the previous texture and are not retried continuously at the same bucket.
-- Added a regression test for bucket selection and render memory bounds. The first implementation rerenders synchronously on the UI thread and keeps one active page texture; asynchronous rendering and viewport tiles remain future optimizations. CI for `01903dd2ed7587c6edae9ed766014c52a93d6e17` passed: Rust formatting, 70 tests, and Clippy (run `48432677665`); Debian 13 package (run `48432677722`); Windows x64 package (run `48432677760`). Windows test artifact `PlanCrawler-Windows-x64-v0.1.0` is available from the Windows workflow run until 2027-01-08.
+- Added a regression test for bucket selection and render memory bounds. Baseline CI for `01903dd` passed: formatting, 70 tests, Clippy, Debian 13, and Windows x64. Windows artifact `PlanCrawler-Windows-x64-v0.1.0` was available from run `48432677760` until 2027-01-08.
+- Performance follow-up now uses one persistent background worker for high-resolution renders, waits 180 ms after the target bucket stabilizes, converts pixels to RGBA off the UI thread, and discards stale results for pages no longer active. The existing texture remains visible during rendering.
+- Removed the page-object inventory scan from initial display rendering; it was diagnostic overhead and is not needed to paint the PDF. Snap extraction remains a separate future pipeline.
+- A process-wide mutex serializes PDFium API calls from the UI and render worker. `pdfium-render`'s optional `thread_safe` feature is disabled; each `Pdfium` instance stays on its creating thread, and all native calls plus teardown are protected by the app-owned lock. Current performance changes are awaiting CI.
 
 - CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows x64 package passed (run `48431334312`); Debian 13 x86_64 package passed (run `48431334323`); formatting and all Rust tests passed; Clippy failed only on the deprecated `TextureHandle::size()` call and two unnecessary `usize` casts in the debug assertion (run `48431334280`). The follow-up in `4981f4b` replaces this with `resolution()` and removes the casts; subsequent Rust CI, Windows, and Debian workflows passed.
 

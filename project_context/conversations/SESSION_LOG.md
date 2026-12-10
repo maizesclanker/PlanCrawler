@@ -108,3 +108,13 @@
 - The zoom-aware implementation derives physical render width from viewport size, zoom, and pixels-per-point; uses a 1,600-pixel baseline and bounded resolution buckets; caps dimensions at 8,192 and page textures at approximately 32 million pixels; preserves logical page coordinates; and retains the previous texture if an enhanced render fails. It is synchronous and whole-page, with one active texture.
 - Confirmed the pinned `pdfium-render 0.9.6` APIs needed for viewport tiles: `PdfBitmap::empty()`, `PdfRenderConfig::set_origin()`, and `PdfPage::render_into_bitmap_with_config()`. A strip-sized bitmap can receive the corresponding clipped region. Next step is a pixel comparison between stitched strips and a full-page render, then visible-tile caching. Do not assume fidelity until that comparison passes.
 - Manual Windows testing is still required for zoom sharpness, text/line fidelity, overlay alignment, calibration, pan/fit, and page switching. No manual runtime test has been performed by the assistant.
+
+
+## 2026-12-09 — PDF renderer responsiveness work
+
+- User reported that the zoom-aware PDF renderer worked but became laggy at times. Inspection identified synchronous whole-page high-resolution rendering in the egui frame loop and a page-object inventory scan performed during initial display rendering.
+- Replaced synchronous zoom renders with a persistent background worker. Requests are debounced for 180 ms after the target resolution bucket settles; only one request is in flight; current texture remains visible; stale drawing/page results are ignored; worker signals egui to repaint when complete.
+- Pixel conversion to RGBA now happens on the worker. GPU texture creation remains on the UI thread.
+- Removed diagnostic page-object inventory traversal from the initial PDF display path. Snapping extraction will remain separate.
+- Added an app-owned process-wide mutex around PDFium initialization, all document/page/render calls, and teardown. Each Pdfium instance is created and used on its own thread. Disabled pdfium-render's optional `thread_safe` feature rather than relying on its Send/Sync wrapper; native calls remain explicitly serialized by the app.
+- Added a deterministic unit test for the zoom-settle debounce. CI and manual responsiveness tests are pending.

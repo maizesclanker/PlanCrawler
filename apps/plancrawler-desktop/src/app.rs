@@ -1,8 +1,6 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::mpsc::{self, Receiver, Sender},
-    thread,
     time::{Duration, Instant},
 };
 
@@ -294,20 +292,6 @@ struct TextureCache {
     failed_render_width_bucket: Option<usize>,
 }
 
-struct PdfRenderRequest {
-    key: String,
-    path: PathBuf,
-    page_index: usize,
-    render_width_bucket: usize,
-    repaint_ctx: egui::Context,
-}
-
-struct PdfRenderResult {
-    key: String,
-    render_width_bucket: usize,
-    result: Result<([usize; 2], Vec<u8>), String>,
-}
-
 type DrawingPanelEntry = (Uuid, String, String, usize, Vec<(usize, String)>);
 
 pub struct PlanCrawlerApp {
@@ -372,9 +356,6 @@ pub struct PlanCrawlerApp {
     status: String,
     pdfium: Option<Pdfium>,
     page_texture: Option<TextureCache>,
-    pdf_render_request_tx: Sender<PdfRenderRequest>,
-    pdf_render_result_rx: Receiver<PdfRenderResult>,
-    pending_pdf_render: Option<(String, usize)>,
     render_target: Option<(String, usize, Instant)>,
 }
 
@@ -467,7 +448,6 @@ impl PlanCrawlerApp {
 
     pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
         let pdfium = init_pdfium().ok();
-        let (pdf_render_request_tx, pdf_render_result_rx) = start_pdf_render_worker();
         let recovery_directory = recovery_directory();
         let (recovery_settings, recovery_settings_error) = recovery_directory
             .as_ref()
@@ -540,9 +520,6 @@ impl PlanCrawlerApp {
             status: String::new(),
             pdfium,
             page_texture: None,
-            pdf_render_request_tx,
-            pdf_render_result_rx,
-            pending_pdf_render: None,
             render_target: None,
         };
         app.add_initial_items();
@@ -2578,99 +2555,6 @@ impl PlanCrawlerApp {
         }
     }
 
-    fn poll_pdf_render_results(&mut self, ctx: &egui::Context) {
-        while let Ok(result) = self.pdf_render_result_rx.try_recv() {
-            if self
-                .pending_pdf_render
-                .as_ref()
-                .is_some_and(|(key, bucket)| {
-                    key == &result.key && *bucket == result.render_width_bucket
-                })
-            {
-                self.pending_pdf_render = None;
-            }
-
-            let Some(cache) = self.page_texture.as_ref() else {
-                continue;
-            };
-            if cache.key != result.key {
-                continue;
-            }
-
-            match result.result {
-                Ok((size, rgba)) => {
-                    if let Some(cache) = self.page_texture.as_ref()
-                        && result.render_width_bucket <= cache.render_width_bucket
-                    {
-                        continue;
-                    }
-                    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, &rgba);
-                    let texture = ctx.load_texture(
-                        format!("page-{}-{}", result.key, result.render_width_bucket),
-                        color_image,
-                        TextureOptions::LINEAR,
-                    );
-                    if let Some(cache) = self.page_texture.as_mut()
-                        && cache.key == result.key
-                    {
-                        cache.texture = texture;
-                        cache.render_size = size;
-                        cache.render_width_bucket = result.render_width_bucket;
-                        cache.failed_render_width_bucket = None;
-                    }
-                }
-                Err(error) => {
-                    if let Some(cache) = self.page_texture.as_mut()
-                        && cache.key == result.key
-                    {
-                        cache.failed_render_width_bucket = Some(result.render_width_bucket);
-                    }
-                    self.status = format!("Could not increase PDF render resolution: {error}");
-                }
-            }
-        }
-    }
-
-    fn request_page_texture_resolution(&mut self, ctx: &egui::Context, render_width_bucket: usize) {
-        let Some(cache) = self.page_texture.as_ref() else {
-            self.render_target = None;
-            return;
-        };
-        if render_width_bucket <= cache.render_width_bucket
-            || cache.failed_render_width_bucket == Some(render_width_bucket)
-        {
-            self.render_target = None;
-            return;
-        }
-
-        let key = cache.key.clone();
-        if self.pending_pdf_render.is_some() {
-            return;
-        }
-        let Some(drawing) = self.active_drawing() else {
-            return;
-        };
-        let request = PdfRenderRequest {
-            key: key.clone(),
-            path: PathBuf::from(&drawing.source_path),
-            page_index: self.active_page,
-            render_width_bucket,
-            repaint_ctx: ctx.clone(),
-        };
-
-        match self.pdf_render_request_tx.send(request) {
-            Ok(()) => {
-                self.pending_pdf_render = Some((key, render_width_bucket));
-                self.render_target = None;
-                ctx.request_repaint();
-            }
-            Err(error) => {
-                self.status = format!("PDF render worker is unavailable: {error}");
-                self.render_target = None;
-            }
-        }
-    }
-
     fn maybe_request_page_texture_resolution(
         &mut self,
         ctx: &egui::Context,
@@ -2686,32 +2570,60 @@ impl PlanCrawlerApp {
             self.render_target = None;
             return;
         }
-
-        if self.pending_pdf_render.is_some() {
-            return;
-        }
-
         let key = cache.key.clone();
         let now = Instant::now();
         let started_at = match self.render_target.as_ref() {
             Some((target_key, target_width, started_at))
-                if target_key == &key && *target_width == render_width_bucket =>
-            {
-                *started_at
-            }
+                if target_key == &key && *target_width == render_width_bucket => *started_at,
             _ => {
-                self.render_target = Some((key, render_width_bucket, now));
+                self.render_target = Some((key.clone(), render_width_bucket, now));
                 ctx.request_repaint_after(PDF_RENDER_ZOOM_SETTLE_DELAY);
                 return;
             }
         };
-
         if let Some(remaining) = pdf_render_debounce_remaining(started_at, now) {
             ctx.request_repaint_after(remaining);
             return;
         }
-
-        self.request_page_texture_resolution(ctx, render_width_bucket);
+        let Some(drawing) = self.active_drawing() else {
+            self.render_target = None;
+            return;
+        };
+        let path = PathBuf::from(&drawing.source_path);
+        let page_index = self.active_page;
+        let Some(pdfium) = self.pdfium.as_ref() else {
+            self.render_target = None;
+            self.status = "PDFium is unavailable; install the native PDFium library.".to_owned();
+            return;
+        };
+        match render_pdf_page_at_size(
+            pdfium, &path, page_index, render_width_bucket as i32,
+            MAX_PDF_RENDER_DIMENSION as i32,
+        ) {
+            Ok(image) => {
+                let rgba = image.to_rgba8();
+                let size = [rgba.width() as usize, rgba.height() as usize];
+                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+                let texture = ctx.load_texture(
+                    format!("page-{key}-{render_width_bucket}"), color_image, TextureOptions::LINEAR,
+                );
+                if let Some(cache) = self.page_texture.as_mut()
+                    && cache.key == key && render_width_bucket > cache.render_width_bucket
+                {
+                    cache.texture = texture;
+                    cache.render_size = size;
+                    cache.render_width_bucket = render_width_bucket;
+                    cache.failed_render_width_bucket = None;
+                }
+            }
+            Err(error) => {
+                if let Some(cache) = self.page_texture.as_mut() && cache.key == key {
+                    cache.failed_render_width_bucket = Some(render_width_bucket);
+                }
+                self.status = format!("Could not increase PDF render resolution: {error}");
+            }
+        }
+        self.render_target = None;
     }
 
     fn show_top_bar(&mut self, ui: &mut egui::Ui) {
@@ -3460,7 +3372,6 @@ impl PlanCrawlerApp {
 
     fn show_canvas(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        self.poll_pdf_render_results(&ctx);
         if self.calibration_input_units != self.unit_system {
             self.calibration_distance_text = format!(
                 "{:.4}",
@@ -5118,64 +5029,6 @@ fn point_in_polygon(point: Point2D, points: &[Point2D]) -> bool {
         previous = current;
     }
     inside
-}
-
-fn start_pdf_render_worker() -> (Sender<PdfRenderRequest>, Receiver<PdfRenderResult>) {
-    let (request_tx, request_rx) = mpsc::channel::<PdfRenderRequest>();
-    let (result_tx, result_rx) = mpsc::channel::<PdfRenderResult>();
-    let worker_result_tx = result_tx.clone();
-
-    let spawn_result = thread::Builder::new()
-        .name("plancrawler-pdf-render".to_owned())
-        .spawn(move || {
-            let pdfium = init_pdfium().ok();
-            while let Ok(request) = request_rx.recv() {
-                let result = match pdfium.as_ref() {
-                    Some(pdfium) => render_pdf_page_at_size(
-                        pdfium,
-                        &request.path,
-                        request.page_index,
-                        request.render_width_bucket as i32,
-                        MAX_PDF_RENDER_DIMENSION as i32,
-                    )
-                    .map(|image| {
-                        let rgba = image.to_rgba8();
-                        (
-                            [rgba.width() as usize, rgba.height() as usize],
-                            rgba.into_raw(),
-                        )
-                    }),
-                    None => Err("PDFium could not be initialized in the render worker.".to_owned()),
-                };
-
-                let repaint_ctx = request.repaint_ctx;
-                if worker_result_tx
-                    .send(PdfRenderResult {
-                        key: request.key,
-                        render_width_bucket: request.render_width_bucket,
-                        result,
-                    })
-                    .is_err()
-                {
-                    break;
-                }
-                repaint_ctx.request_repaint();
-            }
-            if let Some(pdfium) = pdfium {
-                let _pdfium_guard = pdfium_api_lock();
-                drop(pdfium);
-            }
-        });
-
-    if let Err(error) = spawn_result {
-        let _ = result_tx.send(PdfRenderResult {
-            key: String::new(),
-            render_width_bucket: 0,
-            result: Err(format!("Could not start PDF render worker: {error}")),
-        });
-    }
-
-    (request_tx, result_rx)
 }
 
 fn pdfium_api_lock() -> std::sync::MutexGuard<'static, ()> {

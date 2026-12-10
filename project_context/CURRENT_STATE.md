@@ -212,3 +212,9 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 - Keep PDFium page-object inspection as a separate snap-geometry pipeline. Snapping data must not be used to reconstruct the visual page.
 - Existing takeoff coordinates and .plan schema remain unchanged. A separate logical page coordinate extent is required so changing render resolution cannot change measurement locations or calibration.
 - Latest main baseline before this decision: `29678c30b29a7f27d548243e2db73ccb235a04b4`. Rust CI on that commit failed only at rustfmt due to one extra blank line in `pdf_vector.rs`; Windows and Debian packaging succeeded. Tests and Clippy were skipped.
+
+## Windows PDF import crash follow-up — 2026-12-09
+
+User reported that Import PDF crashes the Windows build after the background renderer change. The likely regression was the render worker initializing a second independent Pdfium binding while the UI retained its own binding. The worker and second binding have been removed as a conservative stability mitigation. All PDFium work now uses the single UI-owned instance and existing process-wide mutex. Zoom-resolution upgrades retain debounce and memory bounds but are synchronous pending a single-owner background command architecture.
+
+This mitigation is committed for CI verification; Windows runtime import regression testing by the user remains outstanding. Do not describe the crash as confirmed fixed until that test passes.

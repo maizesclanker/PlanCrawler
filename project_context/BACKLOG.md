@@ -68,3 +68,10 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Investigate clipped PDFium page rendering and implement bounded viewport-tile caching for large plan sheets.
 - [ ] Build snap candidates from ordered PDF paths, text geometry, and image bounds; record unsupported/nested object coverage without affecting PDF display fidelity.
 - [ ] Validate high-zoom sharpness, crop/rotation, tile seams, memory bounds, and unchanged takeoff alignment.
+
+
+## PDFium stability
+
+- [ ] User-reported Windows Import PDF crash after the background-render change: remove the second worker-owned Pdfium binding (mitigation committed; awaiting CI and user runtime confirmation).
+- [ ] Reintroduce asynchronous zoom rendering only with one PDFium owner servicing import, thumbnail, initial render, and zoom-render requests. Do not initialize multiple independent Pdfium bindings in one process.
+- [ ] Re-run Windows Import PDF, multi-page import, page switching, thumbnails, and zoom-resolution regression tests.

@@ -120,3 +120,12 @@
 - Added a deterministic unit test for the zoom-settle debounce.
 - Final source commit: `7a76f51bdf0dd92ccaf37d25da029bf2de39eea4`. CI passed: formatting, 71 tests (4 AI, 35 core, 32 desktop), Clippy (run `48438419437`); Debian 13 package (run `48438419428`); Windows x64 package (run `48438419458`). Windows artifact `PlanCrawler-Windows-x64-v0.1.0`, artifact ID `16350448950`, expires 2027-01-09. No manual responsiveness test has yet been performed.
 
+
+
+## 2026-12-09 — Windows Import PDF crash mitigation
+
+- User reported that Import PDF crashes the program on Windows after the background renderer was introduced.
+- Code inspection found the UI initializes one Pdfium binding and the persistent render worker initializes a second independent binding. The app mutex serialized API calls, but did not remove the risk of overlapping PDFium binding/library lifetimes.
+- Removed the render worker, its second Pdfium binding, request/result channels, and result polling. Restored zoom-resolution upgrades to the single UI-owned Pdfium instance. The 180 ms debounce, bounded resolution buckets, vector-source rendering, and PDFium API mutex remain.
+- This is a conservative mitigation based on code-path analysis, not a reproduced crash diagnosis. CI and a Windows runtime Import PDF test are required before calling it fixed.
+- Next architecture: a single PDFium owner that handles all PDFium commands asynchronously; do not create a second binding for rendering.

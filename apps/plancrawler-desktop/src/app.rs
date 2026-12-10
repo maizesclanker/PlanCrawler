@@ -5091,20 +5091,15 @@ fn render_pdf_page_at_size(
         "render opening PDF",
         format!("page={} target_width={target_width}", page_index + 1),
     );
-    let document = pdfium
-        .load_pdf_from_file(path, None)
-        .map_err(|error| {
-            log_pdf_import_stage("render PDF open failed", error.to_string());
-            error.to_string()
-        })?;
+    let document = pdfium.load_pdf_from_file(path, None).map_err(|error| {
+        log_pdf_import_stage("render PDF open failed", error.to_string());
+        error.to_string()
+    })?;
     log_pdf_import_stage("render PDF opened", format!("page={}", page_index + 1));
-    let page = document
-        .pages()
-        .get(page_index as _)
-        .map_err(|error| {
-            log_pdf_import_stage("render page lookup failed", error.to_string());
-            error.to_string()
-        })?;
+    let page = document.pages().get(page_index as _).map_err(|error| {
+        log_pdf_import_stage("render page lookup failed", error.to_string());
+        error.to_string()
+    })?;
     log_pdf_import_stage("render page acquired", format!("page={}", page_index + 1));
     let config = PdfRenderConfig::new()
         .set_target_width(target_width)
@@ -5113,12 +5108,18 @@ fn render_pdf_page_at_size(
         log_pdf_import_stage("PDF page render failed", error.to_string());
         error.to_string()
     })?;
-    log_pdf_import_stage("PDF page render complete", format!("page={}", page_index + 1));
+    log_pdf_import_stage(
+        "PDF page render complete",
+        format!("page={}", page_index + 1),
+    );
     let image = bitmap.as_image().map_err(|error| {
         log_pdf_import_stage("PDF bitmap conversion failed", error.to_string());
         error.to_string()
     })?;
-    log_pdf_import_stage("PDF bitmap conversion complete", format!("page={}", page_index + 1));
+    log_pdf_import_stage(
+        "PDF bitmap conversion complete",
+        format!("page={}", page_index + 1),
+    );
     Ok(image)
 }
 

@@ -8,7 +8,8 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 - [x] Resolve Clippy's deprecated texture-resolution accessor and unnecessary casts in `4981f4b`; final Rust CI, Windows, and Debian workflows pass on `01903dd`.
 - [x] Verify CI for the initial zoom-bucketed PDFium re-rendering implementation on `01903dd`: Rust formatting, 70 tests, and Clippy passed; Windows x64 and Debian 13 packages passed.
-- [ ] Manual Windows regression test for the background-render follow-up: zoom continuously, confirm UI remains responsive, then verify sharpness and overlay/calibration alignment after each render completes. Also pan/fit, switch pages during a render, and inspect portrait/landscape sheets.
+- [x] Verify background PDF rendering CI on `7a76f51b`: formatting, 71 tests, Clippy, Windows x64, and Debian 13 all passed.
+- [ ] Manual Windows regression test for the background-render follow-up: zoom continuously, confirm UI remains responsive, then verify sharpness and overlay/calibration alignment after each render completes. Also pan/fit, switch pages during a render, and inspect portrait/landscape sheets. Download `PlanCrawler-Windows-x64-v0.1.0` from run `48438419458` (artifact expires 2027-01-09).
 
 - [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `960025ffc5bc2d7054e3397b263122559633b9d2`; Rust CI reports 49 tests passed (4 AI, 25 core, 20 desktop), formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--recovery-milestone-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).
 - [ ] **User can now test Debian 13:** Manually exercise the Arrow option and other cursor selections in Preferences; record results when supplied.

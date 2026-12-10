@@ -117,4 +117,6 @@
 - Pixel conversion to RGBA now happens on the worker. GPU texture creation remains on the UI thread.
 - Removed diagnostic page-object inventory traversal from the initial PDF display path. Snapping extraction will remain separate.
 - Added an app-owned process-wide mutex around PDFium initialization, all document/page/render calls, and teardown. Each Pdfium instance is created and used on its own thread. Disabled pdfium-render's optional `thread_safe` feature rather than relying on its Send/Sync wrapper; native calls remain explicitly serialized by the app.
-- Added a deterministic unit test for the zoom-settle debounce. CI and manual responsiveness tests are pending.
+- Added a deterministic unit test for the zoom-settle debounce.
+- Final source commit: `7a76f51bdf0dd92ccaf37d25da029bf2de39eea4`. CI passed: formatting, 71 tests (4 AI, 35 core, 32 desktop), Clippy (run `48438419437`); Debian 13 package (run `48438419428`); Windows x64 package (run `48438419458`). Windows artifact `PlanCrawler-Windows-x64-v0.1.0`, artifact ID `16350448950`, expires 2027-01-09. No manual responsiveness test has yet been performed.
+

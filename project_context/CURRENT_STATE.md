@@ -1,13 +1,13 @@
 # Current project state
 
-_Last verified: 2026-12-09 — renderer baseline `01903dd` passed Rust formatting, 70 tests, Clippy, and both platform package builds. Background-render responsiveness changes are now in CI verification.
+_Last verified: 2026-12-09 — `7a76f51b` passes Rust formatting, all 71 tests, Clippy, and both Debian 13 and Windows x64 package workflows.
 
 ## Repository
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified baseline before responsiveness work: `01903dd2ed7587c6edae9ed766014c52a93d6e17` (`Track actual initial PDF texture width`).
-- Current unverified implementation: background PDF render worker, zoom debounce, and explicit PDFium API serialization; CI pending.
+- Latest verified application source: `7a76f51bdf0dd92ccaf37d25da029bf2de39eea4` (`Format background PDF rendering changes`).
+- Current implementation and documentation are on `main`; Rust CI, Debian 13, and Windows x64 workflows all pass.
 - Workspace version: `0.1.0`
 - License: MIT.
 - Rust workspace edition: 2024; declared minimum Rust: 1.95.
@@ -20,7 +20,7 @@ _Last verified: 2026-12-09 — renderer baseline `01903dd` passed Rust formattin
 - Added a regression test for bucket selection and render memory bounds. Baseline CI for `01903dd` passed: formatting, 70 tests, Clippy, Debian 13, and Windows x64. Windows artifact `PlanCrawler-Windows-x64-v0.1.0` was available from run `48432677760` until 2027-01-08.
 - Performance follow-up now uses one persistent background worker for high-resolution renders, waits 180 ms after the target bucket stabilizes, converts pixels to RGBA off the UI thread, and discards stale results for pages no longer active. The existing texture remains visible during rendering.
 - Removed the page-object inventory scan from initial display rendering; it was diagnostic overhead and is not needed to paint the PDF. Snap extraction remains a separate future pipeline.
-- A process-wide mutex serializes PDFium API calls from the UI and render worker. `pdfium-render`'s optional `thread_safe` feature is disabled; each `Pdfium` instance stays on its creating thread, and all native calls plus teardown are protected by the app-owned lock. Current performance changes are awaiting CI.
+- A process-wide mutex serializes PDFium API calls from the UI and render worker. `pdfium-render`'s optional `thread_safe` feature is disabled; each `Pdfium` instance stays on its creating thread, and all native calls plus teardown are protected by the app-owned lock. The initial 1,600-pixel page render remains synchronous; only zoom-triggered high-resolution renders use the worker. CI passed on `7a76f51b`: formatting, 71 tests, and Clippy (run `48438419437`); Debian 13 package (run `48438419428`); Windows x64 package (run `48438419458`). Manual responsiveness testing remains outstanding.
 
 - CI for `a141d345f618aa27933404e2e6459fd642386648`: Windows x64 package passed (run `48431334312`); Debian 13 x86_64 package passed (run `48431334323`); formatting and all Rust tests passed; Clippy failed only on the deprecated `TextureHandle::size()` call and two unnecessary `usize` casts in the debug assertion (run `48431334280`). The follow-up in `4981f4b` replaces this with `resolution()` and removes the casts; subsequent Rust CI, Windows, and Debian workflows passed.
 

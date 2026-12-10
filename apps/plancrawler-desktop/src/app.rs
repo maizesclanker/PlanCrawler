@@ -361,7 +361,7 @@ pub struct PlanCrawlerApp {
 
 const BASE_PDF_RENDER_WIDTH: usize = 1600;
 const MAX_PDF_RENDER_DIMENSION: usize = 8192;
-const MAX_PDF_RENDER_PIXELS: f64 = 32_000_000.0;
+const MAX_PDF_RENDER_PIXELS: f64 = 8_000_000.0;
 const PDF_RENDER_ZOOM_SETTLE_DELAY: Duration = Duration::from_millis(180);
 
 fn pdf_render_debounce_remaining(started_at: Instant, now: Instant) -> Option<Duration> {
@@ -399,10 +399,10 @@ fn desired_pdf_render_width(
     let aspect_ratio = logical_height as f64 / logical_width as f64;
     let max_width_for_height = MAX_PDF_RENDER_DIMENSION as f64 / aspect_ratio;
     let max_width_for_pixels = (MAX_PDF_RENDER_PIXELS / aspect_ratio).sqrt();
-    let bounded_width = bucket
-        .min(max_width_for_height.floor() as usize)
-        .min(max_width_for_pixels.floor() as usize);
-    bounded_width.max(BASE_PDF_RENDER_WIDTH)
+    let max_safe_width = (max_width_for_height.floor() as usize)
+        .min(max_width_for_pixels.floor() as usize)
+        .max(1);
+    bucket.min(max_safe_width).max(1)
 }
 
 fn resolve_project_drawing_paths(project: &mut Project, project_path: Option<&Path>) -> usize {
@@ -5166,7 +5166,9 @@ mod tests {
         let zoomed = desired_pdf_render_width(page, viewport, 4.0, 1.0);
         assert_eq!(base, BASE_PDF_RENDER_WIDTH);
         assert!(zoomed >= 2048);
-        assert!(zoomed.is_power_of_two());
+        assert!(zoomed < MAX_PDF_RENDER_DIMENSION);
+        let zoomed_height = (zoomed as f64 * page[1] as f64 / page[0] as f64).ceil();
+        assert!(zoomed as f64 * zoomed_height <= MAX_PDF_RENDER_PIXELS);
 
         let large = desired_pdf_render_width(page, Vec2::new(4000.0, 3000.0), 4.0, 2.0);
         let rendered_height = (large as f64 * page[1] as f64 / page[0] as f64).ceil();

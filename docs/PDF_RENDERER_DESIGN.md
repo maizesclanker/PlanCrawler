@@ -118,3 +118,8 @@ This change removes long high-resolution renders from the interactive frame loop
 ## Windows import stability follow-up (2026-12-09)
 
 The first background-render implementation created a second independent PDFium binding inside its worker while the UI retained its own binding. Although native calls were mutex-serialized, overlapping binding lifetimes were an unnecessary risk for PDFium's process-global initialization/teardown behavior and coincided with a reported Windows crash during Import PDF. The worker and its second binding have been removed as a stability mitigation. The application now uses its single UI-owned Pdfium instance for import, thumbnails, initial rendering, and zoom-resolution upgrades. The 180 ms zoom debounce and bounded resolution buckets remain. Zoom upgrades are temporarily synchronous again; background rendering should return only after it is redesigned around one PDFium owner that services all PDFium commands.
+
+
+## High-resolution zoom memory ceiling (2026-12-10)
+
+High-resolution full-page zoom upgrades are capped at 8 million output pixels (about 32 MiB for one RGBA buffer), in addition to the 8,192-pixel maximum dimension. This is intentionally conservative because PDFium's bitmap, decoded RGBA image, egui upload buffer, and GPU texture may coexist during an upgrade. The previous 32-million-pixel ceiling could require roughly 128 MiB per full RGBA copy and substantially more while converting/uploading, which can exhaust memory on Windows for complex plan sets. The zoom renderer now respects the calculated safe width even when it is below the normal base-width target, rather than forcing a minimum that could violate the pixel ceiling. The current page texture remains visible if a higher-resolution render fails.

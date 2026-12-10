@@ -255,3 +255,10 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - The follow-up pins `pdfium-render` exactly to `=0.9.6` (whose `pdfium_latest` binding level is 8125) and pins both Windows and Debian package workflows to the immutable `chromium/8125` runtime archive. This is a targeted compatibility correction and a testable hypothesis for the close-time failure, not a confirmed fix.
 - Rust CI also caught formatting-only differences in the new diagnostic checkpoints; these are corrected in the same follow-up.
 - Next validation: require Rust format/tests/Clippy and both package workflows to pass, then have the user test the new Windows artifact against the same PDF. Do not call the crash fixed until that runtime test passes.
+
+
+## Zoom crash follow-up — 2026-12-10
+
+- User reports that the PDF now loads but PlanCrawler crashes when zooming in. Source inspection shows zoom upgrades render a larger full-page bitmap, convert it to RGBA, then upload a separate egui texture. Although the code capped output at 32 million pixels, that can mean ~128 MiB for each RGBA-sized allocation before accounting for PDFium/GPU buffers.
+- Reduced the full-page zoom render ceiling to 8 million pixels (~32 MiB per RGBA buffer) and corrected the safe-width calculation so unusual page aspect ratios cannot force the output above the pixel budget. Updated the zoom-resolution test to assert the actual pixel bound rather than requiring power-of-two output after safety clamping.
+- The previous PDFium 8125 alignment commit has successful Windows build, Debian build, and Rust CI workflows (commit `5d411d3d15bc93baf251246ec08debd2de8a9eed`). The new memory-bound change requires its own CI and Windows zoom test; it is not yet confirmed fixed.

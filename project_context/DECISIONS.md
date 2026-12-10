@@ -102,3 +102,10 @@ These are user-approved requirements or established architecture decisions. Chan
 - Keep the bundled PDFium runtime on the exact API release selected by the `pdfium-render` crate feature. Pin `pdfium-render` to exactly `=0.9.6` (not a caret range) so `pdfium_latest` maps deterministically to PDFium 8125; packaging must download the immutable `chromium/8125` runtime, not the moving `latest` asset. Keep the crate pin and both platform runtime pins in sync.
 - The repository has no committed `Cargo.lock`, so an inexact 0.9.6 requirement can resolve newer compatible 0.9.x versions. A newer runtime may be API-compatible in many cases, but it is not the binding version this application is built and tested against. Avoid silent runtime drift. Upgrade the crate version/binding feature and both platform runtime packages together as one change.
 - The user's latest log ends during `PdfDocument` destruction. Runtime mismatch is a plausible explanation to test, not a confirmed diagnosis. Keep explicit close-stage logging until a Windows import test passes.
+
+
+## Full-page zoom memory budget (2026-12-10)
+
+- Keep high-resolution full-page PDF zoom renders at or below 8 million output pixels (approximately 32 MiB per RGBA buffer). PDFium's bitmap, converted image, egui upload buffer, and GPU texture can overlap in memory; a 32 MP ceiling can multiply into several hundred MiB for one zoom upgrade.
+- Do not force the calculated safe width back up to the base render width if that would violate the height or pixel ceiling. The initial display render may use its existing base dimensions, but zoom upgrades must honor the computed safe bound.
+- If zoom still crashes with the lower memory ceiling, use the stage log to determine whether it fails in PDFium rendering, bitmap conversion, or texture upload before making further architectural changes.

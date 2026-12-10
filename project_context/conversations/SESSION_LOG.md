@@ -165,3 +165,11 @@
 - Rechecked dependency and packaging configuration. The workspace declared `pdfium-render 0.9.6` with Cargo's caret-compatible range and had no committed `Cargo.lock`, allowing newer compatible 0.9.x releases to resolve with different `pdfium_latest` binding levels. The Windows and Debian workflows also downloaded the moving `releases/latest` PDFium runtime (8206 at the time), so the binding/runtime pairing was nondeterministic.
 - Updated the workspace dependency to exact `=0.9.6` (binding level 8125), pinned both package workflows to the immutable `chromium/8125` runtime archives, corrected rustfmt differences in `app.rs`, and updated Windows/Debian runtime notes and project handoff docs.
 - This is a concrete compatibility correction based on source/config inspection, but it is not yet a confirmed fix for the native close crash. Require Rust formatting/tests/Clippy and both package workflows to pass, then ask the user to test the new Windows artifact against the same PDF. No Debian manual test has been performed.
+
+
+## 2026-12-10 — PDF zoom crash and render memory ceiling
+
+- User reports the PDF now imports/displays successfully, but the application crashes when zooming in.
+- Reviewed `desired_pdf_render_width` and `maybe_request_page_texture_resolution` in `apps/plancrawler-desktop/src/app.rs`. Zoom causes a larger full-page PDFium bitmap to be rendered, converted to RGBA, and uploaded as an egui texture. The previous 32-million-pixel cap allowed about 128 MiB per RGBA-sized buffer, before counting the PDFium bitmap and GPU copy.
+- Reduced the full-page zoom render budget to 8 million pixels (~32 MiB per RGBA buffer), retained the 8,192-pixel dimension ceiling, and removed the minimum-width fallback that could exceed the computed safe budget for unusual page aspect ratios. Adjusted the unit test to check the final pixel bound.
+- The prior runtime-alignment commit `5d411d3d15bc93baf251246ec08debd2de8a9eed` passed Windows build, Debian build, and Rust CI. The zoom-memory change still needs its own CI run and user Windows test. Do not claim resolution until zoom is stable in the user's environment.

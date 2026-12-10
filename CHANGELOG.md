@@ -100,3 +100,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0), 
 - Added a **Float** control to the Drawings panel, allowing it to detach into an independent native OS window and dock back into the main workspace.
 
 - Reduced synchronous PDF import work by deferring per-page dimension reads until needed, and added non-sensitive PDFium stage diagnostics to the OS temporary directory to isolate native import/render failures.
+
+## Unreleased
+
+- Reduced the maximum full-page PDF zoom render to 8 million pixels to lower peak memory use during PDFium bitmap rendering and egui texture upload.
+- Kept zoom render dimensions within both pixel and maximum-dimension bounds, including unusually tall PDF pages.

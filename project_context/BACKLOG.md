@@ -89,3 +89,5 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] If the next log records document close and drawing insertion but crashes at thumbnail request or render lock, isolate thumbnail/page rendering separately. If it stops at document close, reproduce PDFium close on the supplied document in a minimal harness and inspect PDFium runtime/version compatibility.
 
 - [ ] Verify the Windows PDF import crash after pinning `pdfium-render` to exact version `=0.9.6` and the bundled PDFium runtime to release 8125. User's latest log stops during `PdfDocument` drop; retest the same 58-page PDF with the newly packaged runtime before considering the issue resolved.
+
+- [ ] Verify Windows zoom stability after reducing full-page high-resolution render cap from 32 MP to 8 MP. User reports PDF loads but app crashes on zoom; request latest `%TEMP%\\PlanCrawler-pdf-import.log` if the bounded build still crashes.

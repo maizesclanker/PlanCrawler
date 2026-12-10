@@ -89,3 +89,9 @@ These are user-approved requirements or established architecture decisions. Chan
 - PDF import must not enumerate every page and read each page's dimensions before adding a drawing. Read the page count first; fetch dimensions lazily for the active page when a feature such as standard-scale calculation needs them.
 - Native PDFium crash investigation uses a small append-only log in the OS temporary directory. Log operation boundaries and non-sensitive numeric metadata only; do not log drawing paths, customer filenames, PDF text, or page contents.
 - A successful package build is not evidence that PDFium can open or render a real customer PDF. Mark the import path fixed only after a Windows runtime test succeeds.
+
+
+## PDFium document lifetime diagnostics (2026-12-10)
+
+- The user's Windows log showed successful PDF open and page-count access (58 pages) twice, with no subsequent render marker. Since the local `PdfDocument` is dropped at the end of the page-count scope, document close/destruction is the leading next operation and a plausible native crash point, but the log does not prove it.
+- Explicitly log immediately before and after dropping the imported document. Add subsequent markers for drawing construction/insertion, thumbnail request, and waiting for the PDFium mutex. Use the next run to identify the exact boundary; do not prematurely treat the suspected close path as confirmed.

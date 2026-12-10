@@ -238,3 +238,11 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - Windows x64 package run 48443341193 passed and uploaded PlanCrawler-Windows-x64-v0.1.0 (artifact 16352098995; expires 2027-01-09).
 - These checks validate compilation, automated tests, and packaging only. They do not exercise opening the user's PDF or prove the native crash fixed.
 - Windows retest target: use the artifact from run 48443341193. If import still hangs/crashes, retrieve %TEMP%\\PlanCrawler-pdf-import.log and share its contents. The last completed stage will narrow the native failure to PDF open, page-count access, page lookup, page render, or bitmap conversion.
+
+
+## PDF import log analysis — 2026-12-10
+
+- User supplied two Windows import attempts for a 45,491,858-byte PDF. Both attempts logged successful PDFium document open and successful page-count retrieval (58 pages), then stopped immediately after `page count read`. Neither attempt reached the existing first-page render checkpoint.
+- In the current source, the next operation after the page-count marker is leaving the scope that owns the local PDFium document; Rust drops the document handle before the mutex guard. The next operation after that scope is title/model creation. This makes PDFium document close/destruction the leading hypothesis, but the existing log did not mark document close, so it is not yet proven.
+- Commit `a97ce97cb8d03e810946bd4ee5382b0cb9d2ebac` adds explicit before/after document-drop markers, then checkpoints around Drawing model creation and insertion into the project. It also logs thumbnail requests and logs before waiting for the PDFium mutex, so the next test can distinguish close-time failure from drawing creation, thumbnail, mutex, and render failures.
+- CI for `a97ce97` is running: Rust CI `48630537096`, Windows build `48630536963`, Debian build `48630537200`. No result claimed yet. A Windows runtime test is still required.

@@ -83,3 +83,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Confirm that lazy page metadata and stage diagnostics eliminate the eager all-page scan; do not claim the import crash fixed until a Windows runtime test succeeds.
 - [ ] If the last marker is document open or page-count access, isolate PDFium load/page-tree behavior with a minimal PDFium-only harness and inspect PDFium version/runtime compatibility. If the last marker is render, isolate first-page rendering and bitmap conversion separately.
 - [ ] Keep a single PDFium owner. Any future asynchronous architecture must route import, metadata, thumbnails, initial rendering, and zoom rendering through that one owner rather than creating independent PDFium bindings.
+
+
+- [ ] Investigate the repeated Windows PDF import crash using the supplied log: the final checkpoint in both attempts is successful page-count retrieval (58 pages) for a 45,491,858-byte file. Current leading hypothesis is native PDFium document close/drop; verify using explicit before/after drop markers in commit `a97ce97`.
+- [ ] If the next log records document close and drawing insertion but crashes at thumbnail request or render lock, isolate thumbnail/page rendering separately. If it stops at document close, reproduce PDFium close on the supplied document in a minimal harness and inspect PDFium runtime/version compatibility.

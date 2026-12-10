@@ -148,3 +148,12 @@
 - Debian 13 package run 48443341208 passed.
 - Windows x64 package run 48443341193 passed; artifact PlanCrawler-Windows-x64-v0.1.0, artifact ID 16352098995, expires 2027-01-09.
 - The user's PDF has not been tested in the assistant environment. The change is not marked as a confirmed runtime fix. User should test the new Windows package; if the crash persists, share %TEMP%\\PlanCrawler-pdf-import.log. Do not share the PDF itself unless they choose to.
+
+
+## 2026-12-10 — Analysis of user's repeated Windows PDF import crash
+
+- User uploaded `PlanCrawler-pdf-import.log`. Both attempts were for a 45,491,858-byte PDF. Attempt 1 at 00:53:11 UTC and attempt 2 at 00:54:20 UTC each logged: import started, opening PDF, PDF opened, reading page count, page count read (58 pages). The log contains no later line. Source-derived evidence: the PDFium load and page-count call both returned successfully in both attempts.
+- The existing import code next leaves a scope containing the `PdfDocument`; its destructor runs before drawing title/model creation. The first suspected native operation is therefore document close/destruction, but this remains a hypothesis because the old log did not bracket the drop.
+- Added explicit log markers immediately before and after `drop(document)`, after import metadata completion, around Drawing model construction and project insertion, at thumbnail request, and before waiting for the PDFium mutex. Commit: `a97ce97cb8d03e810946bd4ee5382b0cb9d2ebac`.
+- CI for that commit is pending at time of this note: Rust CI run `48630537096`, Windows package `48630536963`, Debian package `48630537200`. Do not claim a fix until CI and a Windows runtime import test pass.
+- Next user test should use the Windows artifact from run `48630536963` once it completes. If it still crashes, share the newly generated `%TEMP%\\PlanCrawler-pdf-import.log`; its last line should isolate close/drop, drawing creation, thumbnail request, mutex wait, or render.

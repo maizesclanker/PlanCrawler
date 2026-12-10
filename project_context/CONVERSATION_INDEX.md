@@ -46,3 +46,5 @@ For each future PlanCrawler conversation:
 - 2026-12-09 — Windows PDF import hang/crash follow-up: eager page-dimension enumeration removed and staged PDFium diagnostics added; root cause still unconfirmed. See latest SESSION_LOG.md entry.
 
 - 2026-12-09 — PDF import diagnostic implementation verified by CI on 34547256224ec5617ed2a22f6bdba52dfcc41a10: 71 tests, Clippy, Debian package, and Windows package passed; Windows runtime import test remains outstanding. See latest SESSION_LOG.md entry.
+
+- 2026-12-10 — User-provided PDF import log analyzed: both runs stop after PDFium returns 58 pages; explicit document-close, model creation, thumbnail, and lock-wait checkpoints added in commit a97ce97; CI pending and Windows runtime diagnosis unresolved.

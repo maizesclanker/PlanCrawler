@@ -36,3 +36,5 @@ beside the executable. No Rust toolchain is required.
 - The build targets x86_64 PCs. ARM devices need a separate build.
 - PDFium is bundled for PDF rendering; the rest of the desktop runtime uses Debian's
   system libraries.
+
+The bundled PDFium runtime is pinned to PDFium 8125 to match the exact `pdfium-render 0.9.6` binding configuration. Keep the included `lib/libpdfium.so` with the application; do not replace it with an arbitrary newer build.

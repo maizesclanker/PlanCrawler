@@ -45,3 +45,5 @@ Please include:
 - Any error message (redact API keys and confidential drawing information).
 - A minimal sample PDF only when you are authorized to share it.
 
+
+The bundled PDFium runtime is pinned to PDFium 8125 to match the exact `pdfium-render 0.9.6` binding configuration. Keep the executable and `pdfium.dll` side by side; do not replace the DLL with an arbitrary newer build.

@@ -95,3 +95,10 @@ These are user-approved requirements or established architecture decisions. Chan
 
 - The user's Windows log showed successful PDF open and page-count access (58 pages) twice, with no subsequent render marker. Since the local `PdfDocument` is dropped at the end of the page-count scope, document close/destruction is the leading next operation and a plausible native crash point, but the log does not prove it.
 - Explicitly log immediately before and after dropping the imported document. Add subsequent markers for drawing construction/insertion, thumbnail request, and waiting for the PDFium mutex. Use the next run to identify the exact boundary; do not prematurely treat the suspected close path as confirmed.
+
+
+## PDFium runtime version alignment (2026-12-10)
+
+- Keep the bundled PDFium runtime on the exact API release selected by the `pdfium-render` crate feature. Pin `pdfium-render` to exactly `=0.9.6` (not a caret range) so `pdfium_latest` maps deterministically to PDFium 8125; packaging must download the immutable `chromium/8125` runtime, not the moving `latest` asset. Keep the crate pin and both platform runtime pins in sync.
+- The repository has no committed `Cargo.lock`, so an inexact 0.9.6 requirement can resolve newer compatible 0.9.x versions. A newer runtime may be API-compatible in many cases, but it is not the binding version this application is built and tested against. Avoid silent runtime drift. Upgrade the crate version/binding feature and both platform runtime packages together as one change.
+- The user's latest log ends during `PdfDocument` destruction. Runtime mismatch is a plausible explanation to test, not a confirmed diagnosis. Keep explicit close-stage logging until a Windows import test passes.

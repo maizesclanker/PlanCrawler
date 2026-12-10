@@ -157,3 +157,11 @@
 - Added explicit log markers immediately before and after `drop(document)`, after import metadata completion, around Drawing model construction and project insertion, at thumbnail request, and before waiting for the PDFium mutex. Commit: `a97ce97cb8d03e810946bd4ee5382b0cb9d2ebac`.
 - CI for that commit is pending at time of this note: Rust CI run `48630537096`, Windows package `48630536963`, Debian package `48630537200`. Do not claim a fix until CI and a Windows runtime import test pass.
 - Next user test should use the Windows artifact from run `48630536963` once it completes. If it still crashes, share the newly generated `%TEMP%\\PlanCrawler-pdf-import.log`; its last line should isolate close/drop, drawing creation, thumbnail request, mutex wait, or render.
+
+
+## 2026-12-10 — PDFium close-stage diagnosis and deterministic runtime pin
+
+- User supplied a new Windows log after testing the build with explicit import-stage checkpoints. The latest attempt records PDF open, page-count read (58 pages), and `closing imported PDF | dropping PDFium document handle`; it contains no `import PDF closed` marker. The crash/hang is therefore localized to PDFium document destruction, before Drawing creation or thumbnail rendering.
+- Rechecked dependency and packaging configuration. The workspace declared `pdfium-render 0.9.6` with Cargo's caret-compatible range and had no committed `Cargo.lock`, allowing newer compatible 0.9.x releases to resolve with different `pdfium_latest` binding levels. The Windows and Debian workflows also downloaded the moving `releases/latest` PDFium runtime (8206 at the time), so the binding/runtime pairing was nondeterministic.
+- Updated the workspace dependency to exact `=0.9.6` (binding level 8125), pinned both package workflows to the immutable `chromium/8125` runtime archives, corrected rustfmt differences in `app.rs`, and updated Windows/Debian runtime notes and project handoff docs.
+- This is a concrete compatibility correction based on source/config inspection, but it is not yet a confirmed fix for the native close crash. Require Rust formatting/tests/Clippy and both package workflows to pass, then ask the user to test the new Windows artifact against the same PDF. No Debian manual test has been performed.

@@ -40,7 +40,7 @@ jobs:
           $archive = Join-Path $env:RUNNER_TEMP "pdfium-win-x64.tgz"
           $extract = Join-Path $env:RUNNER_TEMP "pdfium-win-x64"
           New-Item -ItemType Directory -Path $extract -Force | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-win-x64.tgz" -OutFile $archive
+          Invoke-WebRequest -Uri "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8125/pdfium-win-x64.tgz" -OutFile $archive
           tar -xzf $archive -C $extract
           $dll = Get-ChildItem -Path $extract -Filter "pdfium.dll" -Recurse | Select-Object -First 1
           if (-not $dll) {

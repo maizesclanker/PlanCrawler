@@ -995,9 +995,15 @@ impl PlanCrawlerApp {
             .to_owned();
         log_pdf_import_stage("creating drawing model", format!("pages={page_count}"));
         let drawing = Drawing::new(title, path.to_string_lossy().into_owned(), page_count);
-        log_pdf_import_stage("drawing model created", format!("pages={}", drawing.pages.len()));
+        log_pdf_import_stage(
+            "drawing model created",
+            format!("pages={}", drawing.pages.len()),
+        );
         let drawing_id = self.project.add_drawing(drawing);
-        log_pdf_import_stage("drawing added to project", format!("drawing_id={drawing_id}"));
+        log_pdf_import_stage(
+            "drawing added to project",
+            format!("drawing_id={drawing_id}"),
+        );
         self.active_drawing_id = Some(drawing_id);
         self.active_page = 0;
         self.page_texture = None;
@@ -2234,10 +2240,7 @@ impl PlanCrawlerApp {
         source_path: &str,
         page_index: usize,
     ) -> Option<TextureHandle> {
-        log_pdf_import_stage(
-            "thumbnail requested",
-            format!("page={}", page_index + 1),
-        );
+        log_pdf_import_stage("thumbnail requested", format!("page={}", page_index + 1));
         let key = (drawing_id, page_index);
         if let Some(texture) = self.page_thumbnail_cache.get(&key) {
             return Some(texture.clone());

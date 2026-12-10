@@ -51,7 +51,7 @@ jobs:
           extract="$RUNNER_TEMP/pdfium-linux-x64"
           mkdir -p "$extract"
           curl --fail --location --retry 5 \
-            https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-linux-x64.tgz \
+            https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8125/pdfium-linux-x64.tgz \
             --output "$archive"
           tar -xzf "$archive" -C "$extract"
           pdfium="$(find "$extract" -type f -name 'libpdfium.so' -print -quit)"

@@ -976,8 +976,12 @@ impl PlanCrawlerApp {
             log_pdf_import_stage("reading page count", "calling PDFium pages().len()");
             let page_count = document.pages().len() as usize;
             log_pdf_import_stage("page count read", format!("pages={page_count}"));
+            log_pdf_import_stage("closing imported PDF", "dropping PDFium document handle");
+            drop(document);
+            log_pdf_import_stage("import PDF closed", "PDFium document handle dropped");
             page_count
         };
+        log_pdf_import_stage("import metadata complete", format!("pages={page_count}"));
 
         if page_count == 0 {
             self.status = "The selected PDF contains no pages.".to_owned();
@@ -989,8 +993,11 @@ impl PlanCrawlerApp {
             .and_then(|stem| stem.to_str())
             .unwrap_or("Drawing")
             .to_owned();
+        log_pdf_import_stage("creating drawing model", format!("pages={page_count}"));
         let drawing = Drawing::new(title, path.to_string_lossy().into_owned(), page_count);
+        log_pdf_import_stage("drawing model created", format!("pages={}", drawing.pages.len()));
         let drawing_id = self.project.add_drawing(drawing);
+        log_pdf_import_stage("drawing added to project", format!("drawing_id={drawing_id}"));
         self.active_drawing_id = Some(drawing_id);
         self.active_page = 0;
         self.page_texture = None;
@@ -2227,6 +2234,10 @@ impl PlanCrawlerApp {
         source_path: &str,
         page_index: usize,
     ) -> Option<TextureHandle> {
+        log_pdf_import_stage(
+            "thumbnail requested",
+            format!("page={}", page_index + 1),
+        );
         let key = (drawing_id, page_index);
         if let Some(texture) = self.page_thumbnail_cache.get(&key) {
             return Some(texture.clone());
@@ -5086,6 +5097,10 @@ fn render_pdf_page_at_size(
     target_width: i32,
     maximum_height: i32,
 ) -> Result<image::DynamicImage, String> {
+    log_pdf_import_stage(
+        "render waiting for PDFium lock",
+        format!("page={} target_width={target_width}", page_index + 1),
+    );
     let _pdfium_guard = pdfium_api_lock();
     log_pdf_import_stage(
         "render opening PDF",

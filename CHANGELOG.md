@@ -98,3 +98,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0), 
 - AI-generated measurements are not automatically committed to a project; human review is required.
 
 - Added a **Float** control to the Drawings panel, allowing it to detach into an independent native OS window and dock back into the main workspace.
+
+- Reduced synchronous PDF import work by deferring per-page dimension reads until needed, and added non-sensitive PDFium stage diagnostics to the OS temporary directory to isolate native import/render failures.

@@ -129,3 +129,13 @@
 - Removed the render worker, its second Pdfium binding, request/result channels, and result polling. Restored zoom-resolution upgrades to the single UI-owned Pdfium instance. The 180 ms debounce, bounded resolution buckets, vector-source rendering, and PDFium API mutex remain.
 - This is a conservative mitigation based on code-path analysis, not a reproduced crash diagnosis. CI and a Windows runtime Import PDF test are required before calling it fixed.
 - Next architecture: a single PDFium owner that handles all PDFium commands asynchronously; do not create a second binding for rendering.
+
+
+## 2026-12-09 — Windows PDF import hang/crash follow-up
+
+- User clarified the failure sequence: after selecting the PDF and pressing Enter in the file picker, PlanCrawler hangs and eventually crashes; no drawing appears. The failure is therefore in the post-dialog import/display pipeline, before a successful page is shown.
+- Re-inspected current main at f741d47d118040968d6834735d8a57a11f9aff84. The previous mitigation removed the second PDFium binding but did not fix the user's crash; no root cause is established.
+- Found avoidable synchronous work in import_pdf(): after reading page count, it iterated every page and opened each page object to fetch width/height before creating the drawing. Removed that eager scan; page dimensions are read lazily by the existing active-page helper when needed.
+- Added stage-by-stage append-only diagnostics to %TEMP%\\PlanCrawler-pdf-import.log (Windows) / the OS temporary directory on other platforms. Stages bracket PDFium open, page-count read, first-page open, page lookup, render, and bitmap conversion. Only operation names and non-sensitive numeric details are recorded; no file path or PDF content is logged.
+- Rust formatting must be corrected as part of this commit. Prior f741d47d CI: Windows package succeeded (run 48441387462), Debian package succeeded (run 48441387357), Rust CI failed at cargo fmt --all --check (run 48441387457), so tests and Clippy were skipped.
+- Current change is intended to remove unnecessary import work and produce actionable crash-stage evidence; it is not a verified fix. Windows runtime test remains outstanding. If it still crashes, the final log entry identifies the last PDFium operation reached.

@@ -955,26 +955,28 @@ impl PlanCrawlerApp {
             return;
         };
 
-        let (page_count, page_dimensions) = {
+        let file_size = std::fs::metadata(&path)
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
+        log_pdf_import_stage("import started", format!("file_size_bytes={file_size}"));
+        let page_count = {
             let _pdfium_guard = pdfium_api_lock();
+            log_pdf_import_stage("opening PDF", "calling PDFium load_pdf_from_file");
             let document = match pdfium.load_pdf_from_file(&path, None) {
-                Ok(document) => document,
+                Ok(document) => {
+                    log_pdf_import_stage("PDF opened", "PDFium returned a document");
+                    document
+                }
                 Err(error) => {
+                    log_pdf_import_stage("PDF open failed", error.to_string());
                     self.status = format!("Could not read PDF: {error}");
                     return;
                 }
             };
+            log_pdf_import_stage("reading page count", "calling PDFium pages().len()");
             let page_count = document.pages().len() as usize;
-            let page_dimensions = (0..page_count)
-                .map(|page_index| {
-                    document
-                        .pages()
-                        .get(page_index as _)
-                        .ok()
-                        .map(|page| (page.width().value as f64, page.height().value as f64))
-                })
-                .collect::<Vec<_>>();
-            (page_count, page_dimensions)
+            log_pdf_import_stage("page count read", format!("pages={page_count}"));
+            page_count
         };
 
         if page_count == 0 {
@@ -2574,7 +2576,10 @@ impl PlanCrawlerApp {
         let now = Instant::now();
         let started_at = match self.render_target.as_ref() {
             Some((target_key, target_width, started_at))
-                if target_key == &key && *target_width == render_width_bucket => *started_at,
+                if target_key == &key && *target_width == render_width_bucket =>
+            {
+                *started_at
+            }
             _ => {
                 self.render_target = Some((key.clone(), render_width_bucket, now));
                 ctx.request_repaint_after(PDF_RENDER_ZOOM_SETTLE_DELAY);
@@ -2597,7 +2602,10 @@ impl PlanCrawlerApp {
             return;
         };
         match render_pdf_page_at_size(
-            pdfium, &path, page_index, render_width_bucket as i32,
+            pdfium,
+            &path,
+            page_index,
+            render_width_bucket as i32,
             MAX_PDF_RENDER_DIMENSION as i32,
         ) {
             Ok(image) => {
@@ -2605,10 +2613,13 @@ impl PlanCrawlerApp {
                 let size = [rgba.width() as usize, rgba.height() as usize];
                 let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
                 let texture = ctx.load_texture(
-                    format!("page-{key}-{render_width_bucket}"), color_image, TextureOptions::LINEAR,
+                    format!("page-{key}-{render_width_bucket}"),
+                    color_image,
+                    TextureOptions::LINEAR,
                 );
                 if let Some(cache) = self.page_texture.as_mut()
-                    && cache.key == key && render_width_bucket > cache.render_width_bucket
+                    && cache.key == key
+                    && render_width_bucket > cache.render_width_bucket
                 {
                     cache.texture = texture;
                     cache.render_size = size;
@@ -2617,7 +2628,9 @@ impl PlanCrawlerApp {
                 }
             }
             Err(error) => {
-                if let Some(cache) = self.page_texture.as_mut() && cache.key == key {
+                if let Some(cache) = self.page_texture.as_mut()
+                    && cache.key == key
+                {
                     cache.failed_render_width_bucket = Some(render_width_bucket);
                 }
                 self.status = format!("Could not increase PDF render resolution: {error}");
@@ -5038,6 +5051,25 @@ fn pdfium_api_lock() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+fn log_pdf_import_stage(stage: &str, details: impl AsRef<str>) {
+    use std::io::Write;
+
+    let log_path = std::env::temp_dir().join("PlanCrawler-pdf-import.log");
+    if let Ok(mut log) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)
+    {
+        let _ = writeln!(
+            log,
+            "{} | {} | {}",
+            chrono::Utc::now().to_rfc3339(),
+            stage,
+            details.as_ref()
+        );
+    }
+}
+
 fn init_pdfium() -> Result<Pdfium, String> {
     let _pdfium_guard = pdfium_api_lock();
     let library_path = Pdfium::pdfium_platform_library_name_at_path("./");
@@ -5063,19 +5095,39 @@ fn render_pdf_page_at_size(
     maximum_height: i32,
 ) -> Result<image::DynamicImage, String> {
     let _pdfium_guard = pdfium_api_lock();
+    log_pdf_import_stage(
+        "render opening PDF",
+        format!("page={} target_width={target_width}", page_index + 1),
+    );
     let document = pdfium
         .load_pdf_from_file(path, None)
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| {
+            log_pdf_import_stage("render PDF open failed", error.to_string());
+            error.to_string()
+        })?;
+    log_pdf_import_stage("render PDF opened", format!("page={}", page_index + 1));
     let page = document
         .pages()
         .get(page_index as _)
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| {
+            log_pdf_import_stage("render page lookup failed", error.to_string());
+            error.to_string()
+        })?;
+    log_pdf_import_stage("render page acquired", format!("page={}", page_index + 1));
     let config = PdfRenderConfig::new()
         .set_target_width(target_width)
         .set_maximum_height(maximum_height);
-    page.render_with_config(&config)
-        .and_then(|bitmap| bitmap.as_image())
-        .map_err(|error| error.to_string())
+    let bitmap = page.render_with_config(&config).map_err(|error| {
+        log_pdf_import_stage("PDF page render failed", error.to_string());
+        error.to_string()
+    })?;
+    log_pdf_import_stage("PDF page render complete", format!("page={}", page_index + 1));
+    let image = bitmap.as_image().map_err(|error| {
+        log_pdf_import_stage("PDF bitmap conversion failed", error.to_string());
+        error.to_string()
+    })?;
+    log_pdf_import_stage("PDF bitmap conversion complete", format!("page={}", page_index + 1));
+    Ok(image)
 }
 
 #[cfg(test)]

@@ -42,3 +42,5 @@ For each future PlanCrawler conversation:
 - 2026-12-09 — Zoom-aware PDFium rendering, final CI verification (`01903dd`), and pinned 0.9.6 clipped-render API research recorded in `SESSION_LOG.md` and `CURRENT_STATE.md`.
 
 - 2026-12-09 — PDF renderer responsiveness follow-up: background render worker, 180 ms zoom debounce, stale-result rejection, RGBA conversion off the UI thread, removal of page-object inventory from the display path, and explicit process-wide PDFium call serialization. See latest session notes.
+
+- 2026-12-09 — Windows PDF import hang/crash follow-up: eager page-dimension enumeration removed and staged PDFium diagnostics added; root cause still unconfirmed. See latest SESSION_LOG.md entry.

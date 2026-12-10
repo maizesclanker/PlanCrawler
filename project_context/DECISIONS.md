@@ -82,3 +82,10 @@ These are user-approved requirements or established architecture decisions. Chan
 - High-resolution PDF renders must run outside egui's frame loop. Use one persistent worker, a short zoom-settle debounce, request identity checks, and UI-thread-only texture upload.
 - PDFium's native API must be serialized process-wide. The app owns a mutex that guards every PDFium call and teardown from both the UI and render worker. Keep each `Pdfium` instance on the thread that created it; do not share instances across threads or spawn parallel PDFium workers.
 - Keep the previous texture visible until the replacement is ready. Discard stale results after drawing/page changes. Keep page-object extraction out of the display-critical render path.
+
+
+## PDF import diagnostics and lazy page metadata (2026-12-09)
+
+- PDF import must not enumerate every page and read each page's dimensions before adding a drawing. Read the page count first; fetch dimensions lazily for the active page when a feature such as standard-scale calculation needs them.
+- Native PDFium crash investigation uses a small append-only log in the OS temporary directory. Log operation boundaries and non-sensitive numeric metadata only; do not log drawing paths, customer filenames, PDF text, or page contents.
+- A successful package build is not evidence that PDFium can open or render a real customer PDF. Mark the import path fixed only after a Windows runtime test succeeds.

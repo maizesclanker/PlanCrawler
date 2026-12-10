@@ -1,6 +1,6 @@
 # Current project state
 
-_Last verified: 2026-12-09 — `7a76f51b` passes Rust formatting, all 71 tests, Clippy, and both Debian 13 and Windows x64 package workflows.
+_Last reviewed: 2026-12-09 — current main is f741d47d; Windows and Debian packaging passed, but Rust CI failed formatting. The PDF import crash remains unresolved and has not been runtime-tested by the assistant.
 
 ## Repository
 
@@ -218,3 +218,13 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 User reported that Import PDF crashes the Windows build after the background renderer change. The likely regression was the render worker initializing a second independent Pdfium binding while the UI retained its own binding. The worker and second binding have been removed as a conservative stability mitigation. All PDFium work now uses the single UI-owned instance and existing process-wide mutex. Zoom-resolution upgrades retain debounce and memory bounds but are synchronous pending a single-owner background command architecture.
 
 This mitigation is committed for CI verification; Windows runtime import regression testing by the user remains outstanding. Do not describe the crash as confirmed fixed until that test passes.
+
+
+## Windows PDF import hang/crash investigation — 2026-12-09
+
+- User reports that after selecting a PDF in the Windows file picker and pressing Enter, PlanCrawler hangs and eventually crashes; no drawing appears. This places the failure after dialog selection and before successful page display, but does not yet distinguish PDFium document loading, page-count access, or first-page rendering.
+- The prior single-PDFium-instance mitigation (f741d47d118040968d6834735d8a57a11f9aff84) did not resolve the user's issue. It is not a confirmed root-cause fix.
+- Source review found that import synchronously opened the PDF and then iterated every page to read dimensions before adding the drawing. This eager all-page metadata scan is unnecessary: page dimensions can be read lazily for the active page when needed. The import path now reads only the page count before creating the drawing.
+- Added flushed-to-file stage diagnostics in the system temporary directory: PlanCrawler-pdf-import.log. It records only timestamps, operation stages, page indexes, render width, and file size (not the PDF path or drawing contents). Markers bracket PDFium document open, page-count access, page lookup, page rendering, and bitmap conversion. A native crash should leave the last completed stage in this file.
+- This is a diagnostic and avoidable-work reduction, not proof that the native crash is fixed. Windows runtime import verification remains required.
+- CI for prior commit f741d47d: Windows package passed (run 48441387462), Debian package passed (run 48441387357), Rust CI failed at formatting (run 48441387457; tests and Clippy skipped). The current change must restore formatting and obtain fresh CI results.

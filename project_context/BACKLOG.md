@@ -75,3 +75,11 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] User-reported Windows Import PDF crash after the background-render change: remove the second worker-owned Pdfium binding (mitigation committed; awaiting CI and user runtime confirmation).
 - [ ] Reintroduce asynchronous zoom rendering only with one PDFium owner servicing import, thumbnail, initial render, and zoom-render requests. Do not initialize multiple independent Pdfium bindings in one process.
 - [ ] Re-run Windows Import PDF, multi-page import, page switching, thumbnails, and zoom-resolution regression tests.
+
+
+## PDF import stability — active investigation
+
+- [ ] Reproduce the user's Windows hang/crash with the same PDF and inspect %TEMP%\\PlanCrawler-pdf-import.log to identify the last completed PDFium operation.
+- [ ] Confirm that lazy page metadata and stage diagnostics eliminate the eager all-page scan; do not claim the import crash fixed until a Windows runtime test succeeds.
+- [ ] If the last marker is document open or page-count access, isolate PDFium load/page-tree behavior with a minimal PDFium-only harness and inspect PDFium version/runtime compatibility. If the last marker is render, isolate first-page rendering and bitmap conversion separately.
+- [ ] Keep a single PDFium owner. Any future asynchronous architecture must route import, metadata, thumbnails, initial rendering, and zoom rendering through that one owner rather than creating independent PDFium bindings.

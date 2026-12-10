@@ -385,8 +385,7 @@ const PDF_RENDER_ZOOM_SETTLE_DELAY: Duration = Duration::from_millis(180);
 
 fn pdf_render_debounce_remaining(started_at: Instant, now: Instant) -> Option<Duration> {
     let elapsed = now.saturating_duration_since(started_at);
-    (elapsed < PDF_RENDER_ZOOM_SETTLE_DELAY)
-        .then_some(PDF_RENDER_ZOOM_SETTLE_DELAY - elapsed)
+    (elapsed < PDF_RENDER_ZOOM_SETTLE_DELAY).then_some(PDF_RENDER_ZOOM_SETTLE_DELAY - elapsed)
 }
 
 fn desired_pdf_render_width(
@@ -991,9 +990,11 @@ impl PlanCrawlerApp {
             let page_count = document.pages().len() as usize;
             let page_dimensions = (0..page_count)
                 .map(|page_index| {
-                    document.pages().get(page_index as _).ok().map(|page| {
-                        (page.width().value as f64, page.height().value as f64)
-                    })
+                    document
+                        .pages()
+                        .get(page_index as _)
+                        .ok()
+                        .map(|page| (page.width().value as f64, page.height().value as f64))
                 })
                 .collect::<Vec<_>>();
             (page_count, page_dimensions)
@@ -2579,9 +2580,13 @@ impl PlanCrawlerApp {
 
     fn poll_pdf_render_results(&mut self, ctx: &egui::Context) {
         while let Ok(result) = self.pdf_render_result_rx.try_recv() {
-            if self.pending_pdf_render.as_ref().is_some_and(|(key, bucket)| {
-                key == &result.key && *bucket == result.render_width_bucket
-            }) {
+            if self
+                .pending_pdf_render
+                .as_ref()
+                .is_some_and(|(key, bucket)| {
+                    key == &result.key && *bucket == result.render_width_bucket
+                })
+            {
                 self.pending_pdf_render = None;
             }
 
@@ -2626,11 +2631,7 @@ impl PlanCrawlerApp {
         }
     }
 
-    fn request_page_texture_resolution(
-        &mut self,
-        ctx: &egui::Context,
-        render_width_bucket: usize,
-    ) {
+    fn request_page_texture_resolution(&mut self, ctx: &egui::Context, render_width_bucket: usize) {
         let Some(cache) = self.page_texture.as_ref() else {
             self.render_target = None;
             return;
@@ -5139,7 +5140,10 @@ fn start_pdf_render_worker() -> (Sender<PdfRenderRequest>, Receiver<PdfRenderRes
                     )
                     .map(|image| {
                         let rgba = image.to_rgba8();
-                        ([rgba.width() as usize, rgba.height() as usize], rgba.into_raw())
+                        (
+                            [rgba.width() as usize, rgba.height() as usize],
+                            rgba.into_raw(),
+                        )
                     }),
                     None => Err("PDFium could not be initialized in the render worker.".to_owned()),
                 };
@@ -5229,17 +5233,11 @@ mod tests {
     fn pdf_render_debounce_waits_for_zoom_to_settle() {
         let started_at = Instant::now();
         assert_eq!(
-            pdf_render_debounce_remaining(
-                started_at,
-                started_at + Duration::from_millis(100)
-            ),
+            pdf_render_debounce_remaining(started_at, started_at + Duration::from_millis(100)),
             Some(Duration::from_millis(80))
         );
         assert_eq!(
-            pdf_render_debounce_remaining(
-                started_at,
-                started_at + PDF_RENDER_ZOOM_SETTLE_DELAY
-            ),
+            pdf_render_debounce_remaining(started_at, started_at + PDF_RENDER_ZOOM_SETTLE_DELAY),
             None
         );
     }

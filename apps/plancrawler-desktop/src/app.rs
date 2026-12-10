@@ -989,15 +989,7 @@ impl PlanCrawlerApp {
             .and_then(|stem| stem.to_str())
             .unwrap_or("Drawing")
             .to_owned();
-        let mut drawing = Drawing::new(title, path.to_string_lossy().into_owned(), page_count);
-        for (page_index, dimensions) in page_dimensions.into_iter().enumerate() {
-            if let Some((width, height)) = dimensions
-                && let Some(plan_page) = drawing.page_mut(page_index)
-            {
-                plan_page.page_width_points = Some(width);
-                plan_page.page_height_points = Some(height);
-            }
-        }
+        let drawing = Drawing::new(title, path.to_string_lossy().into_owned(), page_count);
         let drawing_id = self.project.add_drawing(drawing);
         self.active_drawing_id = Some(drawing_id);
         self.active_page = 0;

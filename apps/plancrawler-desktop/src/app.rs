@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    sync::mpsc::{self, Receiver, Sender},
     time::{Duration, Instant},
 };
 
@@ -285,18 +286,78 @@ enum ProjectHistory {
 
 struct TextureCache {
     key: String,
-    /// SVG page scene remains vector-backed for the lifetime of this cache.
-    /// Only the visible viewport is rasterized, at the current physical pixel
-    /// scale, so zoom never enlarges a fixed-resolution page bitmap.
-    svg_tree: resvg::usvg::Tree,
+    /// The worker owns the parsed vector scene and rasterizes viewport frames
+    /// off the UI thread. The UI only uploads completed frames to the GPU.
+    render_tx: Sender<VectorRenderRequest>,
+    render_rx: Receiver<VectorRenderResult>,
     texture: Option<TextureHandle>,
     logical_size: [usize; 2],
     render_size: [usize; 2],
+    svg_width: f32,
     view_key: Option<VectorViewKey>,
+    requested_view_key: Option<VectorViewKey>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct VectorViewKey([u32; 6]);
+
+struct VectorRenderRequest {
+    view_key: VectorViewKey,
+    width: u32,
+    height: u32,
+    scale: f32,
+    translate_x: f32,
+    translate_y: f32,
+}
+
+struct VectorRenderResult {
+    view_key: VectorViewKey,
+    width: usize,
+    height: usize,
+    pixels: Vec<u8>,
+}
+
+fn spawn_vector_render_worker(
+    svg_tree: resvg::usvg::Tree,
+) -> (Sender<VectorRenderRequest>, Receiver<VectorRenderResult>) {
+    let (request_tx, request_rx) = mpsc::channel::<VectorRenderRequest>();
+    let (result_tx, result_rx) = mpsc::channel::<VectorRenderResult>();
+
+    std::thread::Builder::new()
+        .name("plancrawler-vector-render".to_owned())
+        .spawn(move || {
+            while let Ok(mut request) = request_rx.recv() {
+                // Wait for a short quiet interval and keep only the newest
+                // transform. Continuous pointer movement therefore does not
+                // queue a long backlog of obsolete full-scene renders.
+                while let Ok(newer) = request_rx.recv_timeout(Duration::from_millis(18)) {
+                    request = newer;
+                }
+
+                let Some(mut pixmap) =
+                    resvg::tiny_skia::Pixmap::new(request.width, request.height)
+                else {
+                    continue;
+                };
+                let transform = resvg::tiny_skia::Transform::from_scale(request.scale, request.scale)
+                    .post_translate(request.translate_x, request.translate_y);
+                resvg::render(&svg_tree, transform, &mut pixmap.as_mut());
+
+                let result = VectorRenderResult {
+                    view_key: request.view_key,
+                    width: request.width as usize,
+                    height: request.height as usize,
+                    pixels: pixmap.data().to_vec(),
+                };
+                if result_tx.send(result).is_err() {
+                    break;
+                }
+            }
+        })
+        .expect("could not start PDF vector render worker");
+
+    (request_tx, result_rx)
+}
 
 type DrawingPanelEntry = (Uuid, String, String, usize, Vec<(usize, String)>);
 
@@ -2494,13 +2555,18 @@ impl PlanCrawlerApp {
                     (svg_size[0] * scale).round().max(1.0) as usize,
                     (svg_size[1] * scale).round().max(1.0) as usize,
                 ];
+                let svg_intrinsic_width = svg_tree.size().width();
+                let (render_tx, render_rx) = spawn_vector_render_worker(svg_tree);
                 self.page_texture = Some(TextureCache {
                     key,
-                    svg_tree,
+                    render_tx,
+                    render_rx,
                     texture: None,
                     logical_size,
                     render_size: [0, 0],
+                    svg_width: svg_intrinsic_width,
                     view_key: None,
+                    requested_view_key: None,
                 });
                 self.status = format!(
                     "Viewing {drawing_title}, page {}. Vector PDF scene loaded.",
@@ -2514,10 +2580,9 @@ impl PlanCrawlerApp {
         }
     }
 
-    /// Rasterize the retained SVG scene into a viewport-sized texture. The
-    /// SVG keeps paths and glyph outlines as vectors; embedded photographs
-    /// remain image objects. Rendering only the visible viewport bounds keeps
-    /// memory use independent of the full sheet's zoomed dimensions.
+    /// Request a viewport render from the background vector worker and
+    /// upload a completed frame when it matches the current view. Rendering
+    /// and pixel conversion never block the egui input/update thread.
     fn ensure_vector_view_texture(
         &mut self,
         ctx: &egui::Context,
@@ -2539,11 +2604,14 @@ impl PlanCrawlerApp {
             height = ((height as f64 * factor).floor() as usize).max(1);
         }
 
-        let Some(cache) = self.page_texture.as_ref() else {
+        let Some(cache) = self.page_texture.as_mut() else {
             return;
         };
         let translate_x = (image_rect.min.x - viewport_rect.min.x) * pixels_per_point;
         let translate_y = (image_rect.min.y - viewport_rect.min.y) * pixels_per_point;
+        // SVG dimensions are authored in PDF points; usvg exposes intrinsic
+        // dimensions in CSS pixels (96 dpi).
+        let scale = image_rect.width() * pixels_per_point / cache.svg_width;
         let view_key = VectorViewKey([
             width as u32,
             height as u32,
@@ -2552,37 +2620,54 @@ impl PlanCrawlerApp {
             translate_x.to_bits(),
             translate_y.to_bits(),
         ]);
-        if cache.view_key == Some(view_key) && cache.texture.is_some() {
+
+        // Discard completed frames for old transforms. Only the newest view
+        // is ever uploaded, so a slow render cannot roll the canvas backwards.
+        while let Ok(result) = cache.render_rx.try_recv() {
+            if cache.requested_view_key == Some(result.view_key) {
+                cache.requested_view_key = None;
+            }
+            if result.view_key == view_key {
+                let color_image = egui::ColorImage::from_rgba_premultiplied(
+                    [result.width, result.height],
+                    &result.pixels,
+                );
+                let texture_name = format!("pdf-vector-viewport-{}", cache.key);
+                if let Some(texture) = cache.texture.as_mut() {
+                    texture.set(color_image, TextureOptions::LINEAR);
+                } else {
+                    cache.texture =
+                        Some(ctx.load_texture(texture_name, color_image, TextureOptions::LINEAR));
+                }
+                cache.render_size = [result.width, result.height];
+                cache.view_key = Some(result.view_key);
+            }
+        }
+
+        if cache.view_key == Some(view_key) {
+            return;
+        }
+        if cache.requested_view_key == Some(view_key) {
+            ctx.request_repaint_after(Duration::from_millis(16));
             return;
         }
 
-        let texture_name = format!("pdf-vector-viewport-{}", cache.key);
-        let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(width as u32, height as u32) else {
-            self.status = "Could not allocate the PDF viewport texture.".to_owned();
-            return;
+        let request = VectorRenderRequest {
+            view_key,
+            width: width as u32,
+            height: height as u32,
+            scale,
+            translate_x,
+            translate_y,
         };
-        // SVG dimensions are authored in PDF points ("pt"); usvg converts
-        // those physical units to CSS pixels (96 dpi). Derive the scale from
-        // the parsed tree's actual intrinsic width so the page maps exactly
-        // onto the existing page-to-screen rectangle.
-        let scale = image_rect.width() * pixels_per_point / cache.svg_tree.size().width();
-        let transform = resvg::tiny_skia::Transform::from_scale(scale, scale)
-            .post_translate(translate_x, translate_y);
-        resvg::render(&cache.svg_tree, transform, &mut pixmap.as_mut());
-
-        // tiny-skia stores premultiplied RGBA; use egui's matching constructor.
-        let color_image = egui::ColorImage::from_rgba_premultiplied([width, height], pixmap.data());
-        let Some(cache) = self.page_texture.as_mut() else {
-            return;
-        };
-        if let Some(texture) = cache.texture.as_mut() {
-            texture.set(color_image, TextureOptions::LINEAR);
+        if cache.render_tx.send(request).is_ok() {
+            cache.requested_view_key = Some(view_key);
         } else {
-            cache.texture =
-                Some(ctx.load_texture(texture_name, color_image, TextureOptions::LINEAR));
+            self.status = "The PDF vector render worker stopped unexpectedly.".to_owned();
         }
-        cache.render_size = [width, height];
-        cache.view_key = Some(view_key);
+        // Poll completed work without waiting. Repaint requests keep the
+        // interface responsive while a dense page is being rendered.
+        ctx.request_repaint_after(Duration::from_millis(16));
     }
 
     fn show_top_bar(&mut self, ui: &mut egui::Ui) {

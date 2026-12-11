@@ -196,3 +196,15 @@
 
 
 - Renderer follow-up: retained the parsed usvg vector tree in the page cache so pan/zoom rerenders do not reparse the SVG. Switched to the exporter's default white page background while leaving the area outside the PDF page transparent.
+
+
+## 2026-12-11 — Move vector viewport rasterization off the UI thread
+
+- User reports that the vector-rendered page appearance is now correct, but zooming and panning are too laggy.
+- Inspected the active canvas path at commit `62c9916fb4cdd5eb7d628fa6fa6e17118734126c`. `ensure_vector_view_texture()` synchronously rasterized the complete SVG viewport, converted the pixmap to an RGBA image, and updated the egui texture inside the UI frame for each changed pan/zoom transform.
+- Added a dedicated background worker that takes ownership of the parsed usvg tree. UI code submits viewport dimensions and transforms; the worker performs resvg rasterization and pixel-buffer creation.
+- Added an 18 ms quiet-period coalescer that drains superseded transforms and renders only the latest queued view. Each result carries its VectorViewKey; results that no longer match the current view are discarded.
+- The UI continues to show the last completed texture while a new view is being rendered. Only the UI thread updates egui textures. The vector worker does not create or call PDFium.
+- A follow-up correctness adjustment clears the outstanding-request key when its result arrives even if the user has already navigated back to a previously displayed view.
+- This implementation has not yet been built or tested by CI at the time of this log. It requires format, workspace tests, Clippy, Windows package, Debian package, and user Windows performance validation.
+- If the app remains sluggish, profile the renderer and add viewport tile caching or an interaction-quality preview/settled-quality render strategy.

@@ -283,3 +283,13 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - The page interpreter's completeness diagnostics are checked before a page is accepted. The SVG exporter has documented approximation limits for overprint, knockout groups, soft-mask transfer functions, and some shading/pattern content; visual fidelity must be validated on real construction plans before calling the renderer complete.
 - pdfium-render 0.9.6 remains pinned for import/thumbnail compatibility paths; PDFium page bitmap rendering is no longer the active canvas display path.
 - Pending: CI for the integration commit, Windows visual test on the user's multi-page plan PDF, performance profiling, and snap geometry extraction from the interpreted page scene.
+
+
+## Vector viewport responsiveness — 2026-12-11
+
+- User reports the vector-rendered page appearance is correct, but pan and zoom are too laggy.
+- Root cause from source inspection: `ensure_vector_view_texture()` performed a complete resvg viewport rasterization, pixel-buffer conversion, and texture update synchronously inside the egui canvas frame whenever the view transform changed.
+- Reworked viewport rendering to a dedicated background worker that owns the parsed usvg tree. The UI sends transform requests and continues drawing the last completed texture while rendering is in progress.
+- Worker waits for a short quiet interval and coalesces queued requests so rapid wheel/pan movement does not build a backlog of obsolete full-scene renders. Results are tagged with the exact viewport key; stale results are discarded.
+- Only the UI thread uploads a completed matching pixel buffer to egui. No PDFium instance is created or used by the vector worker.
+- Still requires Rust CI, Windows/Debian packaging, and user testing. If responsiveness remains insufficient, next steps are viewport tile caching and separate interaction/settled render quality.

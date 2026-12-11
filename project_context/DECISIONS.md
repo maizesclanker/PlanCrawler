@@ -117,3 +117,13 @@ These are user-approved requirements or established architecture decisions. Chan
 - Keep the active PDF page at its initial 1,600-pixel texture while zooming. Accept temporary interpolation blur rather than risk repeatable native crashes.
 - Do not create multiple independent `Pdfium` bindings in the process. Future high-resolution rendering must be implemented as a single-owner command service and should use bounded visible-area tiles to cap transient memory.
 - Re-enable enhanced zoom rendering only after Rust CI, both platform packages, and repeated Windows zoom-in/zoom-out tests pass.
+
+
+## Vector viewport responsiveness (2026-12-11)
+
+- The active canvas remains vector-backed; do not revert to scaling the old 1,600-pixel PDFium bitmap.
+- Full-scene SVG viewport rasterization must not run synchronously inside egui's update/input frame. A dedicated worker owns the parsed vector tree and performs rasterization and pixel-buffer creation off the UI thread.
+- Coalesce rapid pan/zoom transforms after a short quiet interval. Tag requests/results with the full viewport key and discard stale results so an older render cannot overwrite the current view.
+- Keep the last completed texture visible while the next viewport is prepared. egui texture creation/update remains on the UI thread.
+- The vector worker must not initialize PDFium or use a second PDFium binding. PDFium import/thumbnail operations remain on their existing serialized path.
+- If this change does not provide sufficient responsiveness on dense plan sheets, prioritize viewport tile caching and interaction/settled quality tiers; do not sacrifice the retained vector scene or takeoff coordinate mapping.

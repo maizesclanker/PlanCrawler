@@ -47,7 +47,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Quality and release readiness
 - [ ] Native OS-level floating-panel test on Linux and Windows; current headless tests do not fully validate window-manager behavior.
-- [ ] Large multi-page plan-set performance and memory testing.
+- [ ] Large multi-page plan-set performance and memory testing, including rapid pan/zoom responsiveness on dense vector sheets.
 - [ ] Accessibility and keyboard-first workflow review.
 - [ ] Security/privacy review of AI provider configuration and project file handling.
 - [ ] Signed installers / native distribution formats and release process for 1.0.
@@ -64,7 +64,8 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 - [x] Integrate the vector-backed zpdf / SVG page pipeline and viewport-only resvg display cache (CI pending on integration commit).
 - [ ] Validate the vector-backed canvas against the user's real Windows plan set at 100%, 200%, and 400% zoom; compare dense linework, text, hatches, images, rotation, crop, and transparency against PDFium reference output.
-- [ ] Profile synchronous SVG interpretation and viewport rasterization; move work to a bounded cancellable worker if plan sheets produce UI stalls.
+- [x] Move viewport SVG rasterization off the egui frame loop into a dedicated worker with request coalescing and stale-result rejection.
+- [ ] Profile SVG interpretation/export, background viewport rasterization, and GPU texture upload on large plan sheets; add tile caching or interaction-quality previews if needed.
 
 - [x] Capture an owned, ordered PDFium page-object inventory (path/text/image/shading/XObject form/unsupported) alongside the existing reference render; commit pending CI.
 - [x] Separate stable logical page coordinates from bitmap render dimensions; add regression coverage so changing render resolution cannot change takeoff/calibration mapping. Implemented on `fcbf829` / formatting correction `af32628`; CI verification follow-up in progress.

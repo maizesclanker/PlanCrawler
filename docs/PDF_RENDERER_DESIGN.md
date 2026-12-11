@@ -14,7 +14,7 @@ The display backend may rasterize the vector scene for the monitor, but it must 
 2. Interpret the active page with page rotation, page resources, annotations, font resources, and embedded image resources.
 3. Reject a page when the interpreter reports incomplete content rather than silently presenting a known partial page.
 4. Export the ordered display list with zpdf-svg-export. PDF paths and glyph outlines remain SVG vector geometry. Embedded image objects are embedded as image data; shading/pattern handling follows the exporter/interpreter's documented behavior.
-5. Keep the SVG and its page dimensions in the page cache. On a viewport, zoom, pan, or device-scale change, render the SVG through resvg into a viewport-sized transparent pixmap and upload that pixmap to egui.
+5. Transfer the parsed SVG tree to a dedicated vector-render worker. The UI sends viewport transforms through a request channel; the worker coalesces rapid updates, rasterizes the latest viewport, and returns pixel buffers. Only the UI thread creates or updates egui textures.
 6. Composite takeoff and markup overlays using the existing page-to-screen transform. The page's logical dimensions remain independent from the viewport texture dimensions.
 
 The canvas therefore displays pixels (as every desktop monitor does), but those pixels are regenerated from the vector scene at the current display resolution. The SVG is the retained page representation; the viewport texture is only a display cache.
@@ -35,19 +35,21 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 ## Performance and memory
 
-- PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every zoom event. The parsed vector tree is retained; zoom/pan only rerasterizes that tree for the viewport.
+- PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every zoom event. The parsed vector tree is moved into a dedicated worker.
+- Viewport rasterization and RGBA buffer creation run off the UI thread. The UI thread only polls completed results and uploads the newest matching frame to egui.
+- Rapid pan/zoom requests are coalesced after a short quiet interval; obsolete queued transforms are discarded rather than rendered in sequence. Stale results are never allowed to replace a newer view.
 - resvg renders only the viewport bounds. It does not allocate a full-sheet texture at the current zoom.
 - The viewport output is bounded to 16 million pixels and 8,192 pixels per dimension.
 - The cache key includes viewport pixel dimensions, device scale, page display width, and page offset within the viewport.
 - The existing PDFium native-call mutex and runtime pin remain in place for the PDFium operations that still exist.
-- The first integration performs SVG interpretation and viewport rasterization synchronously. If real plan sets show UI stalls, move the pure-Rust parse/export/raster work to a bounded worker with cancellation and generation IDs; do not create another PDFium binding.
+- SVG interpretation/export during page load remains synchronous; viewport rasterization now runs on a dedicated worker. The worker owns the parsed vector tree and does not create or share a PDFium binding. Large-page profiling will determine whether page interpretation/export also needs a cancellable background pipeline.
 
 ## Next validation and work
 
 1. Run formatting, workspace tests, Clippy, Windows packaging, and Debian packaging on the exact integration commit.
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
-4. Profile page interpretation, SVG size, SVG parse, and viewport rasterization on large plan sheets. If needed, add background work and an SVG scene cache with bounded memory.
+4. Profile page interpretation, SVG size, SVG parse, worker rasterization, and GPU texture upload on large plan sheets. If input still feels sluggish, add viewport tile caching and/or lower-resolution interaction previews while retaining full-resolution settled frames.
 5. Build a separate snap index from the same interpreted display list. Add endpoints, line segments, cubic curves, glyph outlines, and image bounds as snap candidates while keeping snapping tolerance screen-scale-aware.
 6. Add automated fixtures for crop boxes, rotations, coordinate round trips, paths/curves, glyphs, image placements, clipping, transparency, and unsupported/partial content diagnostics.
 

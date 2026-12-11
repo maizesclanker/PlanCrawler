@@ -288,8 +288,8 @@ struct TextureCache {
     /// SVG page scene remains vector-backed for the lifetime of this cache.
     /// Only the visible viewport is rasterized, at the current physical pixel
     /// scale, so zoom never enlarges a fixed-resolution page bitmap.
-    svg: String,
     svg_size: [f64; 2],
+    svg_tree: resvg::usvg::Tree,
     texture: Option<TextureHandle>,
     logical_size: [usize; 2],
     render_size: [usize; 2],
@@ -2486,7 +2486,7 @@ impl PlanCrawlerApp {
         let path = PathBuf::from(&drawing.source_path);
         let drawing_title = drawing.title.clone();
         match render_pdf_page_svg(&path, self.active_page) {
-            Ok((svg, svg_size)) => {
+            Ok((svg_size, svg_tree)) => {
                 // Preserve the legacy logical page extent used by .plan
                 // measurements and calibration. SVG page coordinates are
                 // mapped into this stable aspect-ratio-equivalent extent.
@@ -2497,8 +2497,8 @@ impl PlanCrawlerApp {
                 ];
                 self.page_texture = Some(TextureCache {
                     key,
-                    svg,
                     svg_size,
+                    svg_tree,
                     texture: None,
                     logical_size,
                     render_size: [0, 0],
@@ -2558,14 +2558,7 @@ impl PlanCrawlerApp {
             return;
         }
 
-        let svg = cache.svg.clone();
         let texture_name = format!("pdf-vector-viewport-{}", cache.key);
-        let Ok(tree) =
-            resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
-        else {
-            self.status = "Could not parse the vector PDF scene for display.".to_owned();
-            return;
-        };
         let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(width as u32, height as u32) else {
             self.status = "Could not allocate the PDF viewport texture.".to_owned();
             return;
@@ -2574,10 +2567,10 @@ impl PlanCrawlerApp {
         // those physical units to CSS pixels (96 dpi). Derive the scale from
         // the parsed tree's actual intrinsic width so the page maps exactly
         // onto the existing page-to-screen rectangle.
-        let scale = image_rect.width() * pixels_per_point / tree.size().width();
+        let scale = image_rect.width() * pixels_per_point / cache.svg_tree.size().width();
         let transform = resvg::tiny_skia::Transform::from_scale(scale, scale)
             .post_translate(translate_x, translate_y);
-        resvg::render(&tree, transform, &mut pixmap.as_mut());
+        resvg::render(&cache.svg_tree, transform, &mut pixmap.as_mut());
 
         // tiny-skia stores premultiplied RGBA; use egui's matching constructor.
         let color_image = egui::ColorImage::from_rgba_premultiplied([width, height], pixmap.data());
@@ -5032,7 +5025,10 @@ fn render_pdf_thumbnail(
     render_pdf_page_at_size(pdfium, path, page_index, 120, 160)
 }
 
-fn render_pdf_page_svg(path: &Path, page_index: usize) -> Result<(String, [f64; 2]), String> {
+fn render_pdf_page_svg(
+    path: &Path,
+    page_index: usize,
+) -> Result<([f64; 2], resvg::usvg::Tree), String> {
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
     let document = zpdf::PdfDocument::open(bytes).map_err(|error| error.to_string())?;
     if page_index >= document.page_count() {
@@ -5065,12 +5061,12 @@ fn render_pdf_page_svg(path: &Path, page_index: usize) -> Result<(String, [f64; 
         &interpreted.display_list,
         &interpreted.fonts,
         &interpreted.images,
-        &zpdf_svg_export::SvgOptions {
-            background: None,
-            budget: Some(Duration::from_secs(8)),
-        },
+        &zpdf_svg_export::SvgOptions::default(),
     );
-    Ok((svg, [page_width, page_height]))
+    let svg_tree =
+        resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
+            .map_err(|error| format!("could not parse exported vector page: {error}"))?;
+    Ok(([page_width, page_height], svg_tree))
 }
 
 fn render_pdf_page_at_size(

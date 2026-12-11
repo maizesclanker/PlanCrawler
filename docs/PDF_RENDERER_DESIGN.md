@@ -35,7 +35,7 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 ## Performance and memory
 
-- SVG interpretation/export happens once per drawing/page cache key, not on every zoom event.
+- PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every zoom event. The parsed vector tree is retained; zoom/pan only rerasterizes that tree for the viewport.
 - resvg renders only the viewport bounds. It does not allocate a full-sheet texture at the current zoom.
 - The viewport output is bounded to 16 million pixels and 8,192 pixels per dimension.
 - The cache key includes viewport pixel dimensions, device scale, page display width, and page offset within the viewport.

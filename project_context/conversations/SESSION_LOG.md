@@ -193,3 +193,6 @@
 - Implemented in the desktop app: pinned zpdf = 0.23.0, zpdf-svg-export = 0.23.0, and resvg = 0.50.0; active page cache now retains SVG scene; canvas rasterizes only the visible viewport at device-pixel scale, bounded to 16 MP / 8,192 px per dimension; fixed 1,600-pixel texture is no longer the active canvas representation.
 - Preserved the existing logical page extent independently of viewport texture dimensions so saved takeoffs and calibration continue using the same page-to-screen mapping.
 - Added/updated renderer design, changelog, current state, backlog, and durable decisions. CI has not yet been run on the integration commit; manual Windows visual testing is still required. Do not claim renderer fidelity is validated until the user's real plan PDF is checked.
+
+
+- Renderer follow-up: retained the parsed usvg vector tree in the page cache so pan/zoom rerenders do not reparse the SVG. Switched to the exporter's default white page background while leaving the area outside the PDF page transparent.

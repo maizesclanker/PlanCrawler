@@ -182,3 +182,14 @@
 - Removed the entire zoom-resolution request method, width-bucket calculation, debounce helper, zoom render cache fields, and associated unit tests. Zoom now only changes the existing page-to-screen transform and scales the current 1,600-pixel page texture. No PDFium operation occurs in response to zoom in/out.
 - This is a deliberate stability fallback. It can make fine PDF details softer at high magnification. It is not yet confirmed fixed in the user's Windows runtime; CI and manual testing are required.
 - Future fix: implement a single-owner PDFium command service for import, thumbnails, initial render, and visible-area tile renders. Do not initialize a second Pdfium binding or run native PDFium work inside the UI frame.
+
+
+## 2026-12-11 — Vector-backed PDF viewport renderer
+
+- User confirmed to proceed with replacing the fixed-resolution PDF preview with vector-backed PDF display.
+- Rechecked main at baseline commit 07182cd4f8aab4c83b04dada4307c68571a549af. The active canvas still displayed a 1,600-pixel PDFium bitmap; the previous pdf_vector.rs module was only geometry foundations.
+- Verified a limitation in the pinned pdfium-render 0.9.6 path-segment interface: it exposes segment types and destination points but not all cubic Bézier control points needed for faithful reconstruction. Do not approximate arbitrary curves from endpoints.
+- Evaluated the pure-Rust zpdf pipeline. Its PdfDocument / interpret_page API produces an ordered display list, and zpdf-svg-export converts paths and glyph outlines to SVG while retaining embedded images as image elements. The exporter documents specific approximations for overprint, knockout groups, and soft-mask transfer functions; some shadings/patterns may be represented as images.
+- Implemented in the desktop app: pinned zpdf = 0.23.0, zpdf-svg-export = 0.23.0, and resvg = 0.50.0; active page cache now retains SVG scene; canvas rasterizes only the visible viewport at device-pixel scale, bounded to 16 MP / 8,192 px per dimension; fixed 1,600-pixel texture is no longer the active canvas representation.
+- Preserved the existing logical page extent independently of viewport texture dimensions so saved takeoffs and calibration continue using the same page-to-screen mapping.
+- Added/updated renderer design, changelog, current state, backlog, and durable decisions. CI has not yet been run on the integration commit; manual Windows visual testing is still required. Do not claim renderer fidelity is validated until the user's real plan PDF is checked.

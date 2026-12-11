@@ -16,6 +16,9 @@ pdfium-render.workspace = true
 plancrawler-core = { path = "../../crates/plancrawler-core" }
 rfd.workspace = true
 uuid.workspace = true
+zpdf = { version = "=0.23.0", default-features = false }
+zpdf-svg-export = "=0.23.0"
+resvg = "=0.50.0"
 
 [dev-dependencies]
 egui_kittest = "0.38"

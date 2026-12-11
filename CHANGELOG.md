@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Replaced the active fixed-resolution PDF page preview with a vector-backed page scene. PlanCrawler now interprets PDF content into SVG paths and glyph outlines, keeps embedded raster images as images, and rasterizes only the visible viewport at the current physical display resolution. Zoom and pan no longer enlarge the fixed 1,600-pixel page bitmap. The existing logical page extent remains stable for saved takeoffs and calibration; PDFium remains available for thumbnail/compatibility tasks.
+
+
 - Removed diagnostic page-object scanning from initial PDF display and serialized PDFium native calls with an app-owned mutex. Zoom-triggered rendering is currently disabled after repeatable crashes; zoom scales the cached page texture.
 
 - Added zoom-aware PDFium re-rendering from the original PDF with bounded resolution buckets, a page-texture memory ceiling, and stable logical coordinates.

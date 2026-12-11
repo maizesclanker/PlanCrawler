@@ -21,7 +21,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.
 
 ## Next implementation work (not blocked by desktop access)
-- [ ] **PDF display and vector snapping (highest priority):** keep the original PDF as the authoritative source; zoom-triggered PDFium re-rendering is currently disabled after repeatable Windows zoom crashes; zoom scales the cached 1,600-pixel preview. Next: viewport tiles and bounded tile caching after verifying clipped-render fidelity. Do not manually redraw PDF paths, glyphs, images, or effects in egui. Separately extract supported page-object geometry into a snap index. [x] Ordered page-object inventory and page-space coordinate foundation exist in `apps/plancrawler-desktop/src/pdf_vector.rs`; zoom-aware PDFium re-rendering is implemented in its first bounded whole-page form; snap candidates are not yet implemented. The pinned `pdfium-render 0.9.6` API exposes `set_origin()` and `render_into_bitmap_with_config()` for clipped/strip rendering, so tile feasibility is confirmed at the API level; pixel-fidelity comparison remains to be tested. Preserve the existing .plan coordinate model by separating logical page dimensions from render pixel dimensions.
+- [ ] **PDF display and vector snapping (highest priority):** vector-backed SVG page scenes now drive the canvas. PDF paths and glyph outlines remain vector in the retained SVG; embedded images remain raster images; resvg renders only the visible viewport at current device-pixel scale, with a 16 MP texture cap. Stable logical page dimensions preserve existing .plan measurements and calibration. Next: verify CI and real Windows plan fidelity/performance, then derive a snap index from the interpreted display list. Do not re-enable fixed-preview scaling or zoom-triggered PDFium page rendering. Known exporter approximations are documented in docs/PDF_RENDERER_DESIGN.md.
 - [ ] Build the snap-ready geometry index from the same page scene after the vector renderer is validated; add endpoint, segment, curve, glyph, and image-bound snap candidates with screen-scale-aware tolerance.
 - [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
 - [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
@@ -62,11 +62,15 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## PDF renderer progress
 
+- [x] Integrate the vector-backed zpdf / SVG page pipeline and viewport-only resvg display cache (CI pending on integration commit).
+- [ ] Validate the vector-backed canvas against the user's real Windows plan set at 100%, 200%, and 400% zoom; compare dense linework, text, hatches, images, rotation, crop, and transparency against PDFium reference output.
+- [ ] Profile synchronous SVG interpretation and viewport rasterization; move work to a bounded cancellable worker if plan sheets produce UI stalls.
+
 - [x] Capture an owned, ordered PDFium page-object inventory (path/text/image/shading/XObject form/unsupported) alongside the existing reference render; commit pending CI.
 - [x] Separate stable logical page coordinates from bitmap render dimensions; add regression coverage so changing render resolution cannot change takeoff/calibration mapping. Implemented on `fcbf829` / formatting correction `af32628`; CI verification follow-up in progress.
-- [ ] Replace the fixed 1,600 x 2,200 page preview with PDFium re-rendering at viewport/zoom resolution, changing only bitmap dimensions while preserving the logical page extent.
-- [ ] Investigate clipped PDFium page rendering and implement bounded viewport-tile caching for large plan sheets.
-- [ ] Build snap candidates from ordered PDF paths, text geometry, and image bounds; record unsupported/nested object coverage without affecting PDF display fidelity.
+- [x] Replace the fixed 1,600 x 2,200 page preview with a retained SVG vector scene and viewport-sized output rendered at current device-pixel scale; keep logical page extent stable (integration CI pending).
+- [x] Bound active canvas rendering to the visible viewport rather than allocating a full-sheet high-zoom bitmap.
+- [ ] Build snap candidates from the same interpreted display list/SVG scene: endpoints, segments, cubic curves, glyph outlines, and image bounds; record unsupported/approximated content.
 - [ ] Validate high-zoom sharpness, crop/rotation, tile seams, memory bounds, and unchanged takeoff alignment.
 
 

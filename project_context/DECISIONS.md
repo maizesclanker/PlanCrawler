@@ -106,7 +106,7 @@ These are user-approved requirements or established architecture decisions. Chan
 
 ## Full-page zoom memory budget (2026-12-10)
 
-- Keep high-resolution full-page PDF zoom renders at or below 8 million output pixels (approximately 32 MiB per RGBA buffer). PDFium's bitmap, converted image, egui upload buffer, and GPU texture can overlap in memory; a 32 MP ceiling can multiply into several hundred MiB for one zoom upgrade.
+- Bound the active viewport texture to 16 million pixels and 8,192 pixels per dimension. The full page is not rasterized at zoom; only the visible viewport is rasterized from the retained SVG scene.
 - Do not force the calculated safe width back up to the base render width if that would violate the height or pixel ceiling. The initial display render may use its existing base dimensions, but zoom upgrades must honor the computed safe bound.
 - If zoom still crashes with the lower memory ceiling, use the stage log to determine whether it fails in PDFium rendering, bitmap conversion, or texture upload before making further architectural changes.
 

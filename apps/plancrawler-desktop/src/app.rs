@@ -285,10 +285,19 @@ enum ProjectHistory {
 
 struct TextureCache {
     key: String,
-    texture: TextureHandle,
+    /// SVG page scene remains vector-backed for the lifetime of this cache.
+    /// Only the visible viewport is rasterized, at the current physical pixel
+    /// scale, so zoom never enlarges a fixed-resolution page bitmap.
+    svg: String,
+    svg_size: [f64; 2],
+    texture: Option<TextureHandle>,
     logical_size: [usize; 2],
     render_size: [usize; 2],
+    view_key: Option<VectorViewKey>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct VectorViewKey([u32; 6]);
 
 type DrawingPanelEntry = (Uuid, String, String, usize, Vec<(usize, String)>);
 
@@ -2457,7 +2466,7 @@ impl PlanCrawlerApp {
         }
     }
 
-    fn ensure_page_texture(&mut self, ctx: &egui::Context) {
+    fn ensure_page_texture(&mut self, _ctx: &egui::Context) {
         let Some(drawing) = self.active_drawing() else {
             self.page_texture = None;
             return;
@@ -2476,41 +2485,121 @@ impl PlanCrawlerApp {
 
         let path = PathBuf::from(&drawing.source_path);
         let drawing_title = drawing.title.clone();
-        let Some(pdfium) = self.pdfium.as_ref() else {
-            self.status = "PDFium is unavailable; install the native PDFium library.".to_owned();
-            self.page_texture = None;
-            return;
-        };
-
-        match render_pdf_page_at_size(
-            pdfium,
-            &path,
-            self.active_page,
-            BASE_PDF_RENDER_WIDTH as i32,
-            2200,
-        ) {
-            Ok(image) => {
-                let rgba = image.to_rgba8();
-                let size = [rgba.width() as usize, rgba.height() as usize];
-                let color_image = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
-                let texture =
-                    ctx.load_texture(format!("page-{key}"), color_image, TextureOptions::LINEAR);
+        match render_pdf_page_svg(&path, self.active_page) {
+            Ok((svg, svg_size)) => {
+                // Preserve the legacy logical page extent used by .plan
+                // measurements and calibration. SVG page coordinates are
+                // mapped into this stable aspect-ratio-equivalent extent.
+                let scale = (BASE_PDF_RENDER_WIDTH as f64 / svg_size[0])
+                    .min(2200.0 / svg_size[1]);
+                let logical_size = [
+                    (svg_size[0] * scale).round().max(1.0) as usize,
+                    (svg_size[1] * scale).round().max(1.0) as usize,
+                ];
                 self.page_texture = Some(TextureCache {
                     key,
-                    texture,
-                    logical_size: size,
-                    render_size: size,
+                    svg,
+                    svg_size,
+                    texture: None,
+                    logical_size,
+                    render_size: [0, 0],
+                    view_key: None,
                 });
                 self.status = format!(
-                    "Viewing {drawing_title}, page {}. PDFium renders the original PDF source.",
+                    "Viewing {drawing_title}, page {}. Vector PDF scene loaded.",
                     self.active_page + 1
                 );
             }
             Err(error) => {
                 self.page_texture = None;
-                self.status = format!("Could not render PDF page: {error}");
+                self.status = format!("Could not build vector PDF page: {error}");
             }
         }
+    }
+
+    /// Rasterize the retained SVG scene into a viewport-sized texture. The
+    /// SVG keeps paths and glyph outlines as vectors; embedded photographs
+    /// remain image objects. Rendering only the visible viewport bounds keeps
+    /// memory use independent of the full sheet's zoomed dimensions.
+    fn ensure_vector_view_texture(
+        &mut self,
+        ctx: &egui::Context,
+        viewport_rect: Rect,
+        image_rect: Rect,
+    ) {
+        let pixels_per_point = ctx.pixels_per_point().max(0.5);
+        let mut width = (viewport_rect.width() * pixels_per_point)
+            .ceil()
+            .clamp(1.0, 8192.0) as usize;
+        let mut height = (viewport_rect.height() * pixels_per_point)
+            .ceil()
+            .clamp(1.0, 8192.0) as usize;
+        const MAX_VIEWPORT_PIXELS: usize = 16_000_000;
+        let pixel_count = width.saturating_mul(height);
+        if pixel_count > MAX_VIEWPORT_PIXELS {
+            let factor = (MAX_VIEWPORT_PIXELS as f64 / pixel_count as f64).sqrt();
+            width = ((width as f64 * factor).floor() as usize).max(1);
+            height = ((height as f64 * factor).floor() as usize).max(1);
+        }
+
+        let Some(cache) = self.page_texture.as_ref() else {
+            return;
+        };
+        let translate_x = (image_rect.min.x - viewport_rect.min.x) * pixels_per_point;
+        let translate_y = (image_rect.min.y - viewport_rect.min.y) * pixels_per_point;
+        let view_key = VectorViewKey([
+            width as u32,
+            height as u32,
+            pixels_per_point.to_bits(),
+            image_rect.width().to_bits(),
+            translate_x.to_bits(),
+            translate_y.to_bits(),
+        ]);
+        if cache.view_key == Some(view_key) && cache.texture.is_some() {
+            return;
+        }
+
+        let svg = cache.svg.clone();
+        let texture_name = format!("pdf-vector-viewport-{}", cache.key);
+        let Ok(tree) = resvg::usvg::Tree::from_data(
+            svg.as_bytes(),
+            &resvg::usvg::Options::default(),
+        ) else {
+            self.status = "Could not parse the vector PDF scene for display.".to_owned();
+            return;
+        };
+        let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(width as u32, height as u32) else {
+            self.status = "Could not allocate the PDF viewport texture.".to_owned();
+            return;
+        };
+        // SVG dimensions are authored in PDF points ("pt"); usvg converts
+        // those physical units to CSS pixels (96 dpi). Derive the scale from
+        // the parsed tree's actual intrinsic width so the page maps exactly
+        // onto the existing page-to-screen rectangle.
+        let scale = image_rect.width() * pixels_per_point / tree.size().width();
+        let transform = resvg::tiny_skia::Transform::from_scale(scale, scale)
+            .post_translate(translate_x, translate_y);
+        resvg::render(&tree, transform, &mut pixmap.as_mut());
+
+        // tiny-skia stores premultiplied RGBA; use egui's matching constructor.
+        let color_image = egui::ColorImage::from_rgba_premultiplied(
+            [width, height],
+            pixmap.data(),
+        );
+        let Some(cache) = self.page_texture.as_mut() else {
+            return;
+        };
+        if let Some(texture) = cache.texture.as_mut() {
+            texture.set(color_image, TextureOptions::LINEAR);
+        } else {
+            cache.texture = Some(ctx.load_texture(
+                texture_name,
+                color_image,
+                TextureOptions::LINEAR,
+            ));
+        }
+        cache.render_size = [width, height];
+        cache.view_key = Some(view_key);
     }
 
     fn show_top_bar(&mut self, ui: &mut egui::Ui) {
@@ -3642,16 +3731,7 @@ impl PlanCrawlerApp {
                 ui.allocate_exact_size(available, Sense::click_and_drag());
             let response = response.on_hover_cursor(self.cursor_type.icon());
 
-            if let Some(cache) = self.page_texture.as_ref() {
-                let logical_size = cache.logical_size;
-                let render_size = cache.render_size;
-                let texture_id = cache.texture.id();
-                let texture_size = cache.texture.resolution();
-                debug_assert_eq!(
-                    render_size,
-                    texture_size,
-                    "cached render dimensions must match the uploaded PDF texture"
-                );
+            if let Some(logical_size) = self.page_texture.as_ref().map(|cache| cache.logical_size) {
                 let source_width = logical_size[0].max(1) as f32;
                 let source_height = logical_size[1].max(1) as f32;
                 let fit_scale = (available.x / source_width)
@@ -3663,15 +3743,25 @@ impl PlanCrawlerApp {
                 );
                 let image_rect =
                     Rect::from_center_size(viewport_rect.center() + self.view_offset, display_size);
-                let painter = ui.painter().with_clip_rect(viewport_rect);
 
+                self.ensure_vector_view_texture(&ctx, viewport_rect, image_rect);
+                let painter = ui.painter().with_clip_rect(viewport_rect);
                 painter.rect_filled(viewport_rect, 0.0, Color32::from_gray(45));
-                painter.image(
-                    texture_id,
-                    image_rect,
-                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                    Color32::WHITE,
-                );
+                if let Some(cache) = self.page_texture.as_ref()
+                    && let Some(texture) = cache.texture.as_ref()
+                {
+                    debug_assert_eq!(
+                        cache.render_size,
+                        texture.resolution(),
+                        "cached viewport dimensions must match the uploaded PDF texture"
+                    );
+                    painter.image(
+                        texture.id(),
+                        viewport_rect,
+                        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                        Color32::WHITE,
+                    );
+                }
 
                 let screen_to_page = |position: Pos2| {
                     screen_point_to_page(position, image_rect, logical_size)
@@ -4948,6 +5038,53 @@ fn render_pdf_thumbnail(
     page_index: usize,
 ) -> Result<image::DynamicImage, String> {
     render_pdf_page_at_size(pdfium, path, page_index, 120, 160)
+}
+
+fn render_pdf_page_svg(
+    path: &Path,
+    page_index: usize,
+) -> Result<(String, [f64; 2]), String> {
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    let document = zpdf::PdfDocument::open(bytes).map_err(|error| error.to_string())?;
+    if page_index >= document.page_count() {
+        return Err(format!(
+            "page {} is outside the document's {} pages",
+            page_index + 1,
+            document.page_count()
+        ));
+    }
+
+    let interpreted = zpdf::interpret_page(
+        &document,
+        page_index,
+        zpdf::PageInterpretOptions::default(),
+    )
+    .map_err(|error| error.to_string())?;
+    interpreted
+        .ensure_complete()
+        .map_err(|error| format!("PDF interpreter reported incomplete page content: {error}"))?;
+
+    let page_rect = interpreted.display_list.page_rect;
+    let page_width = page_rect.width();
+    let page_height = page_rect.height();
+    if !page_width.is_finite()
+        || !page_height.is_finite()
+        || page_width <= 0.0
+        || page_height <= 0.0
+    {
+        return Err("PDF page has invalid vector dimensions".to_owned());
+    }
+
+    let svg = zpdf_svg_export::display_list_to_svg(
+        &interpreted.display_list,
+        &interpreted.fonts,
+        &interpreted.images,
+        &zpdf_svg_export::SvgOptions {
+            background: None,
+            budget: Some(Duration::from_secs(8)),
+        },
+    );
+    Ok((svg, [page_width, page_height]))
 }
 
 fn render_pdf_page_at_size(

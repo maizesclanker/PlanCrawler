@@ -1,12 +1,13 @@
 # PlanCrawler conversation archive index
 
-_Last curated: 2026-12-09_
+_Last curated: 2026-12-11_
 
 This index covers PlanCrawler-related ChatGPT project conversations known to the current assistant context. It does not include unrelated PdfPuller or SiteCalc conversations.
 
 ## Available summaries
 
 | Date | Conversation / topic | Summary file |
+| 2026-12-11 | Create Rust Takeoff Software — vector-backed PDF renderer | See `SESSION_LOG.md`; SVG scene pipeline, viewport-only rendering, known fidelity limits, and pending Windows validation. |
 |---|---|---|
 | 2026-12-01 | Create Rust Takeoff Software — initial foundation | [2026-12-01-foundation.md](conversations/2026-12-01-foundation.md) |
 | 2026-12-01 to 2026-12-02 | Create Rust Takeoff Software — drawing tools, editing, docking panels | [2026-12-01-02-ui-and-panels.md](conversations/2026-12-01-02-ui-and-panels.md) |

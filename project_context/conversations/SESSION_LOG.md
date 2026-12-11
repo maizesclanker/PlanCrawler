@@ -226,7 +226,7 @@
 
 - User requested tile caching after reporting the background viewport renderer remained laggy and resource intensive.
 - Replaced the full viewport render request/result pipeline with fixed 512 × 512 pixel vector tiles plus a one-pixel antialiasing gutter.
-- Tile keys use page-local coordinates and a 1/8-octave quantized scale bucket. The worker owns a 48 MiB LRU of rendered RGBA tile buffers; the UI retains up to 32 off-screen GPU tile textures in addition to all currently visible tiles and evicts least-recently-used off-screen tiles first.
+- Tile keys use page-local coordinates and a 1/8-octave quantized scale bucket. The worker owns a 32 MiB LRU of rendered RGBA tile buffers; the UI retains up to 32 off-screen GPU tile textures in addition to all currently visible tiles and evicts least-recently-used off-screen tiles first.
 - Pan requests include only visible tiles not already uploaded or in flight. Cached tiles are reused when revisiting a region; nearby zoom levels can reuse a bucket with linear resampling.
 - Kept the retained SVG tree, worker thread, 80 ms request coalescing, and logical page coordinate system unchanged. No PDFium calls were added to the worker.
 - Validation status at commit time: source changes and documentation updated; CI compilation/tests and Windows visual/performance testing are pending. In particular, verify tile seams, edge clipping, rapid pan, zoom transitions, and cache memory behavior.

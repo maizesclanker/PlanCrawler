@@ -3,7 +3,7 @@
 - Added bounded vector viewport tile caching: 512 px tiles are reused while panning, scale-bucketed tiles can be reused across small zoom changes, and CPU/GPU LRU budgets bound memory use.
 
 - Moved vector tile rasterization and pixel-buffer generation to a dedicated background worker. Requests are coalesced and reprioritized toward the newest visible tile set; cached tiles are reused during pan and at nearby zoom scales.
-- Bounded renderer memory with a 48 MiB worker-side RGBA tile LRU and a GPU cache retaining up to 32 off-screen textures in addition to all currently visible tiles.
+- Bounded renderer memory with a 32 MiB worker-side RGBA tile LRU and a GPU cache retaining up to 12 off-screen textures in addition to all currently visible tiles.
 
 - Replaced the active fixed-resolution PDF page preview with a vector-backed page scene. PlanCrawler now interprets PDF content into SVG paths and glyph outlines, keeps embedded raster images as images, and rasterizes only the visible viewport at the current physical display resolution. Zoom and pan no longer enlarge the fixed 1,600-pixel page bitmap. The existing logical page extent remains stable for saved takeoffs and calibration; PDFium remains available for thumbnail/compatibility tasks.
 

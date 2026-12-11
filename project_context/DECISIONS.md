@@ -133,12 +133,12 @@ These are user-approved requirements or established architecture decisions. Chan
 
 - Keep the retained SVG scene and background worker; do not return to the fixed-resolution PDF bitmap.
 - This viewport-wide approach was superseded by the tile cache below. The current renderer requests only missing visible tiles and prioritizes the newest visible region.
-- Current bounds are a 48 MiB worker-side RGBA LRU and up to 32 off-screen GPU tile textures in addition to all visible tiles.
+- Current bounds are a 32 MiB worker-side RGBA LRU and up to 32 off-screen GPU tile textures in addition to all visible tiles.
 
 
 ## Vector viewport tile cache (2026-12-11)
 
 - Rasterize the retained SVG scene into 512 × 512 device-pixel tiles with a one-pixel gutter, not a full viewport image.
 - Cache tiles by page-local X/Y coordinate and a quantized 1/8-octave render scale. This permits reuse during pan and modest zoom changes.
-- Bound the worker's CPU RGBA tile cache to 48 MiB. Retain up to 32 off-screen GPU textures in addition to all tiles needed for the current viewport; evict least-recently-used off-screen content first.
+- Bound the worker's CPU RGBA tile cache to 48 MiB. Retain up to 12 off-screen GPU textures in addition to all tiles needed for the current viewport; evict least-recently-used off-screen content first.
 - Keep tile rasterization on the existing page-owned worker and retain the stable logical page coordinate system for takeoff/calibration.

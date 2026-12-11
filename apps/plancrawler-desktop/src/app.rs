@@ -321,8 +321,8 @@ struct VectorTileResult {
 const VECTOR_TILE_SIZE: u32 = 512;
 const VECTOR_TILE_GUTTER: u32 = 1;
 const VECTOR_TILE_PIXELS: u32 = VECTOR_TILE_SIZE + VECTOR_TILE_GUTTER * 2;
-const VECTOR_WORKER_CACHE_BYTES: usize = 48 * 1024 * 1024;
-const VECTOR_GPU_TILE_LIMIT: usize = 32;
+const VECTOR_WORKER_CACHE_BYTES: usize = 32 * 1024 * 1024;
+const VECTOR_GPU_TILE_LIMIT: usize = 12;
 
 fn spawn_vector_render_worker(
     svg_tree: resvg::usvg::Tree,
@@ -410,6 +410,25 @@ fn spawn_vector_render_worker(
 
                     if result_tx.send(VectorTileResult { key, pixels }).is_err() {
                         return;
+                    }
+
+                    // While a large old batch is rendering, accept newer
+                    // viewport requests and move their tiles ahead of stale
+                    // off-screen work. The current tile is allowed to finish.
+                    while let Ok(newer) = request_rx.try_recv() {
+                        let mut newest = VecDeque::new();
+                        for newer_key in newer.tiles {
+                            if let Some(index) =
+                                pending.iter().position(|candidate| *candidate == newer_key)
+                            {
+                                let _ = pending.remove(index);
+                                newest.push_back(newer_key);
+                            } else if queued.insert(newer_key) {
+                                newest.push_back(newer_key);
+                            }
+                        }
+                        newest.append(&mut pending);
+                        pending = newest;
                     }
                 }
             }

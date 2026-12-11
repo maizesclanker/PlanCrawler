@@ -4,8 +4,8 @@
 
 - Replaced full-viewport rerasterization with 512 × 512 pixel vector tiles plus a one-pixel antialiasing gutter.
 - Tile keys use page-local coordinates and 1/8-octave scale buckets; cached tiles are reused while panning and across nearby zoom changes.
-- Worker CPU RGBA cache is capped at 48 MiB. UI retains up to 12 off-screen GPU textures in addition to all visible tiles.
-- The implementation is committed on `main`; exact CI verification and Windows visual/performance validation are pending. The previous 8 MP full-viewport limit no longer describes the active renderer.
+- Worker CPU RGBA cache is capped at 32 MiB. UI retains up to 12 off-screen GPU textures in addition to all visible tiles.
+- The implementation is committed on `main`; Rust CI and both platform package builds passed on source commit `1952c9362020096007860eaeb03bc284777c61c9`. Windows visual/performance validation is pending. The previous 8 MP full-viewport limit no longer describes the active renderer.
 
 _Last verified: 2026-12-11 — source commit 1952c9362020096007860eaeb03bc284777c61c9 passes Rust formatting, workspace tests, Clippy, Windows x64 packaging, and Debian 13 packaging. Manual Windows validation of the vector tile cache remains outstanding.
 

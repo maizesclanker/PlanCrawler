@@ -1,5 +1,13 @@
 # Current project state
 
+## Latest PDF interaction performance update — 2026-12-11
+
+- User reports the background-worker renderer is better, but pan/zoom still feels somewhat laggy and resource-intensive.
+- Reduced viewport rasterization frequency by increasing the worker's quiet-period coalescing delay from 18 ms to 80 ms. During navigation, the last completed vector texture continues to be reprojected; the next crisp full viewport is rendered after input settles.
+- Reduced the viewport pixel budget from 16 MP to 8 MP and the maximum dimension from 8,192 px to 6,144 px. Pending-result polling is throttled from 60 Hz to 25 Hz.
+- This is a measured architectural mitigation, not yet a user-confirmed performance result. Exact commit and CI status will be added after the commit completes.
+- Next escalation if needed: bounded LRU viewport tiles, which should reuse rendered regions during small pans instead of rerasterizing the entire viewport. Preserve vector-backed output and stable logical page coordinates.
+
 _Last verified: 2026-12-09 — source commit 34547256224ec5617ed2a22f6bdba52dfcc41a10 passes Rust formatting, 71 workspace tests, Clippy, Debian 13 packaging, and Windows x64 packaging. Manual Windows PDF import testing remains outstanding; the user's crash is not yet confirmed fixed.
 
 ## Repository

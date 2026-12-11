@@ -211,3 +211,12 @@
 
 
 - Interaction preview refinement: store the viewport and page rectangles associated with each completed texture. While a new transform is rendering, reproject the previous texture through the current page transform, so the displayed drawing follows pan/zoom immediately and is replaced by the crisp matching vector frame when ready.
+
+
+## 2026-12-11 — Reduce vector viewport CPU and memory pressure
+
+- User feedback: background rendering improved pan/zoom responsiveness, but interaction remains somewhat laggy and the app appears resource-intensive.
+- Source review found the worker's 18 ms quiet interval allowed relatively frequent full-viewport renders after short pauses. The viewport could allocate up to 16 MP (about 64 MiB for one RGBA buffer), with additional transfer/GPU storage, and pending-result polling requested repaint every 16 ms.
+- Increased the worker quiet interval to 80 ms so continuous navigation mostly reprojects the previous completed texture and rasterizes after the view settles. Reduced the viewport budget to 8 MP / 6,144 px per dimension and throttled pending-result polling to 40 ms.
+- This preserves the vector scene, crisp settled rendering, and stable takeoff coordinate mapping. It may trade a slightly longer settle delay and modest downsampling on very large/high-DPI viewports for lower CPU/memory pressure.
+- The user has not yet tested this adjustment. If dense sheets still consume too many resources, implement bounded LRU viewport tiles with explicit memory eviction rather than lowering the page to a fixed-resolution bitmap.

@@ -127,3 +127,11 @@ These are user-approved requirements or established architecture decisions. Chan
 - Keep the last completed texture visible while the next viewport is prepared. egui texture creation/update remains on the UI thread.
 - The vector worker must not initialize PDFium or use a second PDFium binding. PDFium import/thumbnail operations remain on their existing serialized path.
 - If this change does not provide sufficient responsiveness on dense plan sheets, prioritize viewport tile caching and interaction/settled quality tiers; do not sacrifice the retained vector scene or takeoff coordinate mapping.
+
+
+## Vector viewport resource budget (2026-12-11)
+
+- Keep the retained SVG scene and background worker; do not return to the fixed-resolution PDF bitmap.
+- During pan/zoom, coalesce requests for 80 ms and keep reprojecting the last completed texture. Render the next crisp viewport after the view settles instead of continuously rasterizing intermediate transforms.
+- Cap each viewport render at 8 million pixels and 6,144 pixels per dimension. Throttle pending-result polling to 25 Hz; input events still trigger immediate UI updates.
+- If this does not sufficiently reduce resource use on dense plans, prioritize a bounded LRU tile cache keyed by page/scale/tile position, with an explicit memory ceiling and eviction policy.

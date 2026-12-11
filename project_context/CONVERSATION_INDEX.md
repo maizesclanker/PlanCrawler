@@ -58,3 +58,6 @@ For each future PlanCrawler conversation:
 
 
 - 2026-12-11 — Vector viewport responsiveness follow-up: moved SVG rasterization off the egui UI thread, coalesced rapid pan/zoom requests, and discarded stale render results. See latest `SESSION_LOG.md` and `CURRENT_STATE.md`.
+
+
+- 2026-12-11 — Vector renderer resource tuning: 80 ms navigation coalescing, 8 MP viewport budget, 6,144 px dimension ceiling, and 25 Hz pending-result polling. See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `PDF_RENDERER_DESIGN.md`.

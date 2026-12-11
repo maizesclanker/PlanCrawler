@@ -37,9 +37,9 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 - PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every zoom event. The parsed vector tree is moved into a dedicated worker.
 - Viewport rasterization and RGBA buffer creation run off the UI thread. The UI thread only polls completed results and uploads the newest matching frame to egui.
-- Rapid pan/zoom requests are coalesced after a short quiet interval; obsolete queued transforms are discarded rather than rendered in sequence. Stale results are never allowed to replace a newer view.
+- Rapid pan/zoom requests are coalesced after an 80 ms quiet interval; obsolete queued transforms are discarded rather than rendered in sequence. This deliberately prioritizes input responsiveness over continuously rasterizing every intermediate wheel/pan position. Stale results are never allowed to replace a newer view.
 - resvg renders only the viewport bounds. It does not allocate a full-sheet texture at the current zoom.
-- The viewport output is bounded to 16 million pixels and 8,192 pixels per dimension.
+- The viewport output is bounded to 8 million pixels and 6,144 pixels per dimension.
 - The cache key includes viewport pixel dimensions, device scale, page display width, and page offset within the viewport.
 - The existing PDFium native-call mutex and runtime pin remain in place for the PDFium operations that still exist.
 - SVG interpretation/export during page load remains synchronous; viewport rasterization now runs on a dedicated worker. The worker owns the parsed vector tree and does not create or share a PDFium binding. Large-page profiling will determine whether page interpretation/export also needs a cancellable background pipeline.
@@ -60,3 +60,11 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 - A fixed 1,600-pixel preview was used temporarily after zoom-triggered PDFium rendering caused repeatable Windows crashes. The crash mitigation was to remove PDFium calls from zoom handling; this has now been superseded for the active canvas by the vector-backed SVG viewport renderer.
 - Do not re-enable the old zoom-triggered PDFium full-page rendering path.
 - The first PDFium page-object inventory and pdf_vector.rs coordinate/path foundations remain useful for future snapping work, but they are not the active page-display renderer.
+
+
+## Interaction performance tuning
+
+- The vector worker now waits for 80 ms without a newer transform before starting a viewport render. The previous completed frame continues to be reprojected during that quiet period, so continuous pan/zoom input does not trigger a full-scene raster for every intermediate position.
+- The viewport output budget is reduced from 16 MP to 8 MP, with a 6,144-pixel per-dimension ceiling. This limits pixmap, transfer-buffer, and GPU texture allocations; very high-DPI/large viewports may be rendered slightly below native device resolution.
+- While a viewport result is pending, UI polling is reduced to 25 Hz rather than forcing a 60 Hz repaint loop. User input and ordinary egui events still repaint immediately.
+- If dense pages remain expensive after this change, implement a bounded LRU tile cache keyed by page, scale bucket, and tile coordinates so small pans reuse previously rasterized vector regions instead of rerendering the full viewport.

@@ -332,7 +332,7 @@ fn spawn_vector_render_worker(
                 // Wait for a short quiet interval and keep only the newest
                 // transform. Continuous pointer movement therefore does not
                 // queue a long backlog of obsolete full-scene renders.
-                while let Ok(newer) = request_rx.recv_timeout(Duration::from_millis(18)) {
+                while let Ok(newer) = request_rx.recv_timeout(Duration::from_millis(80)) {
                     request = newer;
                 }
 
@@ -2596,11 +2596,11 @@ impl PlanCrawlerApp {
         let pixels_per_point = ctx.pixels_per_point().max(0.5);
         let mut width = (viewport_rect.width() * pixels_per_point)
             .ceil()
-            .clamp(1.0, 8192.0) as usize;
+            .clamp(1.0, 6144.0) as usize;
         let mut height = (viewport_rect.height() * pixels_per_point)
             .ceil()
-            .clamp(1.0, 8192.0) as usize;
-        const MAX_VIEWPORT_PIXELS: usize = 16_000_000;
+            .clamp(1.0, 6144.0) as usize;
+        const MAX_VIEWPORT_PIXELS: usize = 8_000_000;
         let pixel_count = width.saturating_mul(height);
         if pixel_count > MAX_VIEWPORT_PIXELS {
             let factor = (MAX_VIEWPORT_PIXELS as f64 / pixel_count as f64).sqrt();
@@ -2652,12 +2652,12 @@ impl PlanCrawlerApp {
 
         if cache.view_key == Some(view_key) {
             if cache.requested_view_key.is_some() {
-                ctx.request_repaint_after(Duration::from_millis(16));
+                ctx.request_repaint_after(Duration::from_millis(40));
             }
             return;
         }
         if cache.requested_view_key == Some(view_key) {
-            ctx.request_repaint_after(Duration::from_millis(16));
+            ctx.request_repaint_after(Duration::from_millis(40));
             return;
         }
 
@@ -2676,7 +2676,7 @@ impl PlanCrawlerApp {
         }
         // Poll completed work without waiting. Repaint requests keep the
         // interface responsive while a dense page is being rendered.
-        ctx.request_repaint_after(Duration::from_millis(16));
+        ctx.request_repaint_after(Duration::from_millis(40));
     }
 
     fn show_top_bar(&mut self, ui: &mut egui::Ui) {

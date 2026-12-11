@@ -346,11 +346,22 @@ fn spawn_vector_render_worker(
                     }
                 }
                 while let Ok(newer) = request_rx.recv_timeout(Duration::from_millis(80)) {
+                    // Put the newest viewport's missing tiles at the front so
+                    // the currently visible region wins over tiles requested
+                    // earlier in a long pan gesture.
+                    let mut newest = VecDeque::new();
                     for key in newer.tiles {
                         if queued.insert(key) {
-                            pending.push_back(key);
+                            newest.push_back(key);
+                        } else if let Some(index) =
+                            pending.iter().position(|candidate| *candidate == key)
+                        {
+                            pending.remove(index);
+                            newest.push_back(key);
                         }
                     }
+                    newest.append(&mut pending);
+                    pending = newest;
                 }
 
                 while let Some(key) = pending.pop_front() {
@@ -2644,7 +2655,7 @@ impl PlanCrawlerApp {
         // usvg dimensions are CSS pixels. Bucket at 1/8 octave so small zoom
         // changes can reuse a nearby rasterized tile with linear resampling.
         let scale = image_rect.width() * pixels_per_point / cache.svg_width.max(1.0);
-        let scale_bucket = (scale.log2() * 8.0).round().clamp(-24.0, 32.0) as i16;
+        let scale_bucket = (scale.log2() * 8.0).round().clamp(-64.0, 32.0) as i16;
         let bucket_scale = 2.0_f32.powf(scale_bucket as f32 / 8.0);
         let tile_svg_span = VECTOR_TILE_SIZE as f32 / bucket_scale;
 

@@ -294,6 +294,8 @@ struct TextureCache {
     logical_size: [usize; 2],
     render_size: [usize; 2],
     svg_width: f32,
+    texture_viewport_rect: Option<Rect>,
+    texture_image_rect: Option<Rect>,
     view_key: Option<VectorViewKey>,
     requested_view_key: Option<VectorViewKey>,
 }
@@ -2565,6 +2567,8 @@ impl PlanCrawlerApp {
                     logical_size,
                     render_size: [0, 0],
                     svg_width: svg_intrinsic_width,
+                    texture_viewport_rect: None,
+                    texture_image_rect: None,
                     view_key: None,
                     requested_view_key: None,
                 });
@@ -2640,6 +2644,8 @@ impl PlanCrawlerApp {
                         Some(ctx.load_texture(texture_name, color_image, TextureOptions::LINEAR));
                 }
                 cache.render_size = [result.width, result.height];
+                cache.texture_viewport_rect = Some(viewport_rect);
+                cache.texture_image_rect = Some(image_rect);
                 cache.view_key = Some(result.view_key);
             }
         }
@@ -3817,15 +3823,26 @@ impl PlanCrawlerApp {
                 painter.rect_filled(viewport_rect, 0.0, Color32::from_gray(45));
                 if let Some(cache) = self.page_texture.as_ref()
                     && let Some(texture) = cache.texture.as_ref()
+                    && let Some(rendered_viewport) = cache.texture_viewport_rect
+                    && let Some(rendered_image) = cache.texture_image_rect
                 {
                     debug_assert_eq!(
                         cache.render_size,
                         texture.resolution(),
                         "cached viewport dimensions must match the uploaded PDF texture"
                     );
+                    // Reproject the last completed viewport frame through the
+                    // current page transform while a newer frame is rendering.
+                    // This makes pan/zoom feedback visually immediate without
+                    // blocking the UI thread on vector rasterization.
+                    let preview_scale = image_rect.width() / rendered_image.width().max(1.0);
+                    let preview_rect = Rect::from_min_max(
+                        image_rect.min + (rendered_viewport.min - rendered_image.min) * preview_scale,
+                        image_rect.min + (rendered_viewport.max - rendered_image.min) * preview_scale,
+                    );
                     painter.image(
                         texture.id(),
-                        viewport_rect,
+                        preview_rect,
                         Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
                         Color32::WHITE,
                     );

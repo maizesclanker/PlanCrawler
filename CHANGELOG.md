@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Moved vector PDF viewport rasterization and pixel-buffer generation to a dedicated background worker. Rapid pan/zoom transforms are coalesced, stale frames are discarded, and the UI keeps the last completed frame while the next one renders.
+- Moved vector PDF viewport rasterization and pixel-buffer generation to a dedicated background worker. Rapid pan/zoom transforms are coalesced, stale frames are discarded, and the last completed frame is reprojected during interaction until the crisp matching frame is ready.
 
 - Replaced the active fixed-resolution PDF page preview with a vector-backed page scene. PlanCrawler now interprets PDF content into SVG paths and glyph outlines, keeps embedded raster images as images, and rasterizes only the visible viewport at the current physical display resolution. Zoom and pan no longer enlarge the fixed 1,600-pixel page bitmap. The existing logical page extent remains stable for saved takeoffs and calibration; PDFium remains available for thumbnail/compatibility tasks.
 

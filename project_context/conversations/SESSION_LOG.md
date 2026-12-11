@@ -208,3 +208,6 @@
 - A follow-up correctness adjustment clears the outstanding-request key when its result arrives even if the user has already navigated back to a previously displayed view.
 - This implementation has not yet been built or tested by CI at the time of this log. It requires format, workspace tests, Clippy, Windows package, Debian package, and user Windows performance validation.
 - If the app remains sluggish, profile the renderer and add viewport tile caching or an interaction-quality preview/settled-quality render strategy.
+
+
+- Interaction preview refinement: store the viewport and page rectangles associated with each completed texture. While a new transform is rendering, reproject the previous texture through the current page transform, so the displayed drawing follows pan/zoom immediately and is replaced by the crisp matching vector frame when ready.

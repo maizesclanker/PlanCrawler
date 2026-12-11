@@ -293,3 +293,6 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - Worker waits for a short quiet interval and coalesces queued requests so rapid wheel/pan movement does not build a backlog of obsolete full-scene renders. Results are tagged with the exact viewport key; stale results are discarded.
 - Only the UI thread uploads a completed matching pixel buffer to egui. No PDFium instance is created or used by the vector worker.
 - Still requires Rust CI, Windows/Debian packaging, and user testing. If responsiveness remains insufficient, next steps are viewport tile caching and separate interaction/settled render quality.
+
+
+- Interaction preview refinement: the last completed viewport texture is now reprojected using its previous page transform while the next vector frame is pending. This keeps the drawing visually moving with pan/zoom input instead of leaving the old screenshot fixed in the viewport.

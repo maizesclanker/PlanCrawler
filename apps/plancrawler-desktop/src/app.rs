@@ -356,7 +356,7 @@ fn spawn_vector_render_worker(
                         } else if let Some(index) =
                             pending.iter().position(|candidate| *candidate == key)
                         {
-                            pending.remove(index);
+                            let _ = pending.remove(index);
                             newest.push_back(key);
                         }
                     }
@@ -368,7 +368,7 @@ fn spawn_vector_render_worker(
                     let pixels = if let Some(cached) = tile_cache.get(&key).cloned() {
                         if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key)
                         {
-                            tile_lru.remove(index);
+                            let _ = tile_lru.remove(index);
                         }
                         tile_lru.push_back(key);
                         cached
@@ -2708,7 +2708,7 @@ impl PlanCrawlerApp {
         for key in &visible_tiles {
             if cache.tile_textures.contains_key(key) {
                 if let Some(index) = cache.tile_lru.iter().position(|candidate| candidate == key) {
-                    cache.tile_lru.remove(index);
+                    let _ = cache.tile_lru.remove(index);
                 }
                 cache.tile_lru.push_back(*key);
             }

@@ -1,12 +1,12 @@
 # Vector PDF renderer design
 
-_Status: vector-backed SVG page scenes are now used for the active canvas. PDF content is interpreted into an ordered display list, exported as SVG (paths and glyph outlines remain vector; embedded photographs/scans remain raster images), and rasterized only for the visible viewport at the current device-pixel scale. The old fixed 1,600-pixel full-page preview is no longer the active canvas representation. CI and manual Windows visual validation are pending for the first integration._
+_Status: vector-backed SVG page scenes are used for the active canvas. PDF content is interpreted into an ordered display list and exported as SVG; the worker rasterizes fixed-size tiles on demand for the visible page region. Paths and glyph outlines remain vector in the retained scene; embedded photographs/scans remain raster images. The old fixed 1,600-pixel full-page preview is not used by the active canvas. CI and manual Windows validation of tile seams/performance are pending._
 
 ## Objective
 
 Display the original PDF's vector information without enlarging a fixed-resolution page bitmap. PDF paths, curves, filled shapes, text glyph outlines, clipping, and image placements should be interpreted into a retained page scene. Embedded photographs and scanned sheets remain raster images because that is how they are stored in the source PDF.
 
-The display backend may rasterize the vector scene for the monitor, but it must do so from the retained vector representation at the current viewport's physical pixel dimensions. It must never stretch a 1,600-pixel preview after zooming. The current implementation uses an SVG scene as the retained representation and resvg to rasterize only the visible viewport into an egui texture. This bounds texture memory by viewport size rather than full-sheet zoom.
+The display backend rasterizes the retained vector scene for the monitor; it never stretches the old 1,600-pixel preview after zooming. The current implementation uses resvg to rasterize 512 × 512 pixel tiles (with a one-pixel gutter) for the visible page region. Tiles are retained in bounded CPU and GPU LRU caches and reused while panning or revisiting a scale bucket.
 
 ## Current implementation
 
@@ -14,7 +14,7 @@ The display backend may rasterize the vector scene for the monitor, but it must 
 2. Interpret the active page with page rotation, page resources, annotations, font resources, and embedded image resources.
 3. Reject a page when the interpreter reports incomplete content rather than silently presenting a known partial page.
 4. Export the ordered display list with zpdf-svg-export. PDF paths and glyph outlines remain SVG vector geometry. Embedded image objects are embedded as image data; shading/pattern handling follows the exporter/interpreter's documented behavior.
-5. Transfer the parsed SVG tree to a dedicated vector-render worker. The UI sends viewport transforms through a request channel; the worker coalesces rapid updates, rasterizes the latest viewport, and returns pixel buffers. Only the UI thread creates or updates egui textures.
+5. Transfer the parsed SVG tree to a dedicated vector-tile worker. The UI requests missing visible tile keys; the worker coalesces requests, prioritizes the newest visible tile set, rasterizes only uncached tiles, and maintains a 48 MiB CPU LRU. Only the UI thread creates egui textures; it retains up to 32 off-screen textures in addition to all currently visible tiles.
 6. Composite takeoff and markup overlays using the existing page-to-screen transform. The page's logical dimensions remain independent from the viewport texture dimensions.
 
 The canvas therefore displays pixels (as every desktop monitor does), but those pixels are regenerated from the vector scene at the current display resolution. The SVG is the retained page representation; the viewport texture is only a display cache.
@@ -35,21 +35,20 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 ## Performance and memory
 
-- PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every zoom event. The parsed vector tree is moved into a dedicated worker.
-- Viewport rasterization and RGBA buffer creation run off the UI thread. The UI thread only polls completed results and uploads the newest matching frame to egui.
-- Rapid pan/zoom requests are coalesced after an 80 ms quiet interval; obsolete queued transforms are discarded rather than rendered in sequence. This deliberately prioritizes input responsiveness over continuously rasterizing every intermediate wheel/pan position. Stale results are never allowed to replace a newer view.
-- resvg renders only the viewport bounds. It does not allocate a full-sheet texture at the current zoom.
-- The viewport output is bounded to 8 million pixels and 6,144 pixels per dimension.
-- The cache key includes viewport pixel dimensions, device scale, page display width, and page offset within the viewport.
-- The existing PDFium native-call mutex and runtime pin remain in place for the PDFium operations that still exist.
-- SVG interpretation/export during page load remains synchronous; viewport rasterization now runs on a dedicated worker. The worker owns the parsed vector tree and does not create or share a PDFium binding. Large-page profiling will determine whether page interpretation/export also needs a cancellable background pipeline.
+- PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every pan or zoom event. The parsed vector tree is moved to a dedicated worker.
+- The worker rasterizes fixed 512 × 512 pixel tiles plus a one-pixel antialiasing gutter. Tile keys use page-local X/Y coordinates and a 1/8-octave scale bucket; a nearby zoom value can reuse a cached tile with linear resampling.
+- Panning into an already rendered region reuses cached tiles. Only newly exposed or uncached scale-bucket tiles require vector rasterization.
+- The worker's RGBA tile cache is bounded to 48 MiB. The UI retains up to 32 off-screen GPU tile textures in addition to every tile needed for the current viewport, evicting off-screen least-recently-used textures first.
+- Tile requests are coalesced for 80 ms and reprioritized toward the newest visible region. The UI thread only uploads completed tile buffers and draws cached textures.
+- Tile rasterization does not call PDFium. The existing PDFium native-call mutex and runtime pin remain in place for import/thumbnail compatibility operations.
+- SVG interpretation/export during page load remains synchronous; profiling will determine whether page interpretation/export also needs a cancellable background pipeline.
 
 ## Next validation and work
 
 1. Run formatting, workspace tests, Clippy, Windows packaging, and Debian packaging on the exact integration commit.
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
-4. Profile page interpretation, SVG size, SVG parse, worker rasterization, and GPU texture upload on large plan sheets. If input still feels sluggish, add viewport tile caching and/or lower-resolution interaction previews while retaining full-resolution settled frames.
+4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.
 5. Build a separate snap index from the same interpreted display list. Add endpoints, line segments, cubic curves, glyph outlines, and image bounds as snap candidates while keeping snapping tolerance screen-scale-aware.
 6. Add automated fixtures for crop boxes, rotations, coordinate round trips, paths/curves, glyphs, image placements, clipping, transparency, and unsupported/partial content diagnostics.
 
@@ -62,12 +61,9 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 - The first PDFium page-object inventory and pdf_vector.rs coordinate/path foundations remain useful for future snapping work, but they are not the active page-display renderer.
 
 
-## Interaction performance tuning
+## Superseded viewport-wide tuning
 
-- The vector worker now waits for 80 ms without a newer transform before starting a viewport render. The previous completed frame continues to be reprojected during that quiet period, so continuous pan/zoom input does not trigger a full-scene raster for every intermediate position.
-- The viewport output budget is reduced from 16 MP to 8 MP, with a 6,144-pixel per-dimension ceiling. This limits pixmap, transfer-buffer, and GPU texture allocations; very high-DPI/large viewports may be rendered slightly below native device resolution.
-- While a viewport result is pending, UI polling is reduced to 25 Hz rather than forcing a 60 Hz repaint loop. User input and ordinary egui events still repaint immediately.
-- If dense pages remain expensive after this change, implement a bounded LRU tile cache keyed by page, scale bucket, and tile coordinates so small pans reuse previously rasterized vector regions instead of rerendering the full viewport.
+The earlier full-viewport worker used an 80 ms settle delay and an 8 MP output ceiling. This was superseded by the tile cache below; current memory bounds are enforced per tile and by the CPU/GPU LRU budgets.
 
 
 ## Bounded vector viewport tile cache

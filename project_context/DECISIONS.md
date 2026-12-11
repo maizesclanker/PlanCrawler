@@ -132,9 +132,8 @@ These are user-approved requirements or established architecture decisions. Chan
 ## Vector viewport resource budget (2026-12-11)
 
 - Keep the retained SVG scene and background worker; do not return to the fixed-resolution PDF bitmap.
-- During pan/zoom, coalesce requests for 80 ms and keep reprojecting the last completed texture. Render the next crisp viewport after the view settles instead of continuously rasterizing intermediate transforms.
-- Cap each viewport render at 8 million pixels and 6,144 pixels per dimension. Throttle pending-result polling to 25 Hz; input events still trigger immediate UI updates.
-- If this does not sufficiently reduce resource use on dense plans, prioritize a bounded LRU tile cache keyed by page/scale/tile position, with an explicit memory ceiling and eviction policy.
+- This viewport-wide approach was superseded by the tile cache below. The current renderer requests only missing visible tiles and prioritizes the newest visible region.
+- Current bounds are a 48 MiB worker-side RGBA LRU and up to 32 off-screen GPU tile textures in addition to all visible tiles.
 
 
 ## Vector viewport tile cache (2026-12-11)

@@ -392,7 +392,8 @@ fn spawn_vector_render_worker(
                         let pixels = Arc::new(pixmap.data().to_vec());
                         cache_bytes = cache_bytes.saturating_add(pixels.len());
                         tile_cache.insert(key, pixels.clone());
-                        if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key) {
+                        if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key)
+                        {
                             let _ = tile_lru.remove(index);
                         }
                         tile_lru.push_back(key);

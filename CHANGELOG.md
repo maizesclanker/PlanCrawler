@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added bounded vector viewport tile caching: 512 px tiles are reused while panning, scale-bucketed tiles can be reused across small zoom changes, and CPU/GPU LRU budgets bound memory use.
+
 - Moved vector PDF viewport rasterization and pixel-buffer generation to a dedicated background worker. Rapid pan/zoom transforms are coalesced, stale frames are discarded, and the last completed frame is reprojected during interaction until the crisp matching frame is ready.
 - Reduced rendering and memory pressure during navigation: the worker waits for an 80 ms quiet interval before rasterizing, the viewport output is capped at 8 MP / 6,144 px per dimension, and pending-result polling is throttled to 25 Hz.
 

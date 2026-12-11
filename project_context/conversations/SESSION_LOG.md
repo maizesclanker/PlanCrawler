@@ -220,3 +220,13 @@
 - Increased the worker quiet interval to 80 ms so continuous navigation mostly reprojects the previous completed texture and rasterizes after the view settles. Reduced the viewport budget to 8 MP / 6,144 px per dimension and throttled pending-result polling to 40 ms.
 - This preserves the vector scene, crisp settled rendering, and stable takeoff coordinate mapping. It may trade a slightly longer settle delay and modest downsampling on very large/high-DPI viewports for lower CPU/memory pressure.
 - The user has not yet tested this adjustment. If dense sheets still consume too many resources, implement bounded LRU viewport tiles with explicit memory eviction rather than lowering the page to a fixed-resolution bitmap.
+
+
+## 2026-12-11 — Implement vector viewport tile caching
+
+- User requested tile caching after reporting the background viewport renderer remained laggy and resource intensive.
+- Replaced the full viewport render request/result pipeline with fixed 512 × 512 pixel vector tiles plus a one-pixel antialiasing gutter.
+- Tile keys use page-local coordinates and a 1/8-octave quantized scale bucket. The worker owns a 48 MiB LRU of rendered RGBA tile buffers; the UI owns up to 32 GPU tile textures and evicts least-recently-used off-screen tiles first.
+- Pan requests include only visible tiles not already uploaded or in flight. Cached tiles are reused when revisiting a region; nearby zoom levels can reuse a bucket with linear resampling.
+- Kept the retained SVG tree, worker thread, 80 ms request coalescing, and logical page coordinate system unchanged. No PDFium calls were added to the worker.
+- Validation status at commit time: source changes and documentation updated; CI compilation/tests and Windows visual/performance testing are pending. In particular, verify tile seams, edge clipping, rapid pan, zoom transitions, and cache memory behavior.

@@ -68,3 +68,12 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 - The viewport output budget is reduced from 16 MP to 8 MP, with a 6,144-pixel per-dimension ceiling. This limits pixmap, transfer-buffer, and GPU texture allocations; very high-DPI/large viewports may be rendered slightly below native device resolution.
 - While a viewport result is pending, UI polling is reduced to 25 Hz rather than forcing a 60 Hz repaint loop. User input and ordinary egui events still repaint immediately.
 - If dense pages remain expensive after this change, implement a bounded LRU tile cache keyed by page, scale bucket, and tile coordinates so small pans reuse previously rasterized vector regions instead of rerendering the full viewport.
+
+
+## Bounded vector viewport tile cache
+
+- The active canvas requests fixed 512 × 512 device-pixel vector tiles (plus a one-pixel antialiasing gutter) for the visible page region. Tiles are keyed by page-local coordinates and a 1/8-octave quantized render-scale bucket.
+- Panning into an already visited region reuses cached tiles; only newly exposed tiles are rasterized. Small zoom changes can reuse a nearby scale bucket and are linearly resampled until a different bucket is selected.
+- The worker owns a 48 MiB LRU cache of RGBA tile buffers. The UI owns at most 32 GPU tile textures (roughly 34 MiB at full tile size), evicting off-screen least-recently-used textures first. Worker and UI caches are per-page and are dropped when the active page changes.
+- Tile rasterization stays off the egui thread. Requests are coalesced for 80 ms, and takeoff geometry continues to use the unchanged logical page coordinate system.
+- Tiles include a one-pixel rendering gutter to reduce antialiasing seams at tile boundaries. Verify seams, rotated/cropped PDFs, and dense hatch/line pages on Windows before considering this renderer complete.

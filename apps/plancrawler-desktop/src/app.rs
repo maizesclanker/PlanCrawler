@@ -1,7 +1,10 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
-    sync::mpsc::{self, Receiver, Sender},
+    sync::{
+        Arc,
+        mpsc::{self, Receiver, Sender},
+    },
     time::{Duration, Instant},
 };
 
@@ -286,77 +289,120 @@ enum ProjectHistory {
 
 struct TextureCache {
     key: String,
-    /// The worker owns the parsed vector scene and rasterizes viewport frames
-    /// off the UI thread. The UI only uploads completed frames to the GPU.
-    render_tx: Sender<VectorRenderRequest>,
-    render_rx: Receiver<VectorRenderResult>,
-    texture: Option<TextureHandle>,
+    /// The worker owns the parsed vector scene and a bounded LRU of rendered
+    /// vector tiles. The UI owns only the visible GPU texture subset.
+    render_tx: Sender<VectorTileRequest>,
+    render_rx: Receiver<VectorTileResult>,
+    tile_textures: HashMap<VectorTileKey, TextureHandle>,
+    tile_lru: VecDeque<VectorTileKey>,
+    requested_tiles: HashSet<VectorTileKey>,
     logical_size: [usize; 2],
-    render_size: [usize; 2],
     svg_width: f32,
-    texture_viewport_rect: Option<Rect>,
-    texture_image_rect: Option<Rect>,
-    view_key: Option<VectorViewKey>,
-    requested_view_key: Option<VectorViewKey>,
+    svg_height: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct VectorViewKey([u32; 6]);
-
-struct VectorRenderRequest {
-    view_key: VectorViewKey,
-    width: u32,
-    height: u32,
-    scale: f32,
-    translate_x: f32,
-    translate_y: f32,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct VectorTileKey {
+    scale_bucket: i16,
+    x: i32,
+    y: i32,
 }
 
-struct VectorRenderResult {
-    view_key: VectorViewKey,
-    width: usize,
-    height: usize,
-    pixels: Vec<u8>,
+struct VectorTileRequest {
+    tiles: Vec<VectorTileKey>,
 }
+
+struct VectorTileResult {
+    key: VectorTileKey,
+    pixels: Arc<Vec<u8>>,
+}
+
+const VECTOR_TILE_SIZE: u32 = 512;
+const VECTOR_TILE_GUTTER: u32 = 1;
+const VECTOR_TILE_PIXELS: u32 = VECTOR_TILE_SIZE + VECTOR_TILE_GUTTER * 2;
+const VECTOR_WORKER_CACHE_BYTES: usize = 48 * 1024 * 1024;
+const VECTOR_GPU_TILE_LIMIT: usize = 32;
 
 fn spawn_vector_render_worker(
     svg_tree: resvg::usvg::Tree,
-) -> (Sender<VectorRenderRequest>, Receiver<VectorRenderResult>) {
-    let (request_tx, request_rx) = mpsc::channel::<VectorRenderRequest>();
-    let (result_tx, result_rx) = mpsc::channel::<VectorRenderResult>();
+) -> (Sender<VectorTileRequest>, Receiver<VectorTileResult>) {
+    let (request_tx, request_rx) = mpsc::channel::<VectorTileRequest>();
+    let (result_tx, result_rx) = mpsc::channel::<VectorTileResult>();
 
     std::thread::Builder::new()
-        .name("plancrawler-vector-render".to_owned())
+        .name("plancrawler-vector-tiles".to_owned())
         .spawn(move || {
-            while let Ok(mut request) = request_rx.recv() {
-                // Wait for a short quiet interval and keep only the newest
-                // transform. Continuous pointer movement therefore does not
-                // queue a long backlog of obsolete full-scene renders.
+            let mut tile_cache: HashMap<VectorTileKey, Arc<Vec<u8>>> = HashMap::new();
+            let mut tile_lru = VecDeque::<VectorTileKey>::new();
+            let mut cache_bytes = 0usize;
+
+            while let Ok(first_request) = request_rx.recv() {
+                // Coalesce requests and deduplicate tiles across nearby pan events.
+                let mut pending = VecDeque::<VectorTileKey>::new();
+                let mut queued = HashSet::<VectorTileKey>::new();
+                for key in first_request.tiles {
+                    if queued.insert(key) {
+                        pending.push_back(key);
+                    }
+                }
                 while let Ok(newer) = request_rx.recv_timeout(Duration::from_millis(80)) {
-                    request = newer;
+                    for key in newer.tiles {
+                        if queued.insert(key) {
+                            pending.push_back(key);
+                        }
+                    }
                 }
 
-                let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(request.width, request.height)
-                else {
-                    continue;
-                };
-                let transform =
-                    resvg::tiny_skia::Transform::from_scale(request.scale, request.scale)
-                        .post_translate(request.translate_x, request.translate_y);
-                resvg::render(&svg_tree, transform, &mut pixmap.as_mut());
+                while let Some(key) = pending.pop_front() {
+                    let pixels = if let Some(cached) = tile_cache.get(&key).cloned() {
+                        if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key) {
+                            tile_lru.remove(index);
+                        }
+                        tile_lru.push_back(key);
+                        cached
+                    } else {
+                        let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(
+                            VECTOR_TILE_PIXELS,
+                            VECTOR_TILE_PIXELS,
+                        ) else {
+                            continue;
+                        };
+                        let tile_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
+                        let translate_x =
+                            -(key.x as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
+                        let translate_y =
+                            -(key.y as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
+                        let transform =
+                            resvg::tiny_skia::Transform::from_scale(tile_scale, tile_scale)
+                                .post_translate(translate_x, translate_y);
+                        resvg::render(&svg_tree, transform, &mut pixmap.as_mut());
 
-                let result = VectorRenderResult {
-                    view_key: request.view_key,
-                    width: request.width as usize,
-                    height: request.height as usize,
-                    pixels: pixmap.data().to_vec(),
-                };
-                if result_tx.send(result).is_err() {
-                    break;
+                        let pixels = Arc::new(pixmap.data().to_vec());
+                        cache_bytes = cache_bytes.saturating_add(pixels.len());
+                        tile_cache.insert(key, pixels.clone());
+                        if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key) {
+                            tile_lru.remove(index);
+                        }
+                        tile_lru.push_back(key);
+
+                        while cache_bytes > VECTOR_WORKER_CACHE_BYTES {
+                            let Some(oldest) = tile_lru.pop_front() else {
+                                break;
+                            };
+                            if let Some(removed) = tile_cache.remove(&oldest) {
+                                cache_bytes = cache_bytes.saturating_sub(removed.len());
+                            }
+                        }
+                        pixels
+                    };
+
+                    if result_tx.send(VectorTileResult { key, pixels }).is_err() {
+                        return;
+                    }
                 }
             }
         })
-        .expect("could not start PDF vector render worker");
+        .expect("could not start PDF vector tile worker");
 
     (request_tx, result_rx)
 }
@@ -2557,20 +2603,18 @@ impl PlanCrawlerApp {
                     (svg_size[0] * scale).round().max(1.0) as usize,
                     (svg_size[1] * scale).round().max(1.0) as usize,
                 ];
-                let svg_intrinsic_width = svg_tree.size().width();
+                let svg_size = svg_tree.size();
                 let (render_tx, render_rx) = spawn_vector_render_worker(svg_tree);
                 self.page_texture = Some(TextureCache {
                     key,
                     render_tx,
                     render_rx,
-                    texture: None,
+                    tile_textures: HashMap::new(),
+                    tile_lru: VecDeque::new(),
+                    requested_tiles: HashSet::new(),
                     logical_size,
-                    render_size: [0, 0],
-                    svg_width: svg_intrinsic_width,
-                    texture_viewport_rect: None,
-                    texture_image_rect: None,
-                    view_key: None,
-                    requested_view_key: None,
+                    svg_width: svg_size.width(),
+                    svg_height: svg_size.height(),
                 });
                 self.status = format!(
                     "Viewing {drawing_title}, page {}. Vector PDF scene loaded.",
@@ -2584,99 +2628,115 @@ impl PlanCrawlerApp {
         }
     }
 
-    /// Request a viewport render from the background vector worker and
-    /// upload a completed frame when it matches the current view. Rendering
-    /// and pixel conversion never block the egui input/update thread.
+    /// Ensure visible vector tiles are cached and upload completed results.
+    /// Pan requests only newly exposed tiles; existing tiles are reused.
     fn ensure_vector_view_texture(
         &mut self,
         ctx: &egui::Context,
         viewport_rect: Rect,
         image_rect: Rect,
-    ) {
+    ) -> Vec<VectorTileKey> {
         let pixels_per_point = ctx.pixels_per_point().max(0.5);
-        let mut width = (viewport_rect.width() * pixels_per_point)
-            .ceil()
-            .clamp(1.0, 6144.0) as usize;
-        let mut height = (viewport_rect.height() * pixels_per_point)
-            .ceil()
-            .clamp(1.0, 6144.0) as usize;
-        const MAX_VIEWPORT_PIXELS: usize = 8_000_000;
-        let pixel_count = width.saturating_mul(height);
-        if pixel_count > MAX_VIEWPORT_PIXELS {
-            let factor = (MAX_VIEWPORT_PIXELS as f64 / pixel_count as f64).sqrt();
-            width = ((width as f64 * factor).floor() as usize).max(1);
-            height = ((height as f64 * factor).floor() as usize).max(1);
-        }
-
         let Some(cache) = self.page_texture.as_mut() else {
-            return;
+            return Vec::new();
         };
-        let translate_x = (image_rect.min.x - viewport_rect.min.x) * pixels_per_point;
-        let translate_y = (image_rect.min.y - viewport_rect.min.y) * pixels_per_point;
-        // SVG dimensions are authored in PDF points; usvg exposes intrinsic
-        // dimensions in CSS pixels (96 dpi).
-        let scale = image_rect.width() * pixels_per_point / cache.svg_width;
-        let view_key = VectorViewKey([
-            width as u32,
-            height as u32,
-            pixels_per_point.to_bits(),
-            image_rect.width().to_bits(),
-            translate_x.to_bits(),
-            translate_y.to_bits(),
-        ]);
 
-        // Discard completed frames for old transforms. Only the newest view
-        // is ever uploaded, so a slow render cannot roll the canvas backwards.
+        // usvg dimensions are CSS pixels. Bucket at 1/8 octave so small zoom
+        // changes can reuse a nearby rasterized tile with linear resampling.
+        let scale = image_rect.width() * pixels_per_point / cache.svg_width.max(1.0);
+        let scale_bucket = (scale.log2() * 8.0).round().clamp(-24.0, 32.0) as i16;
+        let bucket_scale = 2.0_f32.powf(scale_bucket as f32 / 8.0);
+        let tile_svg_span = VECTOR_TILE_SIZE as f32 / bucket_scale;
+
+        let visible_left =
+            ((viewport_rect.min.x - image_rect.min.x) * pixels_per_point / scale).max(0.0);
+        let visible_top =
+            ((viewport_rect.min.y - image_rect.min.y) * pixels_per_point / scale).max(0.0);
+        let visible_right =
+            ((viewport_rect.max.x - image_rect.min.x) * pixels_per_point / scale)
+                .min(cache.svg_width);
+        let visible_bottom =
+            ((viewport_rect.max.y - image_rect.min.y) * pixels_per_point / scale)
+                .min(cache.svg_height);
+        if visible_right <= visible_left || visible_bottom <= visible_top {
+            return Vec::new();
+        }
+
+        let max_tile_x = ((cache.svg_width / tile_svg_span).ceil() as i32 - 1).max(0);
+        let max_tile_y = ((cache.svg_height / tile_svg_span).ceil() as i32 - 1).max(0);
+        let min_tile_x = (visible_left / tile_svg_span).floor() as i32;
+        let min_tile_y = (visible_top / tile_svg_span).floor() as i32;
+        let max_visible_x = ((visible_right - f32::EPSILON) / tile_svg_span).floor() as i32;
+        let max_visible_y = ((visible_bottom - f32::EPSILON) / tile_svg_span).floor() as i32;
+
+        let mut visible_tiles = Vec::new();
+        for y in min_tile_y.max(0)..=max_visible_y.min(max_tile_y) {
+            for x in min_tile_x.max(0)..=max_visible_x.min(max_tile_x) {
+                visible_tiles.push(VectorTileKey { scale_bucket, x, y });
+            }
+        }
+
+        // Completed off-screen tiles are retained in the CPU cache and can
+        // be uploaded again if the user pans back into that region.
         while let Ok(result) = cache.render_rx.try_recv() {
-            if cache.requested_view_key == Some(result.view_key) {
-                cache.requested_view_key = None;
-            }
-            if result.view_key == view_key {
-                let color_image = egui::ColorImage::from_rgba_premultiplied(
-                    [result.width, result.height],
-                    &result.pixels,
+            cache.requested_tiles.remove(&result.key);
+            if !cache.tile_textures.contains_key(&result.key) {
+                let image = egui::ColorImage::from_rgba_premultiplied(
+                    [VECTOR_TILE_PIXELS as usize, VECTOR_TILE_PIXELS as usize],
+                    result.pixels.as_slice(),
                 );
-                let texture_name = format!("pdf-vector-viewport-{}", cache.key);
-                if let Some(texture) = cache.texture.as_mut() {
-                    texture.set(color_image, TextureOptions::LINEAR);
-                } else {
-                    cache.texture =
-                        Some(ctx.load_texture(texture_name, color_image, TextureOptions::LINEAR));
+                let name = format!(
+                    "pdf-vector-tile-{}-{}-{}-{}",
+                    cache.key, result.key.scale_bucket, result.key.x, result.key.y
+                );
+                let texture = ctx.load_texture(name, image, TextureOptions::LINEAR);
+                cache.tile_textures.insert(result.key, texture);
+                cache.tile_lru.push_back(result.key);
+            }
+        }
+
+        // Touch visible textures before eviction so off-screen entries leave first.
+        for key in &visible_tiles {
+            if cache.tile_textures.contains_key(key) {
+                if let Some(index) = cache.tile_lru.iter().position(|candidate| candidate == key) {
+                    cache.tile_lru.remove(index);
                 }
-                cache.render_size = [result.width, result.height];
-                cache.texture_viewport_rect = Some(viewport_rect);
-                cache.texture_image_rect = Some(image_rect);
-                cache.view_key = Some(result.view_key);
+                cache.tile_lru.push_back(*key);
+            }
+        }
+        let visible_set: HashSet<VectorTileKey> = visible_tiles.iter().copied().collect();
+        while cache.tile_textures.len() > VECTOR_GPU_TILE_LIMIT {
+            let candidate = cache
+                .tile_lru
+                .iter()
+                .position(|key| !visible_set.contains(key))
+                .or_else(|| (!cache.tile_lru.is_empty()).then_some(0));
+            let Some(index) = candidate else {
+                break;
+            };
+            if let Some(key) = cache.tile_lru.remove(index) {
+                cache.tile_textures.remove(&key);
             }
         }
 
-        if cache.view_key == Some(view_key) {
-            if cache.requested_view_key.is_some() {
-                ctx.request_repaint_after(Duration::from_millis(40));
+        let missing: Vec<VectorTileKey> = visible_tiles
+            .iter()
+            .copied()
+            .filter(|key| {
+                !cache.tile_textures.contains_key(key) && !cache.requested_tiles.contains(key)
+            })
+            .collect();
+        if !missing.is_empty() {
+            if cache.render_tx.send(VectorTileRequest { tiles: missing.clone() }).is_ok() {
+                cache.requested_tiles.extend(missing);
+            } else {
+                self.status = "The PDF vector tile worker stopped unexpectedly.".to_owned();
             }
-            return;
         }
-        if cache.requested_view_key == Some(view_key) {
+        if !cache.requested_tiles.is_empty() {
             ctx.request_repaint_after(Duration::from_millis(40));
-            return;
         }
-
-        let request = VectorRenderRequest {
-            view_key,
-            width: width as u32,
-            height: height as u32,
-            scale,
-            translate_x,
-            translate_y,
-        };
-        if cache.render_tx.send(request).is_ok() {
-            cache.requested_view_key = Some(view_key);
-        } else {
-            self.status = "The PDF vector render worker stopped unexpectedly.".to_owned();
-        }
-        // Poll completed work without waiting. Repaint requests keep the
-        // interface responsive while a dense page is being rendered.
-        ctx.request_repaint_after(Duration::from_millis(40));
+        visible_tiles
     }
 
     fn show_top_bar(&mut self, ui: &mut egui::Ui) {
@@ -3821,34 +3881,38 @@ impl PlanCrawlerApp {
                 let image_rect =
                     Rect::from_center_size(viewport_rect.center() + self.view_offset, display_size);
 
-                self.ensure_vector_view_texture(&ctx, viewport_rect, image_rect);
+                let visible_tiles =
+                    self.ensure_vector_view_texture(&ctx, viewport_rect, image_rect);
                 let painter = ui.painter().with_clip_rect(viewport_rect);
                 painter.rect_filled(viewport_rect, 0.0, Color32::from_gray(45));
-                if let Some(cache) = self.page_texture.as_ref()
-                    && let Some(texture) = cache.texture.as_ref()
-                    && let Some(rendered_viewport) = cache.texture_viewport_rect
-                    && let Some(rendered_image) = cache.texture_image_rect
-                {
-                    debug_assert_eq!(
-                        cache.render_size,
-                        texture.resolution(),
-                        "cached viewport dimensions must match the uploaded PDF texture"
-                    );
-                    // Reproject the last completed viewport frame through the
-                    // current page transform while a newer frame is rendering.
-                    // This makes pan/zoom feedback visually immediate without
-                    // blocking the UI thread on vector rasterization.
-                    let preview_scale = image_rect.width() / rendered_image.width().max(1.0);
-                    let preview_rect = Rect::from_min_max(
-                        image_rect.min + (rendered_viewport.min - rendered_image.min) * preview_scale,
-                        image_rect.min + (rendered_viewport.max - rendered_image.min) * preview_scale,
-                    );
-                    painter.image(
-                        texture.id(),
-                        preview_rect,
-                        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                        Color32::WHITE,
-                    );
+                if let Some(cache) = self.page_texture.as_ref() {
+                    let display_scale = image_rect.width() / cache.svg_width.max(1.0);
+                    for key in visible_tiles {
+                        let Some(texture) = cache.tile_textures.get(&key) else {
+                            continue;
+                        };
+                        let bucket_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
+                        let tile_origin_x =
+                            key.x as f32 * VECTOR_TILE_SIZE as f32 / bucket_scale;
+                        let tile_origin_y =
+                            key.y as f32 * VECTOR_TILE_SIZE as f32 / bucket_scale;
+                        let gutter = VECTOR_TILE_GUTTER as f32 / bucket_scale;
+                        let tile_extent = VECTOR_TILE_PIXELS as f32 / bucket_scale;
+                        let tile_rect = Rect::from_min_size(
+                            image_rect.min
+                                + Vec2::new(
+                                    (tile_origin_x - gutter) * display_scale,
+                                    (tile_origin_y - gutter) * display_scale,
+                                ),
+                            Vec2::splat(tile_extent * display_scale),
+                        );
+                        painter.image(
+                            texture.id(),
+                            tile_rect,
+                            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                            Color32::WHITE,
+                        );
+                    }
                 }
 
                 let screen_to_page = |position: Pos2| {

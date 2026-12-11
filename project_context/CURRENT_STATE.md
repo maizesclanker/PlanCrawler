@@ -304,3 +304,11 @@ This mitigation is committed for CI verification; Windows runtime import regress
 
 
 - Interaction preview refinement: the last completed viewport texture is now reprojected using its previous page transform while the next vector frame is pending. This keeps the drawing visually moving with pan/zoom input instead of leaving the old screenshot fixed in the viewport.
+
+
+## Vector viewport tile caching — implementation committed 2026-12-11
+
+- Replaced full-viewport rerasterization with fixed 512 px vector tiles plus a one-pixel antialiasing gutter.
+- Tile keys combine page-local tile coordinates with a quantized scale bucket (1/8 octave). Existing tiles are reused when panning; nearby zoom levels may reuse a bucket with linear texture resampling.
+- Background worker owns a 48 MiB RGBA tile LRU. UI holds at most 32 GPU tile textures and evicts off-screen least-recently-used entries first.
+- This is source implementation; build/CI and Windows visual/performance validation are pending. Check tile seams, rapid pan, zoom transitions, and memory stability.

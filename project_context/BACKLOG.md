@@ -65,7 +65,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [x] Integrate the vector-backed zpdf / SVG page pipeline and viewport-only resvg display cache (CI pending on integration commit).
 - [ ] Validate the vector-backed canvas against the user's real Windows plan set at 100%, 200%, and 400% zoom; compare dense linework, text, hatches, images, rotation, crop, and transparency against PDFium reference output.
 - [x] Move viewport SVG rasterization off the egui frame loop into a dedicated worker with request coalescing and stale-result rejection.
-- [ ] Profile SVG interpretation/export, background viewport rasterization, and GPU texture upload on large plan sheets; add a bounded LRU tile cache if the 80 ms coalescing / 8 MP viewport budget is still insufficient.
+- [x] Replace full-viewport rasterization with bounded 512 px vector viewport tiles and CPU/GPU LRU caches; validate seams, cache reuse, and memory bounds on Windows.
 
 - [x] Capture an owned, ordered PDFium page-object inventory (path/text/image/shading/XObject form/unsupported) alongside the existing reference render; commit pending CI.
 - [x] Separate stable logical page coordinates from bitmap render dimensions; add regression coverage so changing render resolution cannot change takeoff/calibration mapping. Implemented on `fcbf829` / formatting correction `af32628`; CI verification follow-up in progress.

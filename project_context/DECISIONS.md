@@ -135,3 +135,11 @@ These are user-approved requirements or established architecture decisions. Chan
 - During pan/zoom, coalesce requests for 80 ms and keep reprojecting the last completed texture. Render the next crisp viewport after the view settles instead of continuously rasterizing intermediate transforms.
 - Cap each viewport render at 8 million pixels and 6,144 pixels per dimension. Throttle pending-result polling to 25 Hz; input events still trigger immediate UI updates.
 - If this does not sufficiently reduce resource use on dense plans, prioritize a bounded LRU tile cache keyed by page/scale/tile position, with an explicit memory ceiling and eviction policy.
+
+
+## Vector viewport tile cache (2026-12-11)
+
+- Rasterize the retained SVG scene into 512 × 512 device-pixel tiles with a one-pixel gutter, not a full viewport image.
+- Cache tiles by page-local X/Y coordinate and a quantized 1/8-octave render scale. This permits reuse during pan and modest zoom changes.
+- Bound the worker's CPU RGBA tile cache to 48 MiB and the UI's GPU texture cache to 32 tiles. Evict least-recently-used off-screen content first.
+- Keep tile rasterization on the existing page-owned worker and retain the stable logical page coordinate system for takeoff/calibration.

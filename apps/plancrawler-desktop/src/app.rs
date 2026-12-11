@@ -2651,6 +2651,9 @@ impl PlanCrawlerApp {
         }
 
         if cache.view_key == Some(view_key) {
+            if cache.requested_view_key.is_some() {
+                ctx.request_repaint_after(Duration::from_millis(16));
+            }
             return;
         }
         if cache.requested_view_key == Some(view_key) {

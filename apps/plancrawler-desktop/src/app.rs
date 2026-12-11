@@ -5063,9 +5063,8 @@ fn render_pdf_page_svg(
         &interpreted.images,
         &zpdf_svg_export::SvgOptions::default(),
     );
-    let svg_tree =
-        resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
-            .map_err(|error| format!("could not parse exported vector page: {error}"))?;
+    let svg_tree = resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
+        .map_err(|error| format!("could not parse exported vector page: {error}"))?;
     Ok(([page_width, page_height], svg_tree))
 }
 

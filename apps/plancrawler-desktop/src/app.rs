@@ -366,16 +366,16 @@ fn spawn_vector_render_worker(
 
                 while let Some(key) = pending.pop_front() {
                     let pixels = if let Some(cached) = tile_cache.get(&key).cloned() {
-                        if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key) {
+                        if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key)
+                        {
                             tile_lru.remove(index);
                         }
                         tile_lru.push_back(key);
                         cached
                     } else {
-                        let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(
-                            VECTOR_TILE_PIXELS,
-                            VECTOR_TILE_PIXELS,
-                        ) else {
+                        let Some(mut pixmap) =
+                            resvg::tiny_skia::Pixmap::new(VECTOR_TILE_PIXELS, VECTOR_TILE_PIXELS)
+                        else {
                             continue;
                         };
                         let tile_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
@@ -2663,12 +2663,10 @@ impl PlanCrawlerApp {
             ((viewport_rect.min.x - image_rect.min.x) * pixels_per_point / scale).max(0.0);
         let visible_top =
             ((viewport_rect.min.y - image_rect.min.y) * pixels_per_point / scale).max(0.0);
-        let visible_right =
-            ((viewport_rect.max.x - image_rect.min.x) * pixels_per_point / scale)
-                .min(cache.svg_width);
-        let visible_bottom =
-            ((viewport_rect.max.y - image_rect.min.y) * pixels_per_point / scale)
-                .min(cache.svg_height);
+        let visible_right = ((viewport_rect.max.x - image_rect.min.x) * pixels_per_point / scale)
+            .min(cache.svg_width);
+        let visible_bottom = ((viewport_rect.max.y - image_rect.min.y) * pixels_per_point / scale)
+            .min(cache.svg_height);
         if visible_right <= visible_left || visible_bottom <= visible_top {
             return Vec::new();
         }
@@ -2740,7 +2738,13 @@ impl PlanCrawlerApp {
             })
             .collect();
         if !missing.is_empty() {
-            if cache.render_tx.send(VectorTileRequest { tiles: missing.clone() }).is_ok() {
+            if cache
+                .render_tx
+                .send(VectorTileRequest {
+                    tiles: missing.clone(),
+                })
+                .is_ok()
+            {
                 cache.requested_tiles.extend(missing);
             } else {
                 self.status = "The PDF vector tile worker stopped unexpectedly.".to_owned();

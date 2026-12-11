@@ -393,7 +393,7 @@ fn spawn_vector_render_worker(
                         cache_bytes = cache_bytes.saturating_add(pixels.len());
                         tile_cache.insert(key, pixels.clone());
                         if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key) {
-                            tile_lru.remove(index);
+                            let _ = tile_lru.remove(index);
                         }
                         tile_lru.push_back(key);
 

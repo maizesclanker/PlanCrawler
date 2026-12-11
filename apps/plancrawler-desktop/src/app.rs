@@ -296,6 +296,7 @@ struct TextureCache {
     tile_textures: HashMap<VectorTileKey, TextureHandle>,
     tile_lru: VecDeque<VectorTileKey>,
     requested_tiles: HashSet<VectorTileKey>,
+    last_visible_tiles: Vec<VectorTileKey>,
     logical_size: [usize; 2],
     svg_width: f32,
     svg_height: f32,
@@ -2623,6 +2624,7 @@ impl PlanCrawlerApp {
                     tile_textures: HashMap::new(),
                     tile_lru: VecDeque::new(),
                     requested_tiles: HashSet::new(),
+                    last_visible_tiles: Vec::new(),
                     logical_size,
                     svg_width: svg_size.width(),
                     svg_height: svg_size.height(),
@@ -2730,24 +2732,28 @@ impl PlanCrawlerApp {
             }
         }
 
-        let missing: Vec<VectorTileKey> = visible_tiles
-            .iter()
-            .copied()
-            .filter(|key| {
-                !cache.tile_textures.contains_key(key) && !cache.requested_tiles.contains(key)
-            })
-            .collect();
-        if !missing.is_empty() {
-            if cache
-                .render_tx
-                .send(VectorTileRequest {
-                    tiles: missing.clone(),
-                })
-                .is_ok()
-            {
-                cache.requested_tiles.extend(missing);
-            } else {
-                self.status = "The PDF vector tile worker stopped unexpectedly.".to_owned();
+        // Re-send the visible tile set only when the viewport crosses a tile
+        // boundary or changes scale bucket. This lets the worker prioritize
+        // the newest visible region without flooding its 80 ms coalescing queue.
+        if cache.last_visible_tiles != visible_tiles {
+            cache.last_visible_tiles = visible_tiles.clone();
+            let missing: Vec<VectorTileKey> = visible_tiles
+                .iter()
+                .copied()
+                .filter(|key| !cache.tile_textures.contains_key(key))
+                .collect();
+            if !missing.is_empty() {
+                if cache
+                    .render_tx
+                    .send(VectorTileRequest {
+                        tiles: missing.clone(),
+                    })
+                    .is_ok()
+                {
+                    cache.requested_tiles.extend(missing);
+                } else {
+                    self.status = "The PDF vector tile worker stopped unexpectedly.".to_owned();
+                }
             }
         }
         if !cache.requested_tiles.is_empty() {

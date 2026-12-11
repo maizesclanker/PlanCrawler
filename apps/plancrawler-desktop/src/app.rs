@@ -336,13 +336,13 @@ fn spawn_vector_render_worker(
                     request = newer;
                 }
 
-                let Some(mut pixmap) =
-                    resvg::tiny_skia::Pixmap::new(request.width, request.height)
+                let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(request.width, request.height)
                 else {
                     continue;
                 };
-                let transform = resvg::tiny_skia::Transform::from_scale(request.scale, request.scale)
-                    .post_translate(request.translate_x, request.translate_y);
+                let transform =
+                    resvg::tiny_skia::Transform::from_scale(request.scale, request.scale)
+                        .post_translate(request.translate_x, request.translate_y);
                 resvg::render(&svg_tree, transform, &mut pixmap.as_mut());
 
                 let result = VectorRenderResult {

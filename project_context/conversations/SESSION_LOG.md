@@ -173,3 +173,12 @@
 - Reviewed `desired_pdf_render_width` and `maybe_request_page_texture_resolution` in `apps/plancrawler-desktop/src/app.rs`. Zoom causes a larger full-page PDFium bitmap to be rendered, converted to RGBA, and uploaded as an egui texture. The previous 32-million-pixel cap allowed about 128 MiB per RGBA-sized buffer, before counting the PDFium bitmap and GPU copy.
 - Reduced the full-page zoom render budget to 8 million pixels (~32 MiB per RGBA buffer), retained the 8,192-pixel dimension ceiling, and removed the minimum-width fallback that could exceed the computed safe budget for unusual page aspect ratios. Adjusted the unit test to check the final pixel bound.
 - The prior runtime-alignment commit `5d411d3d15bc93baf251246ec08debd2de8a9eed` passed Windows build, Debian build, and Rust CI. The zoom-memory change still needs its own CI run and user Windows test. Do not claim resolution until zoom is stable in the user's environment.
+
+
+## 2026-12-11 — Disable PDFium rendering during zoom after repeated crashes
+
+- User reports the program still crashes on both zoom in and zoom out after the prior 8-million-pixel cap. The cap therefore did not resolve the issue.
+- Inspected the exact `main` implementation. Contrary to an earlier changelog/status claim, `maybe_request_page_texture_resolution()` synchronously invokes `render_pdf_page_at_size()` directly from the egui canvas frame after a debounce. This means every sufficiently large zoom bucket can reopen the PDF, render a full-page PDFium bitmap, convert it to RGBA, and upload a new texture on the UI thread.
+- Removed the entire zoom-resolution request method, width-bucket calculation, debounce helper, zoom render cache fields, and associated unit tests. Zoom now only changes the existing page-to-screen transform and scales the current 1,600-pixel page texture. No PDFium operation occurs in response to zoom in/out.
+- This is a deliberate stability fallback. It can make fine PDF details softer at high magnification. It is not yet confirmed fixed in the user's Windows runtime; CI and manual testing are required.
+- Future fix: implement a single-owner PDFium command service for import, thumbnails, initial render, and visible-area tile renders. Do not initialize a second Pdfium binding or run native PDFium work inside the UI frame.

@@ -109,3 +109,11 @@ These are user-approved requirements or established architecture decisions. Chan
 - Keep high-resolution full-page PDF zoom renders at or below 8 million output pixels (approximately 32 MiB per RGBA buffer). PDFium's bitmap, converted image, egui upload buffer, and GPU texture can overlap in memory; a 32 MP ceiling can multiply into several hundred MiB for one zoom upgrade.
 - Do not force the calculated safe width back up to the base render width if that would violate the height or pixel ceiling. The initial display render may use its existing base dimensions, but zoom upgrades must honor the computed safe bound.
 - If zoom still crashes with the lower memory ceiling, use the stage log to determine whether it fails in PDFium rendering, bitmap conversion, or texture upload before making further architectural changes.
+
+
+## Zoom crash mitigation decision (2026-12-11)
+
+- Stability takes priority over high-zoom sharpness. Zoom and pan must remain presentation-only and must not invoke PDFium from the egui frame.
+- Keep the active PDF page at its initial 1,600-pixel texture while zooming. Accept temporary interpolation blur rather than risk repeatable native crashes.
+- Do not create multiple independent `Pdfium` bindings in the process. Future high-resolution rendering must be implemented as a single-owner command service and should use bounded visible-area tiles to cap transient memory.
+- Re-enable enhanced zoom rendering only after Rust CI, both platform packages, and repeated Windows zoom-in/zoom-out tests pass.

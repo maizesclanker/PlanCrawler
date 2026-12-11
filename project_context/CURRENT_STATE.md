@@ -262,3 +262,12 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - User reports that the PDF now loads but PlanCrawler crashes when zooming in. Source inspection shows zoom upgrades render a larger full-page bitmap, convert it to RGBA, then upload a separate egui texture. Although the code capped output at 32 million pixels, that can mean ~128 MiB for each RGBA-sized allocation before accounting for PDFium/GPU buffers.
 - Reduced the full-page zoom render ceiling to 8 million pixels (~32 MiB per RGBA buffer) and corrected the safe-width calculation so unusual page aspect ratios cannot force the output above the pixel budget. Updated the zoom-resolution test to assert the actual pixel bound rather than requiring power-of-two output after safety clamping.
 - The previous PDFium 8125 alignment commit has successful Windows build, Debian build, and Rust CI workflows (commit `5d411d3d15bc93baf251246ec08debd2de8a9eed`). The new memory-bound change requires its own CI and Windows zoom test; it is not yet confirmed fixed.
+
+
+## 2026-12-11 — Zoom crash mitigation supersedes earlier zoom-render notes
+
+- User reports that both zoom in and zoom out continue to crash after the 8 MP full-page render cap. That cap did not resolve the runtime failure.
+- Inspection of the exact `main` source at `4535248b1362dc590b816dafec1a31f996c12fb0` found that `maybe_request_page_texture_resolution()` calls `render_pdf_page_at_size()` directly from the egui canvas frame after a 180 ms debounce. The current implementation is synchronous on the UI thread; it is not a background worker. This was the concrete unsafe path.
+- Removed the zoom-triggered PDFium render path, its resolution-bucket/debounce state and tests. Zoom now only scales the already-loaded 1,600-pixel preview texture; it does not open the PDF, call PDFium, allocate a larger bitmap, or replace the texture.
+- Expected tradeoff: zoom is stable from the code-path perspective, but fine details can soften at high magnification. This is a mitigation pending CI and the user's Windows test, not a claim that the user's runtime crash is confirmed resolved.
+- Next renderer architecture: one long-lived PDFium owner for all import/thumbnail/initial/tile render commands; bounded visible-area tile rendering; no separate PDFium binding per worker; no PDFium calls from the UI frame. Preserve `logical_size` for all takeoff geometry and calibration.

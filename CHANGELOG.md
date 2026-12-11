@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Moved zoom-triggered PDFium renders to a debounced background worker, kept the previous texture visible during rendering, and moved RGBA conversion off the UI thread. Removed diagnostic page-object scanning from initial PDF display and serialized PDFium native calls with an app-owned mutex.
+- Removed diagnostic page-object scanning from initial PDF display and serialized PDFium native calls with an app-owned mutex. Zoom-triggered rendering is currently disabled after repeatable crashes; zoom scales the cached page texture.
 
 - Added zoom-aware PDFium re-rendering from the original PDF with bounded resolution buckets, a page-texture memory ceiling, and stable logical coordinates.
 
@@ -105,3 +105,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0), 
 
 - Reduced the maximum full-page PDF zoom render to 8 million pixels to lower peak memory use during PDFium bitmap rendering and egui texture upload.
 - Kept zoom render dimensions within both pixel and maximum-dimension bounds, including unusually tall PDF pages.
+
+
+- Disabled zoom-triggered PDFium rendering after repeated Windows zoom-in/zoom-out crashes. Zoom now scales the already-loaded 1,600-pixel preview without reopening or rerendering the PDF; high-zoom sharpness is temporarily reduced pending a single-owner tiled renderer.

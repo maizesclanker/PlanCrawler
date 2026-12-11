@@ -52,3 +52,5 @@ For each future PlanCrawler conversation:
 - 2026-12-10 — PDFium import failure localized to document destruction; Cargo dependency and Windows/Debian runtime pinned consistently to PDFium 8125. See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `DECISIONS.md`.
 
 - 2026-12-10 — PDF imports successfully after PDFium runtime alignment; new crash occurs during zoom. Full-page zoom pixel budget reduced from 32 MP to 8 MP. See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `DECISIONS.md`.
+
+- 2026-12-11 — Repeated Windows zoom crashes: removed synchronous zoom-triggered PDFium re-rendering and reverted to GPU scaling of the initial 1,600-pixel page texture. See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, `DECISIONS.md`, and `PDF_RENDERER_DESIGN.md`.

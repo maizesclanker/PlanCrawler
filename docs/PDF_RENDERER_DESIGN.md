@@ -1,18 +1,18 @@
 # Vector PDF renderer design
 
-_Status: original-PDF PDFium rendering is implemented with bounded zoom buckets, background high-resolution rendering, and stable logical/render coordinates. Viewport tiles and snap-geometry extraction remain in progress; performance work is under CI verification._
+_Status: stable fixed-resolution PDFium page rendering is active. Zoom-triggered PDFium re-rendering has been disabled as a crash mitigation; zoom currently scales the cached 1,600-pixel preview. A single-owner asynchronous/tiled renderer is future work. Vector snap-geometry extraction remains in progress._
 
 ## Objective
 
 Keep the original PDF as the authoritative drawing and let PDFium interpret and render it. Do not rebuild the PDF's appearance by manually painting every path, glyph, image, hatch, mask, and transparency effect in egui. PDFium already understands those PDF constructs; PlanCrawler should request fresh renders from the original source at the resolution needed by the current view.
 
-The display output is still a bitmap texture in GPU memory, as it is in ordinary PDF viewers, but it is generated directly from the original PDF content at the current zoom—not enlarged from a fixed 1,600-pixel preview. Vector lines and text are therefore re-rasterized at display resolution as the user zooms. Embedded photographs and scanned sheets remain raster content, exactly as stored in the PDF.
+The display output is a bitmap texture in GPU memory. PDFium renders the original PDF into a fixed 1,600-pixel-wide preview; zoom currently scales that cached preview rather than invoking PDFium again. This is a deliberate stability fallback after zoom-triggered native rendering crashed on Windows. Fine vector linework and text may therefore soften at high magnification. Embedded photographs and scanned sheets remain raster content, exactly as stored in the PDF.
 
 Keep page-object extraction as a separate pipeline for cursor snapping and geometry analysis. This avoids reimplementing PDF rendering semantics and the difficult fidelity work around font substitution, clipping, transparency groups, masks, and nested forms.
 
 ## Coordinate-space compatibility
 
-Takeoff geometry and calibration use a stable logical page coordinate extent, not the bitmap's pixel dimensions. `TextureCache` now keeps `logical_size` separate from `render_size`; the initial values intentionally match the legacy PDFium render dimensions so existing `.plan` coordinates and calibration remain unchanged. Future high-resolution renders must be stretched over the same logical page rectangle and must never feed their pixel dimensions into calibration, pointer mapping, or overlay geometry. A regression test covers the expected mapping invariance when the render bitmap resolution changes.
+Takeoff geometry and calibration use a stable logical page coordinate extent, not the bitmap's pixel dimensions. `TextureCache` now keeps `logical_size` separate from `render_size`; the initial values intentionally match the legacy PDFium render dimensions so existing `.plan` coordinates and calibration remain unchanged. Any future high-resolution renders must be stretched over the same logical page rectangle and must never feed their pixel dimensions into calibration, pointer mapping, or overlay geometry. A regression test covers the expected mapping invariance when the render bitmap resolution changes.
 
 ## Coordinate-space compatibility
 
@@ -94,11 +94,11 @@ The desktop renderer now captures an owned inventory of PDFium page-object categ
 This stage is diagnostic and establishes the extraction boundary only. PDFium remains responsible for rendering the complete original page, including shading, XObject forms, and other complex objects. The inventory flags these object categories because they may need dedicated handling or coverage diagnostics in the later snap index. Path and text objects are inventoried but are not yet converted into snap candidates.
 
 
-## Zoom-aware source rendering (2026-12-09)
+## Zoom-aware source rendering (2026-12-09; currently disabled)
 
-The first zoom-aware rendering pass is integrated into the desktop canvas. After the canvas viewport is known, the app computes the needed physical-pixel width and re-renders the original PDF through PDFium when a larger texture is needed. Resolution is bucketed to avoid rerendering continuously during zoom gestures. The 1,600-pixel baseline remains in place; larger textures are limited to 8,192 pixels per dimension and approximately 32 million pixels. The prior texture remains visible if a larger render fails. Takeoff geometry, calibration, pointer mapping, and overlays continue using the unchanged logical page coordinate extent.
+An experimental implementation re-rendered the original PDF at larger resolution buckets as the user zoomed. It was removed from the active canvas after the user reported repeatable crashes during zoom in and zoom out. The active implementation now performs no PDFium calls in response to zoom events: it keeps the initial 1,600-pixel page texture and lets the GPU scale that texture. This prioritizes stability over high-zoom sharpness until a safer renderer is implemented.
 
-This is whole-page, synchronous rendering with one active page texture. Viewport tiles and asynchronous rendering are not implemented yet. Vector page-object extraction remains separate and is reserved for snapping, not display painting.
+Viewport tiles and asynchronous rendering are not implemented in the active code. Vector page-object extraction remains separate and is reserved for snapping, not display painting.
 
 
 ## Verified viewport tile API
@@ -108,7 +108,7 @@ The pinned `pdfium-render 0.9.6` includes `PdfRenderConfig::set_origin()`, `PdfB
 
 ## Rendering responsiveness and PDFium call ownership
 
-High-resolution zoom renders must never run synchronously in the egui frame. The desktop app now sends render requests to one persistent background worker, waits 180 ms after the requested resolution bucket settles, and keeps the current texture visible while PDFium renders the replacement. The worker converts the completed image to RGBA off the UI thread; the UI thread only creates/uploads the resulting egui texture. Requests are serialized through a single worker and tagged with drawing/page identity plus resolution bucket, so stale results are discarded after page changes. The worker requests a repaint when its result is ready.
+The previous background-render worker was removed because it initialized a second independent PDFium binding. The subsequent synchronous fallback still allowed zoom events to invoke PDFium on the UI thread and is now disabled as well. No PDFium rendering is initiated by zoom input.
 
 The initial 1,600-pixel page render remains synchronous for now. The page-object inventory scan was removed from this display-critical path because it was diagnostic only; page-object extraction belongs in a separate background snap-index pipeline. Thumbnail rendering remains cached. A process-wide mutex serializes all PDFium API use across the UI and worker threads, including binding initialization, document/page operations, rendering, and teardown. `pdfium-render` is built without its optional `thread_safe` feature; its `Pdfium` instances are created and used on their owning threads, and the app's explicit mutex guards native calls. Do not run concurrent PDFium calls or create parallel rendering workers inside this process.
 
@@ -123,3 +123,8 @@ The first background-render implementation created a second independent PDFium b
 ## High-resolution zoom memory ceiling (2026-12-10)
 
 High-resolution full-page zoom upgrades are capped at 8 million output pixels (about 32 MiB for one RGBA buffer), in addition to the 8,192-pixel maximum dimension. This is intentionally conservative because PDFium's bitmap, decoded RGBA image, egui upload buffer, and GPU texture may coexist during an upgrade. The previous 32-million-pixel ceiling could require roughly 128 MiB per full RGBA copy and substantially more while converting/uploading, which can exhaust memory on Windows for complex plan sets. The zoom renderer now respects the calculated safe width even when it is below the normal base-width target, rather than forcing a minimum that could violate the pixel ceiling. The current page texture remains visible if a higher-resolution render fails.
+
+
+## Zoom crash mitigation (2026-12-11)
+
+Zoom-in and zoom-out no longer trigger a PDFium render, bitmap conversion, or texture replacement. The canvas retains the initial PDFium page texture and applies zoom only through the existing page-to-screen transform. This removes native PDFium work from the zoom interaction path. The tradeoff is reduced sharpness when magnifying beyond the initial preview resolution. Do not restore zoom-triggered full-page rendering or create a second Pdfium binding. Future high-resolution support must route all PDFium commands through one long-lived owner and should prefer bounded visible-area tiles; require Windows zoom-in/out testing before enabling it.

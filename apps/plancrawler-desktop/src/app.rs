@@ -2716,13 +2716,15 @@ impl PlanCrawlerApp {
             }
         }
         let visible_set: HashSet<VectorTileKey> = visible_tiles.iter().copied().collect();
-        while cache.tile_textures.len() > VECTOR_GPU_TILE_LIMIT {
-            let candidate = cache
+        // Keep every tile needed for the current viewport, even on 4K
+        // displays; the 32-tile budget applies to retained off-screen tiles.
+        let gpu_tile_limit = VECTOR_GPU_TILE_LIMIT.max(visible_set.len());
+        while cache.tile_textures.len() > gpu_tile_limit {
+            let Some(index) = cache
                 .tile_lru
                 .iter()
                 .position(|key| !visible_set.contains(key))
-                .or_else(|| (!cache.tile_lru.is_empty()).then_some(0));
-            let Some(index) = candidate else {
+            else {
                 break;
             };
             if let Some(key) = cache.tile_lru.remove(index) {

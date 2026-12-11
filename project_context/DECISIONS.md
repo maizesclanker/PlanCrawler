@@ -141,5 +141,5 @@ These are user-approved requirements or established architecture decisions. Chan
 
 - Rasterize the retained SVG scene into 512 × 512 device-pixel tiles with a one-pixel gutter, not a full viewport image.
 - Cache tiles by page-local X/Y coordinate and a quantized 1/8-octave render scale. This permits reuse during pan and modest zoom changes.
-- Bound the worker's CPU RGBA tile cache to 48 MiB and the UI's GPU texture cache to 32 tiles. Evict least-recently-used off-screen content first.
+- Bound the worker's CPU RGBA tile cache to 48 MiB. Retain up to 32 off-screen GPU textures in addition to all tiles needed for the current viewport; evict least-recently-used off-screen content first.
 - Keep tile rasterization on the existing page-owned worker and retain the stable logical page coordinate system for takeoff/calibration.

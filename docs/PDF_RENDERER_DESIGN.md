@@ -74,6 +74,6 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 - The active canvas requests fixed 512 × 512 device-pixel vector tiles (plus a one-pixel antialiasing gutter) for the visible page region. Tiles are keyed by page-local coordinates and a 1/8-octave quantized render-scale bucket.
 - Panning into an already visited region reuses cached tiles; only newly exposed tiles are rasterized. Small zoom changes can reuse a nearby scale bucket and are linearly resampled until a different bucket is selected.
-- The worker owns a 48 MiB LRU cache of RGBA tile buffers. The UI owns at most 32 GPU tile textures (roughly 34 MiB at full tile size), evicting off-screen least-recently-used textures first. Worker and UI caches are per-page and are dropped when the active page changes.
+- The worker owns a 48 MiB LRU cache of RGBA tile buffers. The UI retains up to 32 off-screen GPU tile textures (roughly 34 MiB at full tile size), in addition to every tile currently visible in the viewport; off-screen least-recently-used textures are evicted first. Worker and UI caches are per-page and are dropped when the active page changes.
 - Tile rasterization stays off the egui thread. Requests are coalesced for 80 ms, and takeoff geometry continues to use the unchanged logical page coordinate system.
 - Tiles include a one-pixel rendering gutter to reduce antialiasing seams at tile boundaries. Verify seams, rotated/cropped PDFs, and dense hatch/line pages on Windows before considering this renderer complete.

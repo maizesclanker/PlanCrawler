@@ -310,5 +310,5 @@ This mitigation is committed for CI verification; Windows runtime import regress
 
 - Replaced full-viewport rerasterization with fixed 512 px vector tiles plus a one-pixel antialiasing gutter.
 - Tile keys combine page-local tile coordinates with a quantized scale bucket (1/8 octave). Existing tiles are reused when panning; nearby zoom levels may reuse a bucket with linear texture resampling.
-- Background worker owns a 48 MiB RGBA tile LRU. UI holds at most 32 GPU tile textures and evicts off-screen least-recently-used entries first.
+- Background worker owns a 48 MiB RGBA tile LRU. UI retains up to 32 off-screen GPU tile textures in addition to all currently visible tiles, evicting off-screen least-recently-used entries first.
 - This is source implementation; build/CI and Windows visual/performance validation are pending. Check tile seams, rapid pan, zoom transitions, and memory stability.

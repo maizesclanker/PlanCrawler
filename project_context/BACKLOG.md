@@ -66,7 +66,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Validate the vector-backed canvas against the user's real Windows plan set at 100%, 200%, and 400% zoom; compare dense linework, text, hatches, images, rotation, crop, and transparency against PDFium reference output.
 - [x] Move viewport SVG rasterization off the egui frame loop into a dedicated worker with request coalescing and stale-result rejection.
 - [x] Replace full-viewport rasterization with bounded 512 px vector viewport tiles and CPU/GPU LRU caches.
-- [ ] Validate tile seams, cache reuse, edge clipping, and memory bounds on Windows, including 4K viewport coverage.
+- [ ] Validate tile seams, cache reuse, edge clipping, and memory bounds on Windows, including 4K viewport coverage. CI/package builds passed on `1952c9362020096007860eaeb03bc284777c61c9`; manual runtime validation is still pending.
 
 - [x] Capture an owned, ordered PDFium page-object inventory (path/text/image/shading/XObject form/unsupported) alongside the existing reference render; commit pending CI.
 - [x] Separate stable logical page coordinates from bitmap render dimensions; add regression coverage so changing render resolution cannot change takeoff/calibration mapping. Implemented on `fcbf829` / formatting correction `af32628`; CI verification follow-up in progress.

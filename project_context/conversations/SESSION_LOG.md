@@ -230,3 +230,13 @@
 - Pan requests include only visible tiles not already uploaded or in flight. Cached tiles are reused when revisiting a region; nearby zoom levels can reuse a bucket with linear resampling.
 - Kept the retained SVG tree, worker thread, 80 ms request coalescing, and logical page coordinate system unchanged. No PDFium calls were added to the worker.
 - Validation status at commit time: source changes and documentation updated; CI compilation/tests and Windows visual/performance testing are pending. In particular, verify tile seams, edge clipping, rapid pan, zoom transitions, and cache memory behavior.
+
+
+## 2026-12-11 — Vector tile cache CI verification and final tuning
+
+- Final source commit: `1952c9362020096007860eaeb03bc284777c61c9` on `main`.
+- Rust CI passed formatting, all workspace tests, and Clippy: run [48898494567](https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567).
+- Windows x64 build/package passed: run [48898494462](https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462), artifact `PlanCrawler-Windows-x64-v0.1.0`.
+- Debian 13 build/package passed: run [48898494507](https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507).
+- Final cache tuning: worker-side RGBA LRU reduced to 32 MiB; GPU cache retains up to 12 off-screen tiles plus all tiles currently visible. New viewport tile requests are reprioritized ahead of stale off-screen work even while a batch is rendering.
+- The Windows artifact is ready for manual testing. User validation is still required for dense-sheet pan/zoom responsiveness, CPU/RAM usage, tile seams, and page-edge clipping; automated build success does not establish runtime performance.

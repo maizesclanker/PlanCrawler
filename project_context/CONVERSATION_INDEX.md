@@ -63,4 +63,7 @@ For each future PlanCrawler conversation:
 - 2026-12-11 — Vector renderer resource tuning: 80 ms navigation coalescing, 8 MP viewport budget, 6,144 px dimension ceiling, and 25 Hz pending-result polling. See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `PDF_RENDERER_DESIGN.md`.
 
 
-- 2026-12-11 — Replaced full-viewport vector rendering with bounded vector tile caching (512 px tiles, scale buckets, 48 MiB CPU LRU, 32 GPU textures). See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `PDF_RENDERER_DESIGN.md`.
+- 2026-12-11 — Replaced full-viewport vector rendering with bounded vector tile caching (512 px tiles, scale buckets, 32 MiB CPU LRU, 12 off-screen GPU textures). See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `PDF_RENDERER_DESIGN.md`.
+
+
+- 2026-12-11 — Vector viewport tile cache implementation verified: Rust formatting/tests/Clippy, Windows x64 package, and Debian 13 package all passed on source commit `1952c9362020096007860eaeb03bc284777c61c9`. Manual Windows performance and visual checks remain open.

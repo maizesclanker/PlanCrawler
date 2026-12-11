@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: vector-backed SVG page scenes are used for the active canvas. PDF content is interpreted into an ordered display list and exported as SVG; the worker rasterizes fixed-size tiles on demand for the visible page region. Paths and glyph outlines remain vector in the retained scene; embedded photographs/scans remain raster images. The old fixed 1,600-pixel full-page preview is not used by the active canvas. CI and manual Windows validation of tile seams/performance are pending._
+_Status: vector-backed SVG page scenes and on-demand tile rendering are active. Rust CI, Windows x64 packaging, and Debian 13 packaging passed on source commit `1952c9362020096007860eaeb03bc284777c61c9`. Manual Windows validation of tile seams, cache reuse, and pan/zoom performance remains pending._
 
 ## Objective
 

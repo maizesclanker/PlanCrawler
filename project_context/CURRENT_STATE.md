@@ -7,18 +7,21 @@
 - Worker CPU RGBA cache is capped at 48 MiB. UI retains up to 12 off-screen GPU textures in addition to all visible tiles.
 - The implementation is committed on `main`; exact CI verification and Windows visual/performance validation are pending. The previous 8 MP full-viewport limit no longer describes the active renderer.
 
-_Last verified: 2026-12-09 — source commit 34547256224ec5617ed2a22f6bdba52dfcc41a10 passes Rust formatting, 71 workspace tests, Clippy, Debian 13 packaging, and Windows x64 packaging. Manual Windows PDF import testing remains outstanding; the user's crash is not yet confirmed fixed.
+_Last verified: 2026-12-11 — source commit 1952c9362020096007860eaeb03bc284777c61c9 passes Rust formatting, workspace tests, Clippy, Windows x64 packaging, and Debian 13 packaging. Manual Windows validation of the vector tile cache remains outstanding.
 
 ## Repository
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified application source: `7a76f51bdf0dd92ccaf37d25da029bf2de39eea4` (`Format background PDF rendering changes`).
-- Current implementation and documentation are on `main`; Rust CI, Debian 13, and Windows x64 workflows all pass.
+- Latest verified application source: `1952c9362020096007860eaeb03bc284777c61c9` (`Fix remaining vector tile formatting`).
+- Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
+- Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
+- Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.
+- Manual Windows validation of tile seams, panning reuse, zoom transitions, and resource usage remains outstanding.
 - Workspace version: `0.1.0`
 - License: MIT.
 - Rust workspace edition: 2024; declared minimum Rust: 1.95.
-- User's known working environment: Debian 13 x86_64. User has reported that the Debian build works.
+- User's recent manual test environment: Windows x64. Debian 13 manual testing is not currently available to the user. User has reported that the Debian build works.
 
 ## PDF renderer progress (2026-12-09)
 

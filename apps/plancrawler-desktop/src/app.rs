@@ -288,7 +288,6 @@ struct TextureCache {
     /// SVG page scene remains vector-backed for the lifetime of this cache.
     /// Only the visible viewport is rasterized, at the current physical pixel
     /// scale, so zoom never enlarges a fixed-resolution page bitmap.
-    svg_size: [f64; 2],
     svg_tree: resvg::usvg::Tree,
     texture: Option<TextureHandle>,
     logical_size: [usize; 2],
@@ -2497,7 +2496,6 @@ impl PlanCrawlerApp {
                 ];
                 self.page_texture = Some(TextureCache {
                     key,
-                    svg_size,
                     svg_tree,
                     texture: None,
                     logical_size,

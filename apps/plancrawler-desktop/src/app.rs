@@ -2490,8 +2490,7 @@ impl PlanCrawlerApp {
                 // Preserve the legacy logical page extent used by .plan
                 // measurements and calibration. SVG page coordinates are
                 // mapped into this stable aspect-ratio-equivalent extent.
-                let scale = (BASE_PDF_RENDER_WIDTH as f64 / svg_size[0])
-                    .min(2200.0 / svg_size[1]);
+                let scale = (BASE_PDF_RENDER_WIDTH as f64 / svg_size[0]).min(2200.0 / svg_size[1]);
                 let logical_size = [
                     (svg_size[0] * scale).round().max(1.0) as usize,
                     (svg_size[1] * scale).round().max(1.0) as usize,
@@ -2561,10 +2560,9 @@ impl PlanCrawlerApp {
 
         let svg = cache.svg.clone();
         let texture_name = format!("pdf-vector-viewport-{}", cache.key);
-        let Ok(tree) = resvg::usvg::Tree::from_data(
-            svg.as_bytes(),
-            &resvg::usvg::Options::default(),
-        ) else {
+        let Ok(tree) =
+            resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())
+        else {
             self.status = "Could not parse the vector PDF scene for display.".to_owned();
             return;
         };
@@ -2582,21 +2580,15 @@ impl PlanCrawlerApp {
         resvg::render(&tree, transform, &mut pixmap.as_mut());
 
         // tiny-skia stores premultiplied RGBA; use egui's matching constructor.
-        let color_image = egui::ColorImage::from_rgba_premultiplied(
-            [width, height],
-            pixmap.data(),
-        );
+        let color_image = egui::ColorImage::from_rgba_premultiplied([width, height], pixmap.data());
         let Some(cache) = self.page_texture.as_mut() else {
             return;
         };
         if let Some(texture) = cache.texture.as_mut() {
             texture.set(color_image, TextureOptions::LINEAR);
         } else {
-            cache.texture = Some(ctx.load_texture(
-                texture_name,
-                color_image,
-                TextureOptions::LINEAR,
-            ));
+            cache.texture =
+                Some(ctx.load_texture(texture_name, color_image, TextureOptions::LINEAR));
         }
         cache.render_size = [width, height];
         cache.view_key = Some(view_key);
@@ -5040,10 +5032,7 @@ fn render_pdf_thumbnail(
     render_pdf_page_at_size(pdfium, path, page_index, 120, 160)
 }
 
-fn render_pdf_page_svg(
-    path: &Path,
-    page_index: usize,
-) -> Result<(String, [f64; 2]), String> {
+fn render_pdf_page_svg(path: &Path, page_index: usize) -> Result<(String, [f64; 2]), String> {
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
     let document = zpdf::PdfDocument::open(bytes).map_err(|error| error.to_string())?;
     if page_index >= document.page_count() {
@@ -5054,12 +5043,9 @@ fn render_pdf_page_svg(
         ));
     }
 
-    let interpreted = zpdf::interpret_page(
-        &document,
-        page_index,
-        zpdf::PageInterpretOptions::default(),
-    )
-    .map_err(|error| error.to_string())?;
+    let interpreted =
+        zpdf::interpret_page(&document, page_index, zpdf::PageInterpretOptions::default())
+            .map_err(|error| error.to_string())?;
     interpreted
         .ensure_complete()
         .map_err(|error| format!("PDF interpreter reported incomplete page content: {error}"))?;

@@ -297,6 +297,9 @@ struct TextureCache {
     tile_lru: VecDeque<VectorTileKey>,
     requested_tiles: HashSet<VectorTileKey>,
     last_visible_tiles: Vec<VectorTileKey>,
+    /// Last fully available visible tile set, kept as a scaled preview while
+    /// the next zoom/pan region is being rasterized.
+    fallback_tiles: Vec<VectorTileKey>,
     logical_size: [usize; 2],
     svg_width: f32,
     svg_height: f32,
@@ -346,10 +349,21 @@ fn spawn_vector_render_worker(
                         pending.push_back(key);
                     }
                 }
-                while let Ok(newer) = request_rx.recv_timeout(Duration::from_millis(80)) {
-                    // Put the newest viewport's missing tiles at the front so
-                    // the currently visible region wins over tiles requested
-                    // earlier in a long pan gesture.
+                // Bound coalescing to one frame. Waiting for 80 ms of quiet
+                // can starve rendering for the entire duration of a continuous
+                // zoom gesture because each new wheel event restarts the wait.
+                let coalesce_deadline = Instant::now() + Duration::from_millis(16);
+                loop {
+                    let remaining =
+                        coalesce_deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero() {
+                        break;
+                    }
+                    let Ok(newer) = request_rx.recv_timeout(remaining) else {
+                        break;
+                    };
+                    // Prioritize the newest viewport while retaining older
+                    // queued tiles as useful background cache work.
                     let mut newest = VecDeque::new();
                     for key in newer.tiles {
                         if queued.insert(key) {
@@ -2645,6 +2659,7 @@ impl PlanCrawlerApp {
                     tile_lru: VecDeque::new(),
                     requested_tiles: HashSet::new(),
                     last_visible_tiles: Vec::new(),
+                    fallback_tiles: Vec::new(),
                     logical_size,
                     svg_width: svg_size.width(),
                     svg_height: svg_size.height(),
@@ -2726,8 +2741,28 @@ impl PlanCrawlerApp {
             }
         }
 
-        // Touch visible textures before eviction so off-screen entries leave first.
-        for key in &visible_tiles {
+        // Promote the previous visible set only when it is fully available.
+        // Keep it as a temporary preview until every tile for the new viewport
+        // has arrived, so changing zoom buckets never blanks the drawing.
+        if cache.last_visible_tiles != visible_tiles
+            && !cache.last_visible_tiles.is_empty()
+            && cache
+                .last_visible_tiles
+                .iter()
+                .all(|key| cache.tile_textures.contains_key(key))
+        {
+            cache.fallback_tiles = cache.last_visible_tiles.clone();
+        }
+        if visible_tiles
+            .iter()
+            .all(|key| cache.tile_textures.contains_key(key))
+        {
+            cache.fallback_tiles.clear();
+        }
+
+        // Touch current and fallback textures before eviction. Both sets are
+        // protected until the new viewport is completely rendered.
+        for key in cache.fallback_tiles.iter().chain(visible_tiles.iter()) {
             if cache.tile_textures.contains_key(key) {
                 if let Some(index) = cache.tile_lru.iter().position(|candidate| candidate == key) {
                     let _ = cache.tile_lru.remove(index);
@@ -2735,15 +2770,18 @@ impl PlanCrawlerApp {
                 cache.tile_lru.push_back(*key);
             }
         }
-        let visible_set: HashSet<VectorTileKey> = visible_tiles.iter().copied().collect();
-        // Keep every tile needed for the current viewport, even on 4K
-        // displays; the 32-tile budget applies to retained off-screen tiles.
-        let gpu_tile_limit = VECTOR_GPU_TILE_LIMIT.max(visible_set.len());
+        let mut protected_set: HashSet<VectorTileKey> =
+            visible_tiles.iter().copied().collect();
+        protected_set.extend(cache.fallback_tiles.iter().copied());
+
+        // Retain twelve off-screen textures in addition to the current and
+        // fallback visible sets. This avoids evicting the preview during zoom.
+        let gpu_tile_limit = protected_set.len().saturating_add(VECTOR_GPU_TILE_LIMIT);
         while cache.tile_textures.len() > gpu_tile_limit {
             let Some(index) = cache
                 .tile_lru
                 .iter()
-                .position(|key| !visible_set.contains(key))
+                .position(|key| !protected_set.contains(key))
             else {
                 break;
             };
@@ -2777,7 +2815,7 @@ impl PlanCrawlerApp {
             }
         }
         if !cache.requested_tiles.is_empty() {
-            ctx.request_repaint_after(Duration::from_millis(40));
+            ctx.request_repaint_after(Duration::from_millis(16));
         }
         visible_tiles
     }
@@ -3930,9 +3968,9 @@ impl PlanCrawlerApp {
                 painter.rect_filled(viewport_rect, 0.0, Color32::from_gray(45));
                 if let Some(cache) = self.page_texture.as_ref() {
                     let display_scale = image_rect.width() / cache.svg_width.max(1.0);
-                    for key in visible_tiles {
-                        let Some(texture) = cache.tile_textures.get(&key) else {
-                            continue;
+                    let paint_tile = |key: &VectorTileKey| {
+                        let Some(texture) = cache.tile_textures.get(key) else {
+                            return;
                         };
                         let bucket_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
                         let tile_origin_x =
@@ -3955,6 +3993,16 @@ impl PlanCrawlerApp {
                             Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
                             Color32::WHITE,
                         );
+                    };
+
+                    // First stretch the last complete viewport as a preview.
+                    // Then paint any newly rendered tiles over it for immediate
+                    // progressive sharpening as the new scale bucket completes.
+                    for key in &cache.fallback_tiles {
+                        paint_tile(key);
+                    }
+                    for key in &visible_tiles {
+                        paint_tile(key);
                     }
                 }
 

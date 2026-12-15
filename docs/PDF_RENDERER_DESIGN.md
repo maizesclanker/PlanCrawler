@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: vector-backed SVG page scenes and on-demand tile rendering are active. Rust CI, Windows x64 packaging, and Debian 13 packaging passed on source commit `1952c9362020096007860eaeb03bc284777c61c9`. Manual Windows validation of tile seams, cache reuse, and pan/zoom performance remains pending._
+_Status: vector-backed SVG page scenes and visible-viewport tile rendering are active. On 2026-12-15, the worker was updated to discard obsolete queued viewport jobs, render center tiles first, and reuse quarter-octave scale buckets. Latest source commit `0177d161d18c7ce25de15b34a1b0d216bdac1f86`; automated checks are running. Manual Windows performance and fidelity validation remains pending._
 
 ## Objective
 
@@ -14,7 +14,7 @@ The display backend rasterizes the retained vector scene for the monitor; it nev
 2. Interpret the active page with page rotation, page resources, annotations, font resources, and embedded image resources.
 3. Reject a page when the interpreter reports incomplete content rather than silently presenting a known partial page.
 4. Export the ordered display list with zpdf-svg-export. PDF paths and glyph outlines remain SVG vector geometry. Embedded image objects are embedded as image data; shading/pattern handling follows the exporter/interpreter's documented behavior.
-5. Transfer the parsed SVG tree to a dedicated vector-tile worker. The UI requests missing visible tile keys; the worker coalesces requests, prioritizes the newest visible tile set, rasterizes only uncached tiles, and maintains a 32 MiB CPU LRU. Only the UI thread creates egui textures; it retains up to 32 off-screen textures in addition to all currently visible tiles.
+5. Transfer the parsed SVG tree to a dedicated vector-tile worker. The UI requests only tiles intersecting the visible viewport. The worker replaces obsolete queued work with the latest complete viewport request, prioritizes tiles nearest the viewport center, rasterizes uncached tiles, and maintains a 32 MiB CPU LRU. Only the UI thread creates egui textures; it retains up to 12 off-screen textures in addition to the current and fallback visible tiles.
 6. Composite takeoff and markup overlays using the existing page-to-screen transform. The page's logical dimensions remain independent from the viewport texture dimensions.
 
 The canvas therefore displays pixels (as every desktop monitor does), but those pixels are regenerated from the vector scene at the current display resolution. The SVG is the retained page representation; the viewport texture is only a display cache.
@@ -36,10 +36,10 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 ## Performance and memory
 
 - PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every pan or zoom event. The parsed vector tree is moved to a dedicated worker.
-- The worker rasterizes fixed 512 × 512 pixel tiles plus a one-pixel antialiasing gutter. Tile keys use page-local X/Y coordinates and a 1/8-octave scale bucket; a nearby zoom value can reuse a cached tile with linear resampling.
+- The worker rasterizes fixed 512 × 512 pixel tiles plus a one-pixel antialiasing gutter. Tile keys use page-local X/Y coordinates and quarter-octave scale buckets; nearby zoom values reuse cached tiles with linear resampling.
 - Panning into an already rendered region reuses cached tiles. Only newly exposed or uncached scale-bucket tiles require vector rasterization.
-- The worker's RGBA tile cache is bounded to 48 MiB. The UI retains up to 12 off-screen GPU tile textures in addition to every tile needed for the current viewport, evicting off-screen least-recently-used textures first.
-- Tile requests are coalesced for 80 ms and reprioritized toward the newest visible region. The UI thread only uploads completed tile buffers and draws cached textures.
+- The worker's RGBA tile cache is bounded to 32 MiB. The UI retains up to 12 off-screen GPU tile textures in addition to the current and fallback visible sets, evicting off-screen least-recently-used textures first.
+- The worker coalesces requests for at most 8 ms, replaces stale queued jobs with the latest complete viewport request, and renders tiles nearest the viewport center first. The UI thread only uploads completed tile buffers and draws cached textures.
 - Tile rasterization does not call PDFium. The existing PDFium native-call mutex and runtime pin remain in place for import/thumbnail compatibility operations.
 - SVG interpretation/export during page load remains synchronous; profiling will determine whether page interpretation/export also needs a cancellable background pipeline.
 
@@ -68,8 +68,9 @@ The earlier full-viewport worker used an 80 ms settle delay and an 8 MP output c
 
 ## Bounded vector viewport tile cache
 
-- The active canvas requests fixed 512 × 512 device-pixel vector tiles (plus a one-pixel antialiasing gutter) for the visible page region. Tiles are keyed by page-local coordinates and a 1/8-octave quantized render-scale bucket.
+- The active canvas requests fixed 512 × 512 device-pixel vector tiles (plus a one-pixel antialiasing gutter) only for the visible page region. Tiles are keyed by page-local coordinates and a quarter-octave quantized render-scale bucket.
 - Panning into an already visited region reuses cached tiles; only newly exposed tiles are rasterized. Small zoom changes can reuse a nearby scale bucket and are linearly resampled until a different bucket is selected.
-- The worker owns a 48 MiB LRU cache of RGBA tile buffers. The UI retains up to 32 off-screen GPU tile textures (roughly 34 MiB at full tile size), in addition to every tile currently visible in the viewport; off-screen least-recently-used textures are evicted first. Worker and UI caches are per-page and are dropped when the active page changes.
-- Tile rasterization stays off the egui thread. Requests are coalesced for 80 ms, and takeoff geometry continues to use the unchanged logical page coordinate system.
+- The worker owns a 32 MiB LRU cache of RGBA tile buffers. The UI retains up to 12 off-screen GPU tile textures in addition to the current and fallback visible sets; least-recently-used off-screen textures are evicted first. Worker and UI caches are per-page and are dropped when the active page changes.
+- Tile rasterization stays off the egui thread. New requests replace queued work from abandoned viewports; empty requests cancel pending jobs if the page moves outside the viewport. The worker coalesces for at most 8 ms and prioritizes center tiles. Takeoff geometry continues to use the unchanged logical page coordinate system.
+- Each tile currently invokes resvg rendering with the retained SVG tree and a tile-sized output pixmap. Output pixels are clipped to the tile, but the renderer may still traverse a large portion of the SVG scene for each tile. A page-space bounding-box index and tile-level scene culling are a potential deeper optimization; profile dense plan sheets before implementing this more invasive change.
 - Tiles include a one-pixel rendering gutter to reduce antialiasing seams at tile boundaries. Verify seams, rotated/cropped PDFs, and dense hatch/line pages on Windows before considering this renderer complete.

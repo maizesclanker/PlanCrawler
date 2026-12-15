@@ -240,3 +240,30 @@
 - Debian 13 build/package passed: run [48898494507](https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507).
 - Final cache tuning: worker-side RGBA LRU reduced to 32 MiB; GPU cache retains up to 12 off-screen tiles plus all tiles currently visible. New viewport tile requests are reprioritized ahead of stale off-screen work even while a batch is rendering.
 - The Windows artifact is ready for manual testing. User validation is still required for dense-sheet pan/zoom responsiveness, CPU/RAM usage, tile seams, and page-edge clipping; automated build success does not establish runtime performance.
+
+
+## 2026-12-15 — Visible-only PDF tile scheduling and zoom responsiveness
+
+User reported that vector PDF rendering remained sluggish and asked whether rendering could be made faster or broken into smaller chunks limited to visible content.
+
+Source inspection confirmed that the canvas already requests only 512 × 512 device-pixel tiles intersecting the visible viewport. However, the worker kept obsolete queued tiles from older zoom/pan requests after newer viewports arrived. It also traversed requests in row-major order, delaying the central area, and one-eighth-octave scale buckets caused frequent rerendering during wheel zoom.
+
+Implemented on main:
+- New complete viewport requests replace the worker's pending queue. A tile already rasterizing is allowed to finish, while pending work for abandoned viewports is discarded.
+- Empty viewport requests cancel pending jobs when the page moves outside the visible canvas.
+- Visible tile requests are sorted by distance to the viewport center, improving time-to-sharpness for the user's main viewing area.
+- Scale bucketing changed from one-eighth octave to quarter octave, reducing new tile generations on small zoom changes; cached tiles remain linearly resampled between bucket boundaries.
+- A set-based viewport comparison avoids needless queue submissions when tile priority order changes but the visible tile set is unchanged.
+- Added unit tests for scale bucket reuse, latest-request replacement/deduplication, center-first ordering, and order-independent visible-set comparison.
+- The previous complete viewport remains protected as a fallback preview while new tiles arrive; CPU cache remains 32 MiB and GPU cache retains up to 12 off-screen textures in addition to current/fallback visible tiles.
+
+Commits:
+- 429e6910ab606302c792284d649a0591043bc3d6 — latest-request scheduling, center-first priority, coarser scale buckets, and tests.
+- 0177d161d18c7ce25de15b34a1b0d216bdac1f86 — cancel pending work when the page moves fully outside the viewport and compare fallback sets independent of ordering.
+
+CI is running for the latest commit:
+- Rust CI: https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644775
+- Windows x64 package: https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644624
+- Debian 13 package: https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644640
+
+Known next optimization candidate: each tile currently invokes resvg on the full retained SVG tree, with output clipped to the tile-sized pixmap. A page-space bounding-box index and scene culling could avoid visiting irrelevant objects for each tile, but this requires profiling and careful preservation of PDF paint order, clipping, masks, forms, and transparency. Do not claim the current tile implementation skips SVG node traversal outside each tile.

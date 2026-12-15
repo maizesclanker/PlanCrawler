@@ -100,3 +100,14 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 
 - [ ] Reintroduce high-resolution zoom rendering only through one long-lived PDFium owner that services all native commands, preferably using bounded visible-area tiles. No PDFium call may run from the egui frame or a second independently initialized binding. Require stress tests for zoom in/out, rapid wheel gestures, page changes, and memory bounds before enabling.
+
+
+## Visible-only vector tile scheduling — 2026-12-15
+
+- [x] Replace queued tile work with the latest complete visible viewport request; discard obsolete pending zoom/pan jobs.
+- [x] Send an empty viewport request to cancel queued work when the page moves entirely outside the viewport.
+- [x] Prioritize tiles nearest the viewport center so the main viewing area becomes sharp first.
+- [x] Use quarter-octave scale buckets to reduce repeated rasterization during small zoom movements; keep existing/fallback textures scaled until replacement tiles arrive.
+- [ ] Profile dense real-world plan sheets to determine whether per-tile resvg rendering traversals dominate CPU time.
+- [ ] If profiling supports it, add an SVG/display-list bounding-box index and cull off-tile nodes before rasterization, preserving paint order, clipping, masks, forms, and transparency.
+- [ ] Verify pan/zoom responsiveness, tile seams, edge clipping, and memory use on Windows after the 2026-12-15 changes.

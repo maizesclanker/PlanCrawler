@@ -1,19 +1,26 @@
 # Current project state
 
-## Latest PDF viewport tile-cache implementation — 2026-12-11
+## Latest visible-only vector tile scheduling — 2026-12-15
 
-- Replaced full-viewport rerasterization with 512 × 512 pixel vector tiles plus a one-pixel antialiasing gutter.
-- Tile keys use page-local coordinates and 1/8-octave scale buckets; cached tiles are reused while panning and across nearby zoom changes.
-- Worker CPU RGBA cache is capped at 32 MiB. UI retains up to 12 off-screen GPU textures in addition to all visible tiles.
-- The implementation is committed on `main`; Rust CI and both platform package builds passed on source commit `1952c9362020096007860eaeb03bc284777c61c9`. Windows visual/performance validation is pending. The previous 8 MP full-viewport limit no longer describes the active renderer.
-
-_Last verified: 2026-12-11 — source commit 1952c9362020096007860eaeb03bc284777c61c9 passes Rust formatting, workspace tests, Clippy, Windows x64 packaging, and Debian 13 packaging. Manual Windows validation of the vector tile cache remains outstanding.
+- The canvas already renders only 512 × 512 device-pixel tiles intersecting the visible viewport; it does not rasterize the full page during zoom or pan.
+- The worker now replaces queued jobs with the latest complete viewport request instead of retaining obsolete tiles from earlier zoom positions. A tile already in progress may finish, but the remaining stale queue is discarded.
+- Empty viewport requests cancel pending tile work when the page has moved entirely outside the visible canvas.
+- Visible tiles are sorted by distance from the viewport center so the central drawing region sharpens first.
+- Scale buckets are now quarter-octave rather than eighth-octave, reducing rerenders during small zoom changes while allowing temporary linear resampling of existing tiles.
+- The previous fully rendered viewport remains available as a fallback preview while the current visible tile set is completed.
+- CPU RGBA cache remains 32 MiB; the UI keeps up to 12 off-screen GPU textures in addition to current/fallback visible sets.
+- Source commits: `429e6910ab606302c792284d649a0591043bc3d6` (latest-request scheduling, center priority, coarser scale buckets) and `0177d161d18c7ce25de15b34a1b0d216bdac1f86` (cancel work when the page leaves the viewport).
+- Automated checks for `0177d161d18c7ce25de15b34a1b0d216bdac1f86` are running: [Rust CI](https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644775), [Windows build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644624), [Debian build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644640).
+- Remaining performance risk: every tile render currently invokes resvg on the retained SVG tree. The pixmap clips output to the tile, but large SVGs may still incur per-tile scene traversal. A page-space bounding-box index/spatial culling layer is a candidate for a measured follow-up, not yet implemented.
+- PDF interpretation and SVG export remain synchronous when a page is first loaded; this affects page switching/loading rather than routine zooming.
 
 ## Repository
 
+
+
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest verified application source: `1952c9362020096007860eaeb03bc284777c61c9` (`Fix remaining vector tile formatting`).
+- Latest source commit: `0177d161d18c7ce25de15b34a1b0d216bdac1f86` (visible-only vector tile scheduling refinements; CI pending). Previous fully verified application source: `1952c9362020096007860eaeb03bc284777c61c9`.
 - Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
 - Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
 - Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.

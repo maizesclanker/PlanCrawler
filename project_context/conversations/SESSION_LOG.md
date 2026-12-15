@@ -267,3 +267,6 @@ CI is running for the latest commit:
 - Debian 13 package: https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644640
 
 Known next optimization candidate: each tile currently invokes resvg on the full retained SVG tree, with output clipped to the tile-sized pixmap. A page-space bounding-box index and scene culling could avoid visiting irrelevant objects for each tile, but this requires profiling and careful preservation of PDF paint order, clipping, masks, forms, and transparency. Do not claim the current tile implementation skips SVG node traversal outside each tile.
+
+
+- Follow-up commit `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` applies the rustfmt changes identified by the first CI run. Fresh checks for this commit are in progress: Rust CI run 49674029081, Windows build 49674028935, Debian build 49674029011.

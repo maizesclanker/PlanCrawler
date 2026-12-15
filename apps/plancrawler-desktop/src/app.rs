@@ -389,14 +389,9 @@ impl VectorSceneBounds {
     }
 
     fn is_valid(self) -> bool {
-        [
-            self.min_x,
-            self.min_y,
-            self.max_x,
-            self.max_y,
-        ]
-        .iter()
-        .all(|value| value.is_finite())
+        [self.min_x, self.min_y, self.max_x, self.max_y]
+            .iter()
+            .all(|value| value.is_finite())
             && self.min_x <= self.max_x
             && self.min_y <= self.max_y
     }
@@ -479,8 +474,7 @@ impl VectorSceneIndex {
                 resvg::usvg::Node::Group(child_group) if !child_group.should_isolate() => {
                     // Ordinary groups only contribute a transform. Descend into
                     // their children so each path/image/text can be culled alone.
-                    let child_transform =
-                        parent_transform.pre_concat(child_group.transform());
+                    let child_transform = parent_transform.pre_concat(child_group.transform());
                     self.collect_group(child_group, child_transform, child_path);
                 }
                 _ => self.push_item(node, parent_transform, child_path),
@@ -496,20 +490,10 @@ impl VectorSceneIndex {
         child_path: &[usize],
     ) {
         let layer_bounds = node.abs_layer_bounding_box().and_then(|bounds| {
-            VectorSceneBounds::from_rect(
-                bounds.x(),
-                bounds.y(),
-                bounds.width(),
-                bounds.height(),
-            )
+            VectorSceneBounds::from_rect(bounds.x(), bounds.y(), bounds.width(), bounds.height())
         });
         let stroke_bounds = node.abs_stroke_bounding_box().and_then(|bounds| {
-            VectorSceneBounds::from_rect(
-                bounds.x(),
-                bounds.y(),
-                bounds.width(),
-                bounds.height(),
-            )
+            VectorSceneBounds::from_rect(bounds.x(), bounds.y(), bounds.width(), bounds.height())
         });
         let bounds = match (layer_bounds, stroke_bounds) {
             (Some(layer), Some(stroke)) => Some(layer.union(stroke)),
@@ -628,16 +612,12 @@ fn render_indexed_vector_tile(
     index: &VectorSceneIndex,
     key: VectorTileKey,
 ) -> Option<Arc<Vec<u8>>> {
-    let mut pixmap =
-        resvg::tiny_skia::Pixmap::new(VECTOR_TILE_PIXELS, VECTOR_TILE_PIXELS)?;
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(VECTOR_TILE_PIXELS, VECTOR_TILE_PIXELS)?;
     let tile_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
-    let translate_x =
-        -(key.x as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
-    let translate_y =
-        -(key.y as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
-    let tile_transform =
-        resvg::tiny_skia::Transform::from_scale(tile_scale, tile_scale)
-            .post_translate(translate_x, translate_y);
+    let translate_x = -(key.x as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
+    let translate_y = -(key.y as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
+    let tile_transform = resvg::tiny_skia::Transform::from_scale(tile_scale, tile_scale)
+        .post_translate(translate_x, translate_y);
     let gutter_in_page_units = VECTOR_TILE_GUTTER as f32 / tile_scale;
     let tile_span = VECTOR_TILE_SIZE as f32 / tile_scale;
     let tile_left = key.x as f32 * tile_span - gutter_in_page_units;
@@ -5813,10 +5793,9 @@ mod tests {
 
             let mut reference =
                 resvg::tiny_skia::Pixmap::new(VECTOR_TILE_PIXELS, VECTOR_TILE_PIXELS).unwrap();
-            let reference_transform =
-                resvg::tiny_skia::Transform::from_scale(1.0, 1.0).post_translate(
-                    -(tile_x as f32 * VECTOR_TILE_SIZE as f32)
-                        + VECTOR_TILE_GUTTER as f32,
+            let reference_transform = resvg::tiny_skia::Transform::from_scale(1.0, 1.0)
+                .post_translate(
+                    -(tile_x as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32,
                     VECTOR_TILE_GUTTER as f32,
                 );
             resvg::render(&tree, reference_transform, &mut reference.as_mut());

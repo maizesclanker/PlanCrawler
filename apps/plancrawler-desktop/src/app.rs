@@ -354,8 +354,7 @@ fn spawn_vector_render_worker(
                 // zoom gesture because each new wheel event restarts the wait.
                 let coalesce_deadline = Instant::now() + Duration::from_millis(16);
                 loop {
-                    let remaining =
-                        coalesce_deadline.saturating_duration_since(Instant::now());
+                    let remaining = coalesce_deadline.saturating_duration_since(Instant::now());
                     if remaining.is_zero() {
                         break;
                     }
@@ -2770,8 +2769,7 @@ impl PlanCrawlerApp {
                 cache.tile_lru.push_back(*key);
             }
         }
-        let mut protected_set: HashSet<VectorTileKey> =
-            visible_tiles.iter().copied().collect();
+        let mut protected_set: HashSet<VectorTileKey> = visible_tiles.iter().copied().collect();
         protected_set.extend(cache.fallback_tiles.iter().copied());
 
         // Retain twelve off-screen textures in addition to the current and

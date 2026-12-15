@@ -365,6 +365,311 @@ fn same_tile_set(left: &[VectorTileKey], right: &[VectorTileKey]) -> bool {
     left.len() == right.len() && left.iter().all(|key| right.contains(key))
 }
 
+const VECTOR_SCENE_GRID_CELL_SIZE: f32 = 256.0;
+const VECTOR_SCENE_MAX_CELLS_PER_ITEM: i64 = 64;
+const VECTOR_SCENE_MAX_QUERY_CELLS: i64 = 4096;
+
+#[derive(Clone, Copy, Debug)]
+struct VectorSceneBounds {
+    min_x: f32,
+    min_y: f32,
+    max_x: f32,
+    max_y: f32,
+}
+
+impl VectorSceneBounds {
+    fn from_rect(x: f32, y: f32, width: f32, height: f32) -> Option<Self> {
+        let bounds = Self {
+            min_x: x,
+            min_y: y,
+            max_x: x + width,
+            max_y: y + height,
+        };
+        bounds.is_valid().then_some(bounds)
+    }
+
+    fn is_valid(self) -> bool {
+        [
+            self.min_x,
+            self.min_y,
+            self.max_x,
+            self.max_y,
+        ]
+        .iter()
+        .all(|value| value.is_finite())
+            && self.min_x <= self.max_x
+            && self.min_y <= self.max_y
+    }
+
+    fn union(self, other: Self) -> Self {
+        Self {
+            min_x: self.min_x.min(other.min_x),
+            min_y: self.min_y.min(other.min_y),
+            max_x: self.max_x.max(other.max_x),
+            max_y: self.max_y.max(other.max_y),
+        }
+    }
+
+    fn intersects(self, other: Self) -> bool {
+        self.min_x <= other.max_x
+            && self.max_x >= other.min_x
+            && self.min_y <= other.max_y
+            && self.max_y >= other.min_y
+    }
+
+    fn cell_range(self) -> Option<(i32, i32, i32, i32)> {
+        let min_x = (self.min_x / VECTOR_SCENE_GRID_CELL_SIZE).floor();
+        let min_y = (self.min_y / VECTOR_SCENE_GRID_CELL_SIZE).floor();
+        let max_x = (self.max_x / VECTOR_SCENE_GRID_CELL_SIZE).floor();
+        let max_y = (self.max_y / VECTOR_SCENE_GRID_CELL_SIZE).floor();
+        if ![min_x, min_y, max_x, max_y]
+            .iter()
+            .all(|value| value.is_finite())
+            || min_x < i32::MIN as f32
+            || min_y < i32::MIN as f32
+            || max_x > i32::MAX as f32
+            || max_y > i32::MAX as f32
+        {
+            return None;
+        }
+        Some((min_x as i32, min_y as i32, max_x as i32, max_y as i32))
+    }
+}
+
+struct VectorSceneItem {
+    /// Child indices from Tree::root(), identifying a renderable node without
+    /// cloning the retained SVG tree or retaining raw pointers into it.
+    child_path: Vec<usize>,
+    /// Transform inherited from non-isolated ancestors. The node's own group
+    /// transform remains with the node so resvg can apply it with its effects.
+    parent_transform: resvg::tiny_skia::Transform,
+    /// Conservative page-space bounds. None means it must never be culled.
+    bounds: Option<VectorSceneBounds>,
+}
+
+#[derive(Default)]
+struct VectorSceneIndex {
+    /// Items remain in SVG paint order. Candidate IDs are sorted before drawing.
+    items: Vec<VectorSceneItem>,
+    cells: HashMap<(i32, i32), Vec<usize>>,
+    overflow: Vec<usize>,
+}
+
+impl VectorSceneIndex {
+    fn build(tree: &resvg::usvg::Tree) -> Self {
+        let mut index = Self::default();
+        let mut child_path = Vec::new();
+        index.collect_group(
+            tree.root(),
+            resvg::tiny_skia::Transform::identity(),
+            &mut child_path,
+        );
+        index
+    }
+
+    fn collect_group(
+        &mut self,
+        group: &resvg::usvg::Group,
+        parent_transform: resvg::tiny_skia::Transform,
+        child_path: &mut Vec<usize>,
+    ) {
+        for (child_index, node) in group.children().iter().enumerate() {
+            child_path.push(child_index);
+            match node {
+                resvg::usvg::Node::Group(child_group) if !child_group.should_isolate() => {
+                    // Ordinary groups only contribute a transform. Descend into
+                    // their children so each path/image/text can be culled alone.
+                    let child_transform =
+                        parent_transform.pre_concat(child_group.transform());
+                    self.collect_group(child_group, child_transform, child_path);
+                }
+                _ => self.push_item(node, parent_transform, child_path),
+            }
+            child_path.pop();
+        }
+    }
+
+    fn push_item(
+        &mut self,
+        node: &resvg::usvg::Node,
+        parent_transform: resvg::tiny_skia::Transform,
+        child_path: &[usize],
+    ) {
+        let layer_bounds = node.abs_layer_bounding_box().and_then(|bounds| {
+            VectorSceneBounds::from_rect(
+                bounds.x(),
+                bounds.y(),
+                bounds.width(),
+                bounds.height(),
+            )
+        });
+        let stroke_bounds = node.abs_stroke_bounding_box().and_then(|bounds| {
+            VectorSceneBounds::from_rect(
+                bounds.x(),
+                bounds.y(),
+                bounds.width(),
+                bounds.height(),
+            )
+        });
+        let bounds = match (layer_bounds, stroke_bounds) {
+            (Some(layer), Some(stroke)) => Some(layer.union(stroke)),
+            (Some(layer), None) => Some(layer),
+            (None, Some(stroke)) => Some(stroke),
+            (None, None) => None,
+        };
+
+        let item_id = self.items.len();
+        self.items.push(VectorSceneItem {
+            child_path: child_path.to_vec(),
+            parent_transform,
+            bounds,
+        });
+
+        let Some(bounds) = bounds else {
+            // Unknown or degenerate bounds are included in every query. This
+            // trades a little speed for avoiding false-negative visual culling.
+            self.overflow.push(item_id);
+            return;
+        };
+        let Some((min_x, min_y, max_x, max_y)) = bounds.cell_range() else {
+            self.overflow.push(item_id);
+            return;
+        };
+        let cell_count = i64::from(max_x - min_x + 1)
+            .saturating_mul(i64::from(max_y - min_y + 1));
+        if cell_count <= 0 || cell_count > VECTOR_SCENE_MAX_CELLS_PER_ITEM {
+            // Large fills/backgrounds are cheaper to check as a small global
+            // overflow list than to duplicate across hundreds of grid cells.
+            self.overflow.push(item_id);
+            return;
+        }
+
+        for cell_y in min_y..=max_y {
+            for cell_x in min_x..=max_x {
+                self.cells
+                    .entry((cell_x, cell_y))
+                    .or_default()
+                    .push(item_id);
+            }
+        }
+    }
+
+    fn query(&self, bounds: VectorSceneBounds) -> Vec<usize> {
+        let mut candidates = self.overflow.clone();
+        let Some((min_x, min_y, max_x, max_y)) = bounds.cell_range() else {
+            return (0..self.items.len()).collect();
+        };
+        let cell_count = i64::from(max_x - min_x + 1)
+            .saturating_mul(i64::from(max_y - min_y + 1));
+        if cell_count <= 0 || cell_count > VECTOR_SCENE_MAX_QUERY_CELLS {
+            return self
+                .items
+                .iter()
+                .enumerate()
+                .filter_map(|(item_id, item)| {
+                    item.bounds
+                        .is_none_or(|item_bounds| item_bounds.intersects(bounds))
+                        .then_some(item_id)
+                })
+                .collect();
+        }
+
+        for cell_y in min_y..=max_y {
+            for cell_x in min_x..=max_x {
+                if let Some(items) = self.cells.get(&(cell_x, cell_y)) {
+                    candidates.extend(items.iter().copied());
+                }
+            }
+        }
+        candidates.sort_unstable();
+        candidates.dedup();
+        candidates.retain(|item_id| {
+            self.items[*item_id]
+                .bounds
+                .is_none_or(|item_bounds| item_bounds.intersects(bounds))
+        });
+        candidates
+    }
+
+    fn resolve_node<'a>(
+        &self,
+        tree: &'a resvg::usvg::Tree,
+        item: &VectorSceneItem,
+    ) -> Option<&'a resvg::usvg::Node> {
+        let mut parent = tree.root();
+        let mut current = None;
+        for (depth, child_index) in item.child_path.iter().copied().enumerate() {
+            let node = parent.children().get(child_index)?;
+            current = Some(node);
+            if depth + 1 < item.child_path.len() {
+                let resvg::usvg::Node::Group(group) = node else {
+                    return None;
+                };
+                parent = group;
+            }
+        }
+        current
+    }
+
+    #[cfg(test)]
+    fn contains_node_id(&self, tree: &resvg::usvg::Tree, id: &str) -> bool {
+        self.items.iter().any(|item| {
+            self.resolve_node(tree, item)
+                .is_some_and(|node| node.id() == id)
+        })
+    }
+}
+
+/// Rasterize only SVG nodes whose conservative page-space bounds intersect
+/// this tile. Isolated groups remain intact so clipping, masks, filters,
+/// opacity, blend modes, and internal paint order are preserved by resvg.
+fn render_indexed_vector_tile(
+    tree: &resvg::usvg::Tree,
+    index: &VectorSceneIndex,
+    key: VectorTileKey,
+) -> Option<Arc<Vec<u8>>> {
+    let mut pixmap =
+        resvg::tiny_skia::Pixmap::new(VECTOR_TILE_PIXELS, VECTOR_TILE_PIXELS)?;
+    let tile_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
+    let translate_x =
+        -(key.x as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
+    let translate_y =
+        -(key.y as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
+    let tile_transform =
+        resvg::tiny_skia::Transform::from_scale(tile_scale, tile_scale)
+            .post_translate(translate_x, translate_y);
+    let gutter_in_page_units = VECTOR_TILE_GUTTER as f32 / tile_scale;
+    let tile_span = VECTOR_TILE_SIZE as f32 / tile_scale;
+    let tile_left = key.x as f32 * tile_span - gutter_in_page_units;
+    let tile_top = key.y as f32 * tile_span - gutter_in_page_units;
+    let tile_bounds = VectorSceneBounds {
+        min_x: tile_left,
+        min_y: tile_top,
+        max_x: tile_left + tile_span + gutter_in_page_units * 2.0,
+        max_y: tile_top + tile_span + gutter_in_page_units * 2.0,
+    };
+
+    for item_id in index.query(tile_bounds) {
+        let item = &index.items[item_id];
+        let Some(node) = index.resolve_node(tree, item) else {
+            continue;
+        };
+        let Some(layer_bounds) = node.abs_layer_bounding_box() else {
+            continue;
+        };
+
+        // resvg::render_node normalizes the node's absolute layer-bounds origin
+        // internally. Add that origin here so the normalization cancels out,
+        // leaving the same page-to-tile transform used by full-tree rendering.
+        let transform = tile_transform
+            .pre_concat(item.parent_transform)
+            .pre_translate(layer_bounds.x(), layer_bounds.y());
+        let _ = resvg::render_node(node, transform, &mut pixmap.as_mut());
+    }
+
+    Some(Arc::new(pixmap.data().to_vec()))
+}
+
 fn spawn_vector_render_worker(
     svg_tree: resvg::usvg::Tree,
 ) -> (Sender<VectorTileRequest>, Receiver<VectorTileResult>) {
@@ -374,6 +679,9 @@ fn spawn_vector_render_worker(
     std::thread::Builder::new()
         .name("plancrawler-vector-tiles".to_owned())
         .spawn(move || {
+            // Build the spatial index away from the UI thread. It traverses the
+            // retained scene once; subsequent tile renders only visit candidates.
+            let scene_index = VectorSceneIndex::build(&svg_tree);
             let mut tile_cache: HashMap<VectorTileKey, Arc<Vec<u8>>> = HashMap::new();
             let mut tile_lru = VecDeque::<VectorTileKey>::new();
             let mut cache_bytes = 0usize;
@@ -405,23 +713,10 @@ fn spawn_vector_render_worker(
                         tile_lru.push_back(key);
                         cached
                     } else {
-                        let Some(mut pixmap) =
-                            resvg::tiny_skia::Pixmap::new(VECTOR_TILE_PIXELS, VECTOR_TILE_PIXELS)
+                        let Some(pixels) = render_indexed_vector_tile(&svg_tree, &scene_index, key)
                         else {
                             continue;
                         };
-                        let tile_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
-                        let translate_x =
-                            -(key.x as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
-                        let translate_y =
-                            -(key.y as f32 * VECTOR_TILE_SIZE as f32) + VECTOR_TILE_GUTTER as f32;
-                        let transform =
-                            resvg::tiny_skia::Transform::from_scale(tile_scale, tile_scale)
-                                .post_translate(translate_x, translate_y);
-                        resvg::render(&svg_tree, transform, &mut pixmap.as_mut());
-
-                        let pixels = Arc::new(pixmap.data().to_vec());
-                        cache_bytes = cache_bytes.saturating_add(pixels.len());
                         tile_cache.insert(key, pixels.clone());
                         if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key)
                         {
@@ -5475,6 +5770,91 @@ mod tests {
         };
         assert!(same_tile_set(&[first, second], &[second, first]));
         assert!(!same_tile_set(&[first], &[second]));
+    }
+
+    #[test]
+    fn spatially_culled_tiles_match_full_tree_rendering_and_keep_effect_groups_intact() {
+        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+            <rect x="0" y="0" width="1024" height="512" fill="#ffffff"/>
+            <path d="M 10 10 L 600 400" fill="none" stroke="#111111" stroke-width="3"/>
+            <g transform="translate(420 30)">
+                <path d="M 0 0 L 180 100 L 0 100 Z" fill="#cc2200"/>
+            </g>
+            <g id="opacity-effect-group" opacity="0.45">
+                <rect x="460" y="40" width="140" height="140" fill="#0000cc"/>
+                <circle cx="520" cy="110" r="34" fill="#00aa00"/>
+            </g>
+            <defs>
+                <clipPath id="tile-clip">
+                    <rect x="440" y="200" width="120" height="90"/>
+                </clipPath>
+            </defs>
+            <g id="clipped-effect-group" clip-path="url(#tile-clip)">
+                <rect x="400" y="180" width="240" height="140" fill="#aa00aa"/>
+            </g>
+            <g transform="translate(820 220)">
+                <path d="M 0 0 L 160 0 L 80 120 Z" fill="#222222"/>
+            </g>
+        </svg>"#;
+        let tree = resvg::usvg::Tree::from_data(svg, &resvg::usvg::Options::default()).unwrap();
+        let index = VectorSceneIndex::build(&tree);
+
+        assert!(index.contains_node_id(&tree, "opacity-effect-group"));
+        assert!(index.contains_node_id(&tree, "clipped-effect-group"));
+
+        for tile_x in [0_i32, 1_i32] {
+            let key = VectorTileKey {
+                scale_bucket: 0,
+                x: tile_x,
+                y: 0,
+            };
+            let actual = render_indexed_vector_tile(&tree, &index, key).unwrap();
+
+            let mut reference =
+                resvg::tiny_skia::Pixmap::new(VECTOR_TILE_PIXELS, VECTOR_TILE_PIXELS).unwrap();
+            let reference_transform =
+                resvg::tiny_skia::Transform::from_scale(1.0, 1.0).post_translate(
+                    -(tile_x as f32 * VECTOR_TILE_SIZE as f32)
+                        + VECTOR_TILE_GUTTER as f32,
+                    VECTOR_TILE_GUTTER as f32,
+                );
+            resvg::render(&tree, reference_transform, &mut reference.as_mut());
+
+            assert_eq!(
+                actual.as_slice(),
+                reference.data(),
+                "indexed tile {tile_x} differs from a full-scene render"
+            );
+        }
+    }
+
+    #[test]
+    fn spatial_index_returns_only_objects_that_can_intersect_a_tile() {
+        let mut svg = String::from(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="4096" height="512" viewBox="0 0 4096 512">"#,
+        );
+        for x in (0..4096).step_by(64) {
+            use std::fmt::Write as _;
+            write!(
+                &mut svg,
+                r#"<rect x="{x}" y="30" width="24" height="24" fill="#111111"/>"#
+            )
+            .unwrap();
+        }
+        svg.push_str("</svg>");
+
+        let tree =
+            resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default()).unwrap();
+        let index = VectorSceneIndex::build(&tree);
+        let candidates = index.query(VectorSceneBounds {
+            min_x: 0.0,
+            min_y: 0.0,
+            max_x: 512.0,
+            max_y: 512.0,
+        });
+
+        assert!(index.items.len() >= 60);
+        assert!(candidates.len() < index.items.len() / 3);
     }
 
     #[test]

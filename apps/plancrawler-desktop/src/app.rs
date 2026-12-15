@@ -535,8 +535,8 @@ impl VectorSceneIndex {
             self.overflow.push(item_id);
             return;
         };
-        let cell_count = i64::from(max_x - min_x + 1)
-            .saturating_mul(i64::from(max_y - min_y + 1));
+        let cell_count = (i64::from(max_x) - i64::from(min_x) + 1)
+            .saturating_mul(i64::from(max_y) - i64::from(min_y) + 1);
         if cell_count <= 0 || cell_count > VECTOR_SCENE_MAX_CELLS_PER_ITEM {
             // Large fills/backgrounds are cheaper to check as a small global
             // overflow list than to duplicate across hundreds of grid cells.
@@ -559,8 +559,8 @@ impl VectorSceneIndex {
         let Some((min_x, min_y, max_x, max_y)) = bounds.cell_range() else {
             return (0..self.items.len()).collect();
         };
-        let cell_count = i64::from(max_x - min_x + 1)
-            .saturating_mul(i64::from(max_y - min_y + 1));
+        let cell_count = (i64::from(max_x) - i64::from(min_x) + 1)
+            .saturating_mul(i64::from(max_y) - i64::from(min_y) + 1);
         if cell_count <= 0 || cell_count > VECTOR_SCENE_MAX_QUERY_CELLS {
             return self
                 .items
@@ -717,6 +717,7 @@ fn spawn_vector_render_worker(
                         else {
                             continue;
                         };
+                        cache_bytes = cache_bytes.saturating_add(pixels.len());
                         tile_cache.insert(key, pixels.clone());
                         if let Some(index) = tile_lru.iter().position(|candidate| *candidate == key)
                         {
@@ -5774,7 +5775,7 @@ mod tests {
 
     #[test]
     fn spatially_culled_tiles_match_full_tree_rendering_and_keep_effect_groups_intact() {
-        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
             <rect x="0" y="0" width="1024" height="512" fill="#ffffff"/>
             <path d="M 10 10 L 600 400" fill="none" stroke="#111111" stroke-width="3"/>
             <g transform="translate(420 30)">
@@ -5795,7 +5796,7 @@ mod tests {
             <g transform="translate(820 220)">
                 <path d="M 0 0 L 160 0 L 80 120 Z" fill="#222222"/>
             </g>
-        </svg>"#;
+        </svg>"##;
         let tree = resvg::usvg::Tree::from_data(svg, &resvg::usvg::Options::default()).unwrap();
         let index = VectorSceneIndex::build(&tree);
 
@@ -5837,7 +5838,7 @@ mod tests {
             use std::fmt::Write as _;
             write!(
                 &mut svg,
-                r#"<rect x="{x}" y="30" width="24" height="24" fill="#111111"/>"#
+                r##"<rect x="{x}" y="30" width="24" height="24" fill="#111111"/>"##
             )
             .unwrap();
         }

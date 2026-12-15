@@ -313,6 +313,8 @@ struct VectorTileKey {
 }
 
 struct VectorTileRequest {
+    /// The complete set of tiles currently wanted by the viewport.
+    /// A newer request replaces queued work from older views.
     tiles: Vec<VectorTileKey>,
 }
 
@@ -326,6 +328,47 @@ const VECTOR_TILE_GUTTER: u32 = 1;
 const VECTOR_TILE_PIXELS: u32 = VECTOR_TILE_SIZE + VECTOR_TILE_GUTTER * 2;
 const VECTOR_WORKER_CACHE_BYTES: usize = 32 * 1024 * 1024;
 const VECTOR_GPU_TILE_LIMIT: usize = 12;
+
+/// Use quarter-octave render buckets instead of eighth-octave buckets. This
+/// avoids rerendering on every small wheel movement while limiting temporary
+/// texture resampling to roughly a 9% scale deviation at bucket boundaries.
+fn vector_tile_scale_bucket(scale: f32) -> i16 {
+    (scale.log2() * 4.0).round().clamp(-32.0, 16.0) as i16 * 2
+}
+
+/// Replace queued work with one complete, deduplicated viewport request.
+fn replace_pending_tile_request(
+    pending: &mut VecDeque<VectorTileKey>,
+    tiles: Vec<VectorTileKey>,
+) {
+    pending.clear();
+    let mut seen = HashSet::with_capacity(tiles.len());
+    for key in tiles {
+        if seen.insert(key) {
+            pending.push_back(key);
+        }
+    }
+}
+
+/// Render tiles nearest the center of the visible page region first.
+fn prioritize_tiles_near_center(
+    tiles: &mut [VectorTileKey],
+    center_tile_x: f32,
+    center_tile_y: f32,
+) {
+    let distance_squared = |key: &VectorTileKey| {
+        let dx = key.x as f32 + 0.5 - center_tile_x;
+        let dy = key.y as f32 + 0.5 - center_tile_y;
+        dx.mul_add(dx, dy * dy)
+    };
+    tiles.sort_by(|left, right| {
+        distance_squared(left).total_cmp(&distance_squared(right))
+    });
+}
+
+fn same_tile_set(left: &[VectorTileKey], right: &[VectorTileKey]) -> bool {
+    left.len() == right.len() && left.iter().all(|key| right.contains(key))
+}
 
 fn spawn_vector_render_worker(
     svg_tree: resvg::usvg::Tree,
@@ -341,18 +384,12 @@ fn spawn_vector_render_worker(
             let mut cache_bytes = 0usize;
 
             while let Ok(first_request) = request_rx.recv() {
-                // Coalesce requests and deduplicate tiles across nearby pan events.
+                // Coalesce briefly, but always keep only the newest complete
+                // viewport request. Older queued tiles are obsolete, not useful
+                // background work, once the user has moved or zoomed again.
                 let mut pending = VecDeque::<VectorTileKey>::new();
-                let mut queued = HashSet::<VectorTileKey>::new();
-                for key in first_request.tiles {
-                    if queued.insert(key) {
-                        pending.push_back(key);
-                    }
-                }
-                // Bound coalescing to one frame. Waiting for 80 ms of quiet
-                // can starve rendering for the entire duration of a continuous
-                // zoom gesture because each new wheel event restarts the wait.
-                let coalesce_deadline = Instant::now() + Duration::from_millis(16);
+                replace_pending_tile_request(&mut pending, first_request.tiles);
+                let coalesce_deadline = Instant::now() + Duration::from_millis(8);
                 loop {
                     let remaining = coalesce_deadline.saturating_duration_since(Instant::now());
                     if remaining.is_zero() {
@@ -361,21 +398,7 @@ fn spawn_vector_render_worker(
                     let Ok(newer) = request_rx.recv_timeout(remaining) else {
                         break;
                     };
-                    // Prioritize the newest viewport while retaining older
-                    // queued tiles as useful background cache work.
-                    let mut newest = VecDeque::new();
-                    for key in newer.tiles {
-                        if queued.insert(key) {
-                            newest.push_back(key);
-                        } else if let Some(index) =
-                            pending.iter().position(|candidate| *candidate == key)
-                        {
-                            let _ = pending.remove(index);
-                            newest.push_back(key);
-                        }
-                    }
-                    newest.append(&mut pending);
-                    pending = newest;
+                    replace_pending_tile_request(&mut pending, newer.tiles);
                 }
 
                 while let Some(key) = pending.pop_front() {
@@ -426,23 +449,12 @@ fn spawn_vector_render_worker(
                         return;
                     }
 
-                    // While a large old batch is rendering, accept newer
-                    // viewport requests and move their tiles ahead of stale
-                    // off-screen work. The current tile is allowed to finish.
+                    // The current tile is allowed to finish, but queued work
+                    // is replaced immediately when a newer viewport arrives.
+                    // This prevents high-zoom tiles from an abandoned gesture
+                    // consuming time after the user has already zoomed elsewhere.
                     while let Ok(newer) = request_rx.try_recv() {
-                        let mut newest = VecDeque::new();
-                        for newer_key in newer.tiles {
-                            if let Some(index) =
-                                pending.iter().position(|candidate| *candidate == newer_key)
-                            {
-                                let _ = pending.remove(index);
-                                newest.push_back(newer_key);
-                            } else if queued.insert(newer_key) {
-                                newest.push_back(newer_key);
-                            }
-                        }
-                        newest.append(&mut pending);
-                        pending = newest;
+                        replace_pending_tile_request(&mut pending, newer.tiles);
                     }
                 }
             }
@@ -2688,10 +2700,11 @@ impl PlanCrawlerApp {
             return Vec::new();
         };
 
-        // usvg dimensions are CSS pixels. Bucket at 1/8 octave so small zoom
-        // changes can reuse a nearby rasterized tile with linear resampling.
+        // usvg dimensions are CSS pixels. Quarter-octave buckets reduce
+        // rerendering during small wheel movements; cached tiles are linearly
+        // resampled until the view crosses into the next bucket.
         let scale = image_rect.width() * pixels_per_point / cache.svg_width.max(1.0);
-        let scale_bucket = (scale.log2() * 8.0).round().clamp(-64.0, 32.0) as i16;
+        let scale_bucket = vector_tile_scale_bucket(scale);
         let bucket_scale = 2.0_f32.powf(scale_bucket as f32 / 8.0);
         let tile_svg_span = VECTOR_TILE_SIZE as f32 / bucket_scale;
 
@@ -2720,6 +2733,9 @@ impl PlanCrawlerApp {
                 visible_tiles.push(VectorTileKey { scale_bucket, x, y });
             }
         }
+        let center_tile_x = (visible_left + visible_right) * 0.5 / tile_svg_span;
+        let center_tile_y = (visible_top + visible_bottom) * 0.5 / tile_svg_span;
+        prioritize_tiles_near_center(&mut visible_tiles, center_tile_x, center_tile_y);
 
         // Completed off-screen tiles are retained in the CPU cache and can
         // be uploaded again if the user pans back into that region.
@@ -2788,28 +2804,26 @@ impl PlanCrawlerApp {
             }
         }
 
-        // Re-send the visible tile set only when the viewport crosses a tile
-        // boundary or changes scale bucket. This lets the worker prioritize
-        // the newest visible region without flooding its 80 ms coalescing queue.
-        if cache.last_visible_tiles != visible_tiles {
+        // Send a complete viewport request only when the visible set changes.
+        // Even an empty missing set is meaningful: it cancels queued work for
+        // a prior view that is no longer needed.
+        if !same_tile_set(&cache.last_visible_tiles, &visible_tiles) {
             cache.last_visible_tiles = visible_tiles.clone();
             let missing: Vec<VectorTileKey> = visible_tiles
                 .iter()
                 .copied()
                 .filter(|key| !cache.tile_textures.contains_key(key))
                 .collect();
-            if !missing.is_empty() {
-                if cache
-                    .render_tx
-                    .send(VectorTileRequest {
-                        tiles: missing.clone(),
-                    })
-                    .is_ok()
-                {
-                    cache.requested_tiles.extend(missing);
-                } else {
-                    self.status = "The PDF vector tile worker stopped unexpectedly.".to_owned();
-                }
+            if cache
+                .render_tx
+                .send(VectorTileRequest {
+                    tiles: missing.clone(),
+                })
+                .is_ok()
+            {
+                cache.requested_tiles = missing.into_iter().collect();
+            } else {
+                self.status = "The PDF vector tile worker stopped unexpectedly.".to_owned();
             }
         }
         if !cache.requested_tiles.is_empty() {
@@ -5375,6 +5389,55 @@ fn render_pdf_page_at_size(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vector_tile_scale_buckets_reuse_tiles_across_small_zoom_changes() {
+        assert_eq!(vector_tile_scale_bucket(1.0), 0);
+        assert_eq!(vector_tile_scale_bucket(1.05), 0);
+        assert_eq!(vector_tile_scale_bucket(1.10), 2);
+        assert_eq!(vector_tile_scale_bucket(0.5), -8);
+        assert_eq!(vector_tile_scale_bucket(2.0), 8);
+    }
+
+    #[test]
+    fn newer_tile_requests_replace_obsolete_queued_work_and_deduplicate() {
+        let old = VectorTileKey { scale_bucket: 0, x: 0, y: 0 };
+        let current = VectorTileKey { scale_bucket: 2, x: 4, y: 5 };
+        let next = VectorTileKey { scale_bucket: 2, x: 5, y: 5 };
+        let mut pending = VecDeque::from([old]);
+
+        replace_pending_tile_request(
+            &mut pending,
+            vec![current, next, current],
+        );
+
+        assert_eq!(pending, VecDeque::from([current, next]));
+        replace_pending_tile_request(&mut pending, Vec::new());
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn visible_tiles_are_prioritized_from_the_viewport_center() {
+        let mut tiles = vec![
+            VectorTileKey { scale_bucket: 0, x: 0, y: 0 },
+            VectorTileKey { scale_bucket: 0, x: 3, y: 3 },
+            VectorTileKey { scale_bucket: 0, x: 2, y: 2 },
+            VectorTileKey { scale_bucket: 0, x: 1, y: 1 },
+        ];
+
+        prioritize_tiles_near_center(&mut tiles, 2.5, 2.5);
+
+        assert_eq!(tiles[0].x, 2);
+        assert_eq!(tiles[0].y, 2);
+    }
+
+    #[test]
+    fn visible_tile_set_comparison_ignores_priority_order() {
+        let first = VectorTileKey { scale_bucket: 0, x: 0, y: 0 };
+        let second = VectorTileKey { scale_bucket: 0, x: 1, y: 0 };
+        assert!(same_tile_set(&[first, second], &[second, first]));
+        assert!(!same_tile_set(&[first], &[second]));
+    }
 
     #[test]
     fn project_relative_pdf_paths_resolve_beside_the_project_file() {

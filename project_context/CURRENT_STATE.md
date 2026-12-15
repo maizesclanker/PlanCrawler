@@ -9,8 +9,8 @@
 - Scale buckets are now quarter-octave rather than eighth-octave, reducing rerenders during small zoom changes while allowing temporary linear resampling of existing tiles.
 - The previous fully rendered viewport remains available as a fallback preview while the current visible tile set is completed.
 - CPU RGBA cache remains 32 MiB; the UI keeps up to 12 off-screen GPU textures in addition to current/fallback visible sets.
-- Source commits: `429e6910ab606302c792284d649a0591043bc3d6` (latest-request scheduling, center priority, coarser scale buckets) and `0177d161d18c7ce25de15b34a1b0d216bdac1f86` (cancel work when the page leaves the viewport).
-- Automated checks for `0177d161d18c7ce25de15b34a1b0d216bdac1f86` are running: [Rust CI](https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644775), [Windows build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644624), [Debian build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49673644640).
+- Source commits: `429e6910ab606302c792284d649a0591043bc3d6` (latest-request scheduling, center priority, coarser scale buckets), `0177d161d18c7ce25de15b34a1b0d216bdac1f86` (cancel work when the page leaves the viewport), and `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` (rustfmt correction).
+- Automated checks for `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` are running: [Rust CI](https://github.com/maizesclanker/PlanCrawler/actions/runs/49674029081), [Windows build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49674028935), [Debian build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49674029011).
 - Remaining performance risk: every tile render currently invokes resvg on the retained SVG tree. The pixmap clips output to the tile, but large SVGs may still incur per-tile scene traversal. A page-space bounding-box index/spatial culling layer is a candidate for a measured follow-up, not yet implemented.
 - PDF interpretation and SVG export remain synchronous when a page is first loaded; this affects page switching/loading rather than routine zooming.
 
@@ -20,7 +20,7 @@
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest source commit: `0177d161d18c7ce25de15b34a1b0d216bdac1f86` (visible-only vector tile scheduling refinements; CI pending). Previous fully verified application source: `1952c9362020096007860eaeb03bc284777c61c9`.
+- Latest source commit: `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` (visible-only vector tile scheduling; CI pending). Previous fully verified application source: `1952c9362020096007860eaeb03bc284777c61c9`.
 - Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
 - Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
 - Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.

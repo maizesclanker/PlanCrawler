@@ -67,3 +67,6 @@ For each future PlanCrawler conversation:
 
 
 - 2026-12-11 — Vector viewport tile cache implementation verified: Rust formatting/tests/Clippy, Windows x64 package, and Debian 13 package all passed on source commit `1952c9362020096007860eaeb03bc284777c61c9`. Manual Windows performance and visual checks remain open.
+
+
+- 2026-12-15 — Improved visible-only PDF tile scheduling: latest viewport replaces stale queued jobs, rendering prioritizes center tiles, and quarter-octave scale buckets reduce repeated rerasterization. See SESSION_LOG.md, CURRENT_STATE.md, and docs/PDF_RENDERER_DESIGN.md.

@@ -337,10 +337,7 @@ fn vector_tile_scale_bucket(scale: f32) -> i16 {
 }
 
 /// Replace queued work with one complete, deduplicated viewport request.
-fn replace_pending_tile_request(
-    pending: &mut VecDeque<VectorTileKey>,
-    tiles: Vec<VectorTileKey>,
-) {
+fn replace_pending_tile_request(pending: &mut VecDeque<VectorTileKey>, tiles: Vec<VectorTileKey>) {
     pending.clear();
     let mut seen = HashSet::with_capacity(tiles.len());
     for key in tiles {
@@ -361,9 +358,7 @@ fn prioritize_tiles_near_center(
         let dy = key.y as f32 + 0.5 - center_tile_y;
         dx.mul_add(dx, dy * dy)
     };
-    tiles.sort_by(|left, right| {
-        distance_squared(left).total_cmp(&distance_squared(right))
-    });
+    tiles.sort_by(|left, right| distance_squared(left).total_cmp(&distance_squared(right)));
 }
 
 fn same_tile_set(left: &[VectorTileKey], right: &[VectorTileKey]) -> bool {
@@ -2723,7 +2718,9 @@ impl PlanCrawlerApp {
                 cache.requested_tiles.clear();
                 // An empty request tells the worker to discard any tiles queued
                 // for a region that has moved entirely outside the viewport.
-                let _ = cache.render_tx.send(VectorTileRequest { tiles: Vec::new() });
+                let _ = cache
+                    .render_tx
+                    .send(VectorTileRequest { tiles: Vec::new() });
             }
             return Vec::new();
         }
@@ -5409,15 +5406,24 @@ mod tests {
 
     #[test]
     fn newer_tile_requests_replace_obsolete_queued_work_and_deduplicate() {
-        let old = VectorTileKey { scale_bucket: 0, x: 0, y: 0 };
-        let current = VectorTileKey { scale_bucket: 2, x: 4, y: 5 };
-        let next = VectorTileKey { scale_bucket: 2, x: 5, y: 5 };
+        let old = VectorTileKey {
+            scale_bucket: 0,
+            x: 0,
+            y: 0,
+        };
+        let current = VectorTileKey {
+            scale_bucket: 2,
+            x: 4,
+            y: 5,
+        };
+        let next = VectorTileKey {
+            scale_bucket: 2,
+            x: 5,
+            y: 5,
+        };
         let mut pending = VecDeque::from([old]);
 
-        replace_pending_tile_request(
-            &mut pending,
-            vec![current, next, current],
-        );
+        replace_pending_tile_request(&mut pending, vec![current, next, current]);
 
         assert_eq!(pending, VecDeque::from([current, next]));
         replace_pending_tile_request(&mut pending, Vec::new());
@@ -5427,10 +5433,26 @@ mod tests {
     #[test]
     fn visible_tiles_are_prioritized_from_the_viewport_center() {
         let mut tiles = vec![
-            VectorTileKey { scale_bucket: 0, x: 0, y: 0 },
-            VectorTileKey { scale_bucket: 0, x: 3, y: 3 },
-            VectorTileKey { scale_bucket: 0, x: 2, y: 2 },
-            VectorTileKey { scale_bucket: 0, x: 1, y: 1 },
+            VectorTileKey {
+                scale_bucket: 0,
+                x: 0,
+                y: 0,
+            },
+            VectorTileKey {
+                scale_bucket: 0,
+                x: 3,
+                y: 3,
+            },
+            VectorTileKey {
+                scale_bucket: 0,
+                x: 2,
+                y: 2,
+            },
+            VectorTileKey {
+                scale_bucket: 0,
+                x: 1,
+                y: 1,
+            },
         ];
 
         prioritize_tiles_near_center(&mut tiles, 2.5, 2.5);
@@ -5441,8 +5463,16 @@ mod tests {
 
     #[test]
     fn visible_tile_set_comparison_ignores_priority_order() {
-        let first = VectorTileKey { scale_bucket: 0, x: 0, y: 0 };
-        let second = VectorTileKey { scale_bucket: 0, x: 1, y: 0 };
+        let first = VectorTileKey {
+            scale_bucket: 0,
+            x: 0,
+            y: 0,
+        };
+        let second = VectorTileKey {
+            scale_bucket: 0,
+            x: 1,
+            y: 0,
+        };
         assert!(same_tile_set(&[first, second], &[second, first]));
         assert!(!same_tile_set(&[first], &[second]));
     }

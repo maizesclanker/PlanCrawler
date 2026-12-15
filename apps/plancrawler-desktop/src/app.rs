@@ -2717,6 +2717,14 @@ impl PlanCrawlerApp {
         let visible_bottom = ((viewport_rect.max.y - image_rect.min.y) * pixels_per_point / scale)
             .min(cache.svg_height);
         if visible_right <= visible_left || visible_bottom <= visible_top {
+            if !cache.last_visible_tiles.is_empty() {
+                cache.last_visible_tiles.clear();
+                cache.fallback_tiles.clear();
+                cache.requested_tiles.clear();
+                // An empty request tells the worker to discard any tiles queued
+                // for a region that has moved entirely outside the viewport.
+                let _ = cache.render_tx.send(VectorTileRequest { tiles: Vec::new() });
+            }
             return Vec::new();
         }
 
@@ -2759,7 +2767,7 @@ impl PlanCrawlerApp {
         // Promote the previous visible set only when it is fully available.
         // Keep it as a temporary preview until every tile for the new viewport
         // has arrived, so changing zoom buckets never blanks the drawing.
-        if cache.last_visible_tiles != visible_tiles
+        if !same_tile_set(&cache.last_visible_tiles, &visible_tiles)
             && !cache.last_visible_tiles.is_empty()
             && cache
                 .last_visible_tiles

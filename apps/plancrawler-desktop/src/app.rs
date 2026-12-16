@@ -303,6 +303,9 @@ struct TextureCache {
     logical_size: [usize; 2],
     svg_width: f32,
     svg_height: f32,
+    /// View transform used by the cached tile set, for a correctly aligned page preview.
+    last_view_zoom: f32,
+    last_view_offset: Vec2,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -3094,6 +3097,8 @@ impl PlanCrawlerApp {
                     logical_size,
                     svg_width: svg_size.width(),
                     svg_height: svg_size.height(),
+                    last_view_zoom: 1.0,
+                    last_view_offset: Vec2::ZERO,
                 });
                 self.status = format!(
                     "Viewing {drawing_title}, page {}. Vector PDF scene loaded.",
@@ -4406,6 +4411,10 @@ impl PlanCrawlerApp {
 
                 let _visible_tiles =
                     self.ensure_vector_view_texture(&ctx, viewport_rect, image_rect);
+                if let Some(cache) = self.page_texture.as_mut() {
+                    cache.last_view_zoom = self.view_zoom;
+                    cache.last_view_offset = self.view_offset;
+                }
                 self.cache_page_preview_when_ready();
 
                 let painter = ui.painter().with_clip_rect(viewport_rect);
@@ -4422,10 +4431,10 @@ impl PlanCrawlerApp {
                         .min(available.y / preview_height)
                         .clamp(0.05, 1.0);
                     let preview_rect = Rect::from_center_size(
-                        viewport_rect.center() + self.view_offset,
+                        viewport_rect.center() + preview.last_view_offset,
                         Vec2::new(
-                            preview_width * preview_fit * self.view_zoom,
-                            preview_height * preview_fit * self.view_zoom,
+                            preview_width * preview_fit * preview.last_view_zoom,
+                            preview_height * preview_fit * preview.last_view_zoom,
                         ),
                     );
                     paint_cached_vector_page(&painter, preview, preview_rect);

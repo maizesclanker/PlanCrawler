@@ -19,7 +19,10 @@ use plancrawler_core::{
 };
 use uuid::Uuid;
 
-use crate::panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button};
+use crate::{
+    panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button},
+    pdf_snap::{SnapKind, SnapMatch, SnapSettings, VectorSnapIndex},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ToolMode {
@@ -293,6 +296,8 @@ struct TextureCache {
     /// vector tiles. The UI owns only the visible GPU texture subset.
     render_tx: Sender<VectorTileRequest>,
     render_rx: Receiver<VectorTileResult>,
+    snap_rx: Receiver<Arc<VectorSnapIndex>>,
+    snap_index: Option<Arc<VectorSnapIndex>>,
     tile_textures: HashMap<VectorTileKey, TextureHandle>,
     tile_lru: VecDeque<VectorTileKey>,
     requested_tiles: HashSet<VectorTileKey>,
@@ -691,9 +696,27 @@ fn render_indexed_vector_tile(
 
 fn spawn_vector_render_worker(
     svg_tree: resvg::usvg::Tree,
-) -> (Sender<VectorTileRequest>, Receiver<VectorTileResult>) {
+    logical_scale: [f64; 2],
+) -> (
+    Sender<VectorTileRequest>,
+    Receiver<VectorTileResult>,
+    Receiver<Arc<VectorSnapIndex>>,
+) {
     let (request_tx, request_rx) = mpsc::channel::<VectorTileRequest>();
     let (result_tx, result_rx) = mpsc::channel::<VectorTileResult>();
+    let (snap_tx, snap_rx) = mpsc::channel::<Arc<VectorSnapIndex>>();
+    let svg_tree = Arc::new(svg_tree);
+
+    // The retained usvg tree is immutable and shareable. Build snapping geometry
+    // on its own worker so the first visible PDF tiles are not delayed by it.
+    let snap_tree = Arc::clone(&svg_tree);
+    std::thread::Builder::new()
+        .name("plancrawler-vector-snaps".to_owned())
+        .spawn(move || {
+            let index = Arc::new(VectorSnapIndex::build(&snap_tree, logical_scale));
+            let _ = snap_tx.send(index);
+        })
+        .expect("could not start PDF vector snap-index worker");
 
     std::thread::Builder::new()
         .name("plancrawler-vector-tiles".to_owned())
@@ -771,7 +794,7 @@ fn spawn_vector_render_worker(
         })
         .expect("could not start PDF vector tile worker");
 
-    (request_tx, result_rx)
+    (request_tx, result_rx, snap_rx)
 }
 
 type DrawingPanelEntry = (Uuid, String, String, usize, Vec<(usize, String)>);
@@ -837,6 +860,7 @@ pub struct PlanCrawlerApp {
     redo_stack: Vec<ProjectHistory>,
     status: String,
     pdfium: Option<Pdfium>,
+    snap_settings: SnapSettings,
     /// Tile cache and retained SVG worker for the currently selected page.
     page_texture: Option<TextureCache>,
     /// Last displayed page, kept underneath a new page until its visible tiles are ready.
@@ -961,6 +985,7 @@ impl PlanCrawlerApp {
             redo_stack: Vec::new(),
             status: String::new(),
             pdfium,
+            snap_settings: SnapSettings::default(),
             page_texture: None,
             page_preview_texture: None,
             cached_page_textures: VecDeque::new(),
@@ -986,6 +1011,34 @@ impl PlanCrawlerApp {
                 format!("Recovery settings could not be loaded; defaults are active: {error}");
         }
         app
+    }
+
+
+    fn snap_active_page_point(&self, point: Point2D, tolerance_page: f64) -> Option<SnapMatch> {
+        if !self.snap_settings.enabled {
+            return None;
+        }
+        self.page_texture
+            .as_ref()?
+            .snap_index
+            .as_ref()?
+            .snap(point, tolerance_page, self.snap_settings)
+    }
+
+    fn resolve_drawing_point(
+        &self,
+        point: Point2D,
+        shift_held: bool,
+        tolerance_page: f64,
+    ) -> (Point2D, Option<SnapMatch>) {
+        // Shift/polar constraints are applied first; an enabled object snap
+        // then takes precedence when a real PDF geometry candidate is nearby.
+        let constrained = self.snap_drawing_point(point, shift_held);
+        if let Some(snap) = self.snap_active_page_point(constrained, tolerance_page) {
+            (snap.point, Some(snap))
+        } else {
+            (constrained, None)
+        }
     }
 
     fn add_initial_items(&mut self) {
@@ -3104,11 +3157,18 @@ impl PlanCrawlerApp {
                     (svg_size[1] * scale).round().max(1.0) as usize,
                 ];
                 let svg_size = svg_tree.size();
-                let (render_tx, render_rx) = spawn_vector_render_worker(svg_tree);
+                let logical_scale = [
+                    logical_size[0] as f64 / f64::from(svg_size.width()),
+                    logical_size[1] as f64 / f64::from(svg_size.height()),
+                ];
+                let (render_tx, render_rx, snap_rx) =
+                    spawn_vector_render_worker(svg_tree, logical_scale);
                 self.page_texture = Some(TextureCache {
                     key,
                     render_tx,
                     render_rx,
+                    snap_rx,
+                    snap_index: None,
                     tile_textures: HashMap::new(),
                     tile_lru: VecDeque::new(),
                     requested_tiles: HashSet::new(),
@@ -3144,6 +3204,15 @@ impl PlanCrawlerApp {
         let Some(cache) = self.page_texture.as_mut() else {
             return Vec::new();
         };
+        if cache.snap_index.is_none() {
+            match cache.snap_rx.try_recv() {
+                Ok(index) => cache.snap_index = Some(index),
+                Err(mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {}
+            }
+        }
 
         // usvg dimensions are CSS pixels. Quarter-octave buckets reduce
         // rerendering during small wheel movements; cached tiles are linearly
@@ -4031,6 +4100,57 @@ impl PlanCrawlerApp {
         });
     }
 
+
+    fn show_snap_toolbar(&mut self, ui: &mut egui::Ui) {
+        let index_ready = self
+            .page_texture
+            .as_ref()
+            .is_some_and(|cache| cache.snap_index.is_some());
+        let has_active_page = self.active_drawing_id.is_some();
+
+        egui::TopBottomPanel::bottom("object_snap_toolbar")
+            .exact_height(30.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(32, 36, 40))
+                    .inner_margin(egui::Margin::symmetric(8, 2)),
+            )
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.spacing_mut().button_padding = Vec2::new(6.0, 2.0);
+                ui.horizontal_centered(|ui| {
+                    let enabled = self.snap_settings.enabled;
+                    if ui.selectable_label(enabled, "OSNAP").clicked() {
+                        self.snap_settings.enabled = !enabled;
+                    }
+                    ui.separator();
+                    snap_mode_button(ui, &mut self.snap_settings.endpoint, "END", "Endpoint");
+                    snap_mode_button(ui, &mut self.snap_settings.midpoint, "MID", "Midpoint");
+                    snap_mode_button(
+                        ui,
+                        &mut self.snap_settings.intersection,
+                        "INT",
+                        "Intersection",
+                    );
+                    snap_mode_button(ui, &mut self.snap_settings.nearest, "NEA", "Nearest");
+                    snap_mode_button(ui, &mut self.snap_settings.center, "CEN", "Center");
+                    snap_mode_button(ui, &mut self.snap_settings.quadrant, "QUAD", "Quadrant");
+                    ui.with_layout(
+                        egui::Layout::right_to_left(egui::Align::Center),
+                        |ui| {
+                            ui.small(if !has_active_page {
+                                "No PDF page"
+                            } else if index_ready {
+                                "Vector snap index ready"
+                            } else {
+                                "Indexing PDF geometry…"
+                            });
+                        },
+                    );
+                });
+            });
+    }
+
     fn show_canvas(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if self.calibration_input_units != self.unit_system {
@@ -4545,7 +4665,9 @@ impl PlanCrawlerApp {
                     && let Some(position) = ctx.input(|input| input.pointer.interact_pos())
                     && image_rect.contains(position)
                 {
-                    let point = screen_to_page(position);
+                    let raw_point = screen_to_page(position);
+                    let tolerance = 10.0 / screen_scale.max(0.001) as f64;
+                    let (point, _) = self.resolve_drawing_point(raw_point, false, tolerance);
                     if self
                         .pending_points
                         .last()
@@ -4587,7 +4709,9 @@ impl PlanCrawlerApp {
                             self.select_element_at(point, tolerance);
                         }
                     } else if self.mode != ToolMode::Pen {
-                        let snapped = self.snap_drawing_point(point, shift_held);
+                        let tolerance = 10.0 / screen_scale.max(0.001) as f64;
+                        let (snapped, _) =
+                            self.resolve_drawing_point(point, shift_held, tolerance);
                         self.handle_page_click(snapped);
                     }
                 }
@@ -4638,11 +4762,22 @@ impl PlanCrawlerApp {
                     }
                 });
 
-                let cursor_page = ctx
+                let raw_cursor_page = ctx
                     .input(|input| input.pointer.hover_pos())
                     .filter(|position| image_rect.contains(*position))
-                    .map(screen_to_page)
-                    .map(|point| self.snap_drawing_point(point, shift_held));
+                    .map(screen_to_page);
+                let (cursor_page, cursor_snap) = if let Some(point) = raw_cursor_page {
+                    if matches!(self.mode, ToolMode::Select) {
+                        (Some(point), None)
+                    } else {
+                        let tolerance = 10.0 / screen_scale.max(0.001) as f64;
+                        let (resolved, snap) =
+                            self.resolve_drawing_point(point, shift_held, tolerance);
+                        (Some(resolved), snap)
+                    }
+                } else {
+                    (None, None)
+                };
                 if cursor_page.is_some()
                     && (!self.pending_points.is_empty() || self.add_vector_point_mode)
                 {
@@ -4674,6 +4809,10 @@ impl PlanCrawlerApp {
                         [Pos2::new(cursor.x, image_rect.top()), Pos2::new(cursor.x, image_rect.bottom())],
                         crosshair,
                     );
+                }
+                if let Some(snap) = cursor_snap {
+                    let marker = page_point_to_screen(snap.point, image_rect, logical_size);
+                    paint_snap_marker(&painter, marker, snap.kind);
                 }
             } else if self.active_drawing_id.is_none() {
                 ui.centered_and_justified(|ui| {
@@ -5018,6 +5157,84 @@ impl PlanCrawlerApp {
     }
 }
 
+
+fn snap_mode_button(ui: &mut egui::Ui, enabled: &mut bool, label: &str, help: &str) {
+    let response = ui.selectable_label(*enabled, label);
+    if response.clicked() {
+        *enabled = !*enabled;
+    }
+    response.on_hover_text(format!("{help} object snap"));
+}
+
+fn paint_snap_marker(painter: &egui::Painter, center: Pos2, kind: SnapKind) {
+    let color = Color32::from_rgb(80, 235, 190);
+    let stroke = Stroke::new(1.6, color);
+    let radius = 6.0;
+    match kind {
+        SnapKind::Endpoint => {
+            let rect = Rect::from_center_size(center, Vec2::splat(radius * 1.7));
+            let corners = [
+                rect.left_top(), rect.right_top(), rect.right_bottom(),
+                rect.left_bottom(), rect.left_top(),
+            ];
+            for pair in corners.windows(2) {
+                painter.line_segment([pair[0], pair[1]], stroke);
+            }
+        }
+        SnapKind::Midpoint => {
+            let top = center + Vec2::new(0.0, -radius);
+            let left = center + Vec2::new(-radius, radius * 0.7);
+            let right = center + Vec2::new(radius, radius * 0.7);
+            painter.line_segment([top, left], stroke);
+            painter.line_segment([left, right], stroke);
+            painter.line_segment([right, top], stroke);
+        }
+        SnapKind::Intersection => {
+            painter.circle_stroke(center, radius, stroke);
+            painter.line_segment(
+                [center + Vec2::new(-radius - 2.0, 0.0), center + Vec2::new(radius + 2.0, 0.0)],
+                stroke,
+            );
+            painter.line_segment(
+                [center + Vec2::new(0.0, -radius - 2.0), center + Vec2::new(0.0, radius + 2.0)],
+                stroke,
+            );
+        }
+        SnapKind::Nearest => {
+            let top = center + Vec2::new(0.0, -radius);
+            let right = center + Vec2::new(radius, 0.0);
+            let bottom = center + Vec2::new(0.0, radius);
+            let left = center + Vec2::new(-radius, 0.0);
+            painter.line_segment([top, right], stroke);
+            painter.line_segment([right, bottom], stroke);
+            painter.line_segment([bottom, left], stroke);
+            painter.line_segment([left, top], stroke);
+        }
+        SnapKind::Center => {
+            painter.circle_stroke(center, radius, stroke);
+            painter.circle_filled(center, 1.8, color);
+        }
+        SnapKind::Quadrant => {
+            painter.circle_stroke(center, radius, stroke);
+            painter.line_segment(
+                [center + Vec2::new(-radius - 2.0, 0.0), center + Vec2::new(radius + 2.0, 0.0)],
+                stroke,
+            );
+            painter.line_segment(
+                [center + Vec2::new(0.0, -radius - 2.0), center + Vec2::new(0.0, radius + 2.0)],
+                stroke,
+            );
+        }
+    }
+    painter.text(
+        center + Vec2::new(9.0, -9.0),
+        egui::Align2::LEFT_BOTTOM,
+        kind.short_label(),
+        egui::FontId::proportional(9.0),
+        color,
+    );
+}
+
 impl Drop for PlanCrawlerApp {
     fn drop(&mut self) {
         let _pdfium_guard = pdfium_api_lock();
@@ -5033,6 +5250,7 @@ impl eframe::App for PlanCrawlerApp {
         self.show_top_bar(ui);
         self.show_drawings_panel(ui);
         self.show_right_dock(ui);
+        self.show_snap_toolbar(ui);
         self.show_canvas(ui);
         self.show_dialogs(&ctx);
     }

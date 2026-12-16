@@ -1021,11 +1021,11 @@ impl PlanCrawlerApp {
             .iter()
             .position(|existing| existing.key == cache.key)
         {
-            self.cached_page_textures.remove(index);
+            let _ = self.cached_page_textures.remove(index);
         }
         self.cached_page_textures.push_back(cache);
         while self.cached_page_textures.len() > MAX_CACHED_PAGE_TEXTURES {
-            self.cached_page_textures.pop_front();
+            let _ = self.cached_page_textures.pop_front();
         }
     }
 

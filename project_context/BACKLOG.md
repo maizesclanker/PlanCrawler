@@ -1,6 +1,6 @@
 # Project backlog and next steps
 
-_Last reviewed: 2026-12-09_
+_Last reviewed: 2026-12-15_
 
 This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.md](../docs/ROADMAP.md); update both when priorities or status change.
 
@@ -62,7 +62,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## PDF renderer progress
 
-- [x] Keep the outgoing page visible until the incoming page's visible vector tiles render; add a two-entry recently viewed page cache, preserve per-page zoom/pan, trim inactive GPU textures, and cancel queued work on inactive page workers. Latest source commit `18f3206`; CI pending. Manual Windows validation still required.
+- [x] Keep the outgoing page visible until the incoming page's visible vector tiles render; add a two-entry recently viewed page cache, preserve per-page zoom/pan, trim inactive GPU textures, and cancel queued work on inactive page workers. Latest source commit `18f3206`; Rust CI and Debian packaging passed, Windows packaging pending. Manual Windows validation still required.
 - [ ] Manually verify page switching on Windows, including first-time loads, rapid back-and-forth navigation, switching away from a zoomed page, and memory stability on a large multi-page PDF.
 
 - [x] Integrate the vector-backed zpdf / SVG page pipeline and viewport-only resvg display cache (CI pending on integration commit).

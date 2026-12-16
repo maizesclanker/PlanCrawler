@@ -1,6 +1,6 @@
 # PlanCrawler conversation archive index
 
-_Last curated: 2026-12-11_
+_Last curated: 2026-12-15_
 
 This index covers PlanCrawler-related ChatGPT project conversations known to the current assistant context. It does not include unrelated PdfPuller or SiteCalc conversations.
 

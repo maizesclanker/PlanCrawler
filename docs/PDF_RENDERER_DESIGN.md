@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: vector-backed SVG scenes, visible-viewport tiles, page-space spatial culling, and page-switch preview/recent-page caching are active. Latest source commit `18f32062342caeb3ad60503e7f074a369e778b53`; Rust, Windows, and Debian CI runs are pending. Manual Windows validation remains required._
+_Status: vector-backed SVG scenes, visible-viewport tiles, page-space spatial culling, and page-switch preview/recent-page caching are active. Latest source commit `18f32062342caeb3ad60503e7f074a369e778b53`; Rust CI and Debian 13 packaging passed, Windows packaging is still running. Manual Windows validation remains required._
 
 ## Objective
 
@@ -48,7 +48,7 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 ## Next validation and work
 
-1. Run formatting, workspace tests, Clippy, Windows packaging, and Debian packaging on source commit `18f32062342caeb3ad60503e7f074a369e778b53`. Rust CI run `49683249531`, Windows package run `49683249570`, and Debian package run `49683249542` are pending.
+1. On source commit `18f32062342caeb3ad60503e7f074a369e778b53`, Rust formatting, 75 workspace tests, and Clippy passed (run `49683249531`); Debian 13 package passed (run `49683249542`); Windows x64 packaging is still in progress (run `49683249570`).
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
 4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.

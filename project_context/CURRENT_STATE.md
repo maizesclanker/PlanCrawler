@@ -9,7 +9,7 @@
 - A two-entry inactive-page LRU retains parsed SVG scenes/workers and last-visible GPU tiles. Inactive pages discard other GPU textures and cancel queued tile work; revisiting a page reuses what is retained and requests missing tiles. Each page worker's RGBA CPU LRU is 16 MiB, plus up to 12 off-screen GPU tiles for the current page.
 - New/open/recovered projects and PDF relinking invalidate all retained page caches. First-time PDF interpretation and SVG export remain synchronous; this work prevents the blank-canvas flash but does not yet make first-time page parsing asynchronous.
 - Latest source commit: `18f32062342caeb3ad60503e7f074a369e778b53`.
-- CI is running: [Rust quality workflow](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249531), [Windows x64 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249570), and [Debian 13 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249542). Manual Windows validation is still required.
+- CI: [Rust quality — 75 tests, formatting, and Clippy passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249531); [Debian 13 package passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249542); [Windows x64 package is running](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249570). Manual Windows validation is still required.
 
 
 ## Repository
@@ -20,7 +20,7 @@
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest source commit: `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` (visible-only vector tile scheduling; CI pending). Previous fully verified application source: `1952c9362020096007860eaeb03bc284777c61c9`.
+- Latest source commit: `18f32062342caeb3ad60503e7f074a369e778b53` (PDF page transition preview and bounded recent-page cache). Rust CI and Debian 13 packaging passed; Windows x64 package is pending. The documentation-only follow-up is `8e8a8e213164aa2919608e4079822d49e5a1fcb9`.
 - Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
 - Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
 - Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.
@@ -330,5 +330,5 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - Added a two-entry LRU for recently visited inactive pages. It retains the parsed SVG scene/worker and tiles from the last visible viewport while trimming other GPU textures. Each page worker's CPU RGBA LRU is 16 MiB. The current page, transition preview, and up to two inactive pages may retain scene/worker state.
 - Cache keys include drawing ID, page index, and PDF source path. New/open/recovered projects and PDF relinking clear stale page caches.
 - Source commits: `f254faf` initial page-transition cache, `7cc3e4e` borrow correction, `2bd6cb3` saved preview transform, `9347b68` inactive-worker queue cancellation, `5cdf124` formatting correction, and `18f3206` restore page-specific zoom/pan after saving the outgoing view.
-- Latest CI runs for `18f3206` are pending: Rust `49683249531`, Windows `49683249570`, Debian `49683249542`. Manual Windows validation remains required for first-time page changes, rapid back-and-forth switching, zoomed-page switching, page revisits, and memory use on the user's 58-page plan set.
+- CI for source `18f3206`: Rust formatting, 75 tests, and Clippy passed (run `49683249531`); Debian 13 packaging passed (run `49683249542`); Windows x64 packaging was still running at this note (run `49683249570`). Manual Windows validation remains required for first-time page changes, rapid back-and-forth switching, zoomed-page switching, page revisits, and memory use on the user's 58-page plan set.
 - PDF interpretation and SVG export still run synchronously on the UI thread during first-time page loads. This change prevents a blank/gray canvas during that load; it does not yet make initial interpretation asynchronous.

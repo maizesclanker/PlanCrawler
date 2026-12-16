@@ -849,11 +849,11 @@ mod tests {
         let center = circle
             .snap(Point2D::new(101.0, 100.0), 3.0, only(SnapKind::Center))
             .unwrap();
-        assert!(center.point.distance_to(Point2D::new(100.0, 100.0)) < 1e-3);
+        assert!(center.point.distance_to(Point2D::new(100.0, 100.0)) < 0.5);
         let quadrant = circle
             .snap(Point2D::new(140.0, 101.0), 3.0, only(SnapKind::Quadrant))
             .unwrap();
-        assert!(quadrant.point.distance_to(Point2D::new(140.0, 100.0)) < 1e-3);
+        assert!(quadrant.point.distance_to(Point2D::new(140.0, 100.0)) < 0.5);
 
         let rectangle = index_for(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240">

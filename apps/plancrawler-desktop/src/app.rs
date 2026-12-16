@@ -366,7 +366,6 @@ fn same_tile_set(left: &[VectorTileKey], right: &[VectorTileKey]) -> bool {
     left.len() == right.len() && left.iter().all(|key| right.contains(key))
 }
 
-
 /// Paint the last available vector tiles for a page into its page-space rect.
 /// Missing tiles are skipped; callers can use an older page as a temporary
 /// backdrop until the incoming page has a complete visible tile set.
@@ -990,7 +989,6 @@ impl PlanCrawlerApp {
             .add_takeoff_item(TakeoffItem::new("Site concrete", TakeoffKind::Linear));
         self.active_item_id = Some(concrete);
     }
-
 
     fn clear_page_texture_caches(&mut self) {
         self.page_texture = None;
@@ -3051,14 +3049,17 @@ impl PlanCrawlerApp {
     }
 
     fn ensure_page_texture(&mut self, _ctx: &egui::Context) {
-        let Some(drawing) = self.active_drawing() else {
+        let Some((drawing_id, source_path, drawing_title)) = self.active_drawing().map(|drawing| {
+            (
+                drawing.id,
+                drawing.source_path.clone(),
+                drawing.title.clone(),
+            )
+        }) else {
             self.clear_page_texture_caches();
             return;
         };
-        let key = format!(
-            "{}:{}:{}",
-            drawing.id, self.active_page, drawing.source_path
-        );
+        let key = format!("{}:{}:{}", drawing_id, self.active_page, source_path);
         self.select_page_texture(&key);
         if self
             .page_texture
@@ -3068,8 +3069,7 @@ impl PlanCrawlerApp {
             return;
         }
 
-        let path = PathBuf::from(&drawing.source_path);
-        let drawing_title = drawing.title.clone();
+        let path = PathBuf::from(source_path);
         match render_pdf_page_svg(&path, self.active_page) {
             Ok((svg_size, svg_tree)) => {
                 // Preserve the legacy logical page extent used by .plan

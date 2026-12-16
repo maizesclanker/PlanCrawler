@@ -326,8 +326,9 @@ struct VectorTileResult {
 const VECTOR_TILE_SIZE: u32 = 512;
 const VECTOR_TILE_GUTTER: u32 = 1;
 const VECTOR_TILE_PIXELS: u32 = VECTOR_TILE_SIZE + VECTOR_TILE_GUTTER * 2;
-const VECTOR_WORKER_CACHE_BYTES: usize = 32 * 1024 * 1024;
+const VECTOR_WORKER_CACHE_BYTES: usize = 16 * 1024 * 1024;
 const VECTOR_GPU_TILE_LIMIT: usize = 12;
+const MAX_CACHED_PAGE_TEXTURES: usize = 2;
 
 /// Use quarter-octave render buckets instead of eighth-octave buckets. This
 /// avoids rerendering on every small wheel movement while limiting temporary
@@ -363,6 +364,38 @@ fn prioritize_tiles_near_center(
 
 fn same_tile_set(left: &[VectorTileKey], right: &[VectorTileKey]) -> bool {
     left.len() == right.len() && left.iter().all(|key| right.contains(key))
+}
+
+
+/// Paint the last available vector tiles for a page into its page-space rect.
+/// Missing tiles are skipped; callers can use an older page as a temporary
+/// backdrop until the incoming page has a complete visible tile set.
+fn paint_cached_vector_page(painter: &egui::Painter, cache: &TextureCache, image_rect: Rect) {
+    let display_scale = image_rect.width() / cache.svg_width.max(1.0);
+    for key in cache.fallback_tiles.iter().chain(cache.last_visible_tiles.iter()) {
+        let Some(texture) = cache.tile_textures.get(key) else {
+            continue;
+        };
+        let bucket_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
+        let tile_origin_x = key.x as f32 * VECTOR_TILE_SIZE as f32 / bucket_scale;
+        let tile_origin_y = key.y as f32 * VECTOR_TILE_SIZE as f32 / bucket_scale;
+        let gutter = VECTOR_TILE_GUTTER as f32 / bucket_scale;
+        let tile_extent = VECTOR_TILE_PIXELS as f32 / bucket_scale;
+        let tile_rect = Rect::from_min_size(
+            image_rect.min
+                + Vec2::new(
+                    (tile_origin_x - gutter) * display_scale,
+                    (tile_origin_y - gutter) * display_scale,
+                ),
+            Vec2::splat(tile_extent * display_scale),
+        );
+        painter.image(
+            texture.id(),
+            tile_rect,
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
 }
 
 const VECTOR_SCENE_GRID_CELL_SIZE: f32 = 256.0;
@@ -798,7 +831,12 @@ pub struct PlanCrawlerApp {
     redo_stack: Vec<ProjectHistory>,
     status: String,
     pdfium: Option<Pdfium>,
+    /// Tile cache and retained SVG worker for the currently selected page.
     page_texture: Option<TextureCache>,
+    /// Last displayed page, kept underneath a new page until its visible tiles are ready.
+    page_preview_texture: Option<TextureCache>,
+    /// Small LRU of recently viewed pages, including their parsed SVG scenes and visible tiles.
+    cached_page_textures: VecDeque<TextureCache>,
 }
 
 const BASE_PDF_RENDER_WIDTH: usize = 1600;
@@ -918,6 +956,8 @@ impl PlanCrawlerApp {
             status: String::new(),
             pdfium,
             page_texture: None,
+            page_preview_texture: None,
+            cached_page_textures: VecDeque::new(),
         };
         app.add_initial_items();
         app.last_autosaved_modified_at = app.project.modified_at;
@@ -951,6 +991,114 @@ impl PlanCrawlerApp {
         self.active_item_id = Some(concrete);
     }
 
+
+    fn clear_page_texture_caches(&mut self) {
+        self.page_texture = None;
+        self.page_preview_texture = None;
+        self.cached_page_textures.clear();
+    }
+
+    fn store_cached_page_texture(&mut self, mut cache: TextureCache) {
+        // Inactive pages only need the tiles from their last visible viewport.
+        // Retaining those gives fast back-and-forth navigation without keeping
+        // all off-screen tiles for every visited sheet in GPU memory.
+        let retained: HashSet<VectorTileKey> = cache
+            .last_visible_tiles
+            .iter()
+            .chain(cache.fallback_tiles.iter())
+            .copied()
+            .collect();
+        cache.tile_textures.retain(|key, _| retained.contains(key));
+        cache.tile_lru.retain(|key| retained.contains(key));
+
+        if let Some(index) = self
+            .cached_page_textures
+            .iter()
+            .position(|existing| existing.key == cache.key)
+        {
+            self.cached_page_textures.remove(index);
+        }
+        self.cached_page_textures.push_back(cache);
+        while self.cached_page_textures.len() > MAX_CACHED_PAGE_TEXTURES {
+            self.cached_page_textures.pop_front();
+        }
+    }
+
+    fn select_page_texture(&mut self, key: &str) {
+        if self
+            .page_texture
+            .as_ref()
+            .is_some_and(|cache| cache.key == key)
+        {
+            return;
+        }
+
+        // Returning directly to the page currently serving as the preview is
+        // a cache hit too. Preserve any partially rendered page in the LRU.
+        if self
+            .page_preview_texture
+            .as_ref()
+            .is_some_and(|cache| cache.key == key)
+        {
+            if let Some(current) = self.page_texture.take() {
+                self.store_cached_page_texture(current);
+            }
+            self.page_texture = self.page_preview_texture.take();
+            return;
+        }
+
+        let cached_index = self
+            .cached_page_textures
+            .iter()
+            .position(|cache| cache.key == key);
+        let next_page = cached_index
+            .and_then(|index| self.cached_page_textures.remove(index));
+
+        // Keep the oldest still-visible page as the backdrop if the current
+        // page is itself still loading. Otherwise the current page becomes
+        // the backdrop for the incoming page.
+        let previous_preview = self.page_preview_texture.take();
+        let current_page = self.page_texture.take();
+        if let Some(previous_preview) = previous_preview {
+            if let Some(current_page) = current_page {
+                self.store_cached_page_texture(current_page);
+            }
+            self.page_preview_texture = Some(previous_preview);
+        } else {
+            self.page_preview_texture = current_page;
+        }
+        self.page_texture = next_page;
+    }
+
+    fn prepare_page_texture_for_active_page(&mut self) {
+        let key = self.active_drawing().map(|drawing| {
+            format!(
+                "{}:{}:{}",
+                drawing.id, self.active_page, drawing.source_path
+            )
+        });
+        if let Some(key) = key {
+            self.select_page_texture(&key);
+        } else {
+            self.clear_page_texture_caches();
+        }
+    }
+
+    fn cache_page_preview_when_ready(&mut self) {
+        let incoming_page_is_ready = self.page_texture.as_ref().is_some_and(|cache| {
+            !cache.last_visible_tiles.is_empty()
+                && cache
+                    .last_visible_tiles
+                    .iter()
+                    .all(|key| cache.tile_textures.contains_key(key))
+        });
+        if incoming_page_is_ready
+            && let Some(preview) = self.page_preview_texture.take()
+        {
+            self.store_cached_page_texture(preview);
+        }
+    }
+
     fn new_project(&mut self) {
         self.project = Project::new("Untitled Project");
         self.project_path = None;
@@ -965,7 +1113,7 @@ impl PlanCrawlerApp {
         self.pending_points.clear();
         self.pending_arc_points.clear();
         self.mark_next_point_as_arc = false;
-        self.page_texture = None;
+        self.clear_page_texture_caches();
         self.page_thumbnail_cache.clear();
         self.view_zoom = 1.0;
         self.view_offset = Vec2::ZERO;
@@ -1016,7 +1164,7 @@ impl PlanCrawlerApp {
                 self.selected_vertex = None;
                 self.add_vector_point_mode = false;
                 self.active_drag = None;
-                self.page_texture = None;
+                self.clear_page_texture_caches();
                 self.page_thumbnail_cache.clear();
                 self.view_zoom = 1.0;
                 self.view_offset = Vec2::ZERO;
@@ -1101,7 +1249,7 @@ impl PlanCrawlerApp {
                     self.selected_markup_id = None;
                     self.selected_vertex = None;
                     self.active_drag = None;
-                    self.page_texture = None;
+                    self.clear_page_texture_caches();
                     self.page_thumbnail_cache.clear();
                     self.undo_stack.clear();
                     self.redo_stack.clear();
@@ -1162,7 +1310,7 @@ impl PlanCrawlerApp {
         drawing.source_path = resolved_path.to_string_lossy().into_owned();
         let drawing_title = drawing.title.clone();
         self.project.touch();
-        self.page_texture = None;
+        self.clear_page_texture_caches();
         self.page_thumbnail_cache
             .retain(|(id, _), _| *id != drawing_id);
         self.status = format!(
@@ -1282,7 +1430,7 @@ impl PlanCrawlerApp {
                 self.selected_measurement_id = None;
                 self.selected_markup_id = None;
                 self.selected_vertex = None;
-                self.page_texture = None;
+                self.clear_page_texture_caches();
                 self.page_thumbnail_cache.clear();
                 self.undo_stack.clear();
                 self.redo_stack.clear();
@@ -1403,7 +1551,7 @@ impl PlanCrawlerApp {
         );
         self.active_drawing_id = Some(drawing_id);
         self.active_page = 0;
-        self.page_texture = None;
+        self.prepare_page_texture_for_active_page();
         self.pending_points.clear();
         self.pending_arc_points.clear();
         self.mark_next_point_as_arc = false;
@@ -2412,7 +2560,7 @@ impl PlanCrawlerApp {
             self.active_drawing_id = Some(drawing_id);
             self.active_page = page_index;
             self.scale_preset = ScalePreset::Custom;
-            self.page_texture = None;
+            self.prepare_page_texture_for_active_page();
             self.pending_points.clear();
             self.pending_arc_points.clear();
             self.mark_next_point_as_arc = false;
@@ -2904,13 +3052,14 @@ impl PlanCrawlerApp {
 
     fn ensure_page_texture(&mut self, _ctx: &egui::Context) {
         let Some(drawing) = self.active_drawing() else {
-            self.page_texture = None;
+            self.clear_page_texture_caches();
             return;
         };
         let key = format!(
             "{}:{}:{}",
             drawing.id, self.active_page, drawing.source_path
         );
+        self.select_page_texture(&key);
         if self
             .page_texture
             .as_ref()
@@ -4255,48 +4404,34 @@ impl PlanCrawlerApp {
                 let image_rect =
                     Rect::from_center_size(viewport_rect.center() + self.view_offset, display_size);
 
-                let visible_tiles =
+                let _visible_tiles =
                     self.ensure_vector_view_texture(&ctx, viewport_rect, image_rect);
+                self.cache_page_preview_when_ready();
+
                 let painter = ui.painter().with_clip_rect(viewport_rect);
                 painter.rect_filled(viewport_rect, 0.0, Color32::from_gray(45));
-                if let Some(cache) = self.page_texture.as_ref() {
-                    let display_scale = image_rect.width() / cache.svg_width.max(1.0);
-                    let paint_tile = |key: &VectorTileKey| {
-                        let Some(texture) = cache.tile_textures.get(key) else {
-                            return;
-                        };
-                        let bucket_scale = 2.0_f32.powf(key.scale_bucket as f32 / 8.0);
-                        let tile_origin_x =
-                            key.x as f32 * VECTOR_TILE_SIZE as f32 / bucket_scale;
-                        let tile_origin_y =
-                            key.y as f32 * VECTOR_TILE_SIZE as f32 / bucket_scale;
-                        let gutter = VECTOR_TILE_GUTTER as f32 / bucket_scale;
-                        let tile_extent = VECTOR_TILE_PIXELS as f32 / bucket_scale;
-                        let tile_rect = Rect::from_min_size(
-                            image_rect.min
-                                + Vec2::new(
-                                    (tile_origin_x - gutter) * display_scale,
-                                    (tile_origin_y - gutter) * display_scale,
-                                ),
-                            Vec2::splat(tile_extent * display_scale),
-                        );
-                        painter.image(
-                            texture.id(),
-                            tile_rect,
-                            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                            Color32::WHITE,
-                        );
-                    };
 
-                    // First stretch the last complete viewport as a preview.
-                    // Then paint any newly rendered tiles over it for immediate
-                    // progressive sharpening as the new scale bucket completes.
-                    for key in &cache.fallback_tiles {
-                        paint_tile(key);
-                    }
-                    for key in &visible_tiles {
-                        paint_tile(key);
-                    }
+                // Keep the outgoing page visible beneath the incoming page.
+                // New tiles are drawn on top; the preview is released only
+                // when the whole visible region can be drawn without exposing
+                // the gray canvas background.
+                if let Some(preview) = self.page_preview_texture.as_ref() {
+                    let preview_width = preview.logical_size[0].max(1) as f32;
+                    let preview_height = preview.logical_size[1].max(1) as f32;
+                    let preview_fit = (available.x / preview_width)
+                        .min(available.y / preview_height)
+                        .clamp(0.05, 1.0);
+                    let preview_rect = Rect::from_center_size(
+                        viewport_rect.center() + self.view_offset,
+                        Vec2::new(
+                            preview_width * preview_fit * self.view_zoom,
+                            preview_height * preview_fit * self.view_zoom,
+                        ),
+                    );
+                    paint_cached_vector_page(&painter, preview, preview_rect);
+                }
+                if let Some(cache) = self.page_texture.as_ref() {
+                    paint_cached_vector_page(&painter, cache, image_rect);
                 }
 
                 let screen_to_page = |position: Pos2| {

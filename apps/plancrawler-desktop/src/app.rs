@@ -1053,6 +1053,10 @@ impl PlanCrawlerApp {
                 self.store_cached_page_texture(current);
             }
             self.page_texture = self.page_preview_texture.take();
+            if let Some(cache) = self.page_texture.as_ref() {
+                self.view_zoom = cache.last_view_zoom;
+                self.view_offset = cache.last_view_offset;
+            }
             return;
         }
 
@@ -1076,9 +1080,18 @@ impl PlanCrawlerApp {
             self.page_preview_texture = current_page;
         }
         self.page_texture = next_page;
+        if let Some(cache) = self.page_texture.as_ref() {
+            self.view_zoom = cache.last_view_zoom;
+            self.view_offset = cache.last_view_offset;
+        }
     }
 
     fn prepare_page_texture_for_active_page(&mut self) {
+        // Capture the outgoing page's live view before changing its cache role.
+        if let Some(cache) = self.page_texture.as_mut() {
+            cache.last_view_zoom = self.view_zoom;
+            cache.last_view_offset = self.view_offset;
+        }
         let key = self.active_drawing().map(|drawing| {
             format!(
                 "{}:{}:{}",
@@ -2566,6 +2579,8 @@ impl PlanCrawlerApp {
             self.active_drawing_id = Some(drawing_id);
             self.active_page = page_index;
             self.scale_preset = ScalePreset::Custom;
+            self.view_zoom = 1.0;
+            self.view_offset = Vec2::ZERO;
             self.prepare_page_texture_for_active_page();
             self.pending_points.clear();
             self.pending_arc_points.clear();
@@ -2575,8 +2590,6 @@ impl PlanCrawlerApp {
             self.selected_vertex = None;
             self.add_vector_point_mode = false;
             self.active_drag = None;
-            self.view_zoom = 1.0;
-            self.view_offset = Vec2::ZERO;
         }
     }
 

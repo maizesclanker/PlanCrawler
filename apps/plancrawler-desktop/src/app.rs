@@ -5257,9 +5257,9 @@ impl eframe::App for PlanCrawlerApp {
         self.autosave_recovery_if_needed(&ctx);
         self.handle_keyboard_shortcuts(&ctx);
         self.show_top_bar(ui);
+        self.show_snap_toolbar(ui);
         self.show_drawings_panel(ui);
         self.show_right_dock(ui);
-        self.show_snap_toolbar(ui);
         self.show_canvas(ui);
         self.show_dialogs(&ctx);
     }

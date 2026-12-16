@@ -1007,8 +1007,7 @@ impl PlanCrawlerApp {
         // Inactive pages only need the tiles from their last visible viewport.
         // Retaining those gives fast back-and-forth navigation without keeping
         // all off-screen tiles for every visited sheet in GPU memory.
-        let retained: HashSet<VectorTileKey> =
-            cache.last_visible_tiles.iter().copied().collect();
+        let retained: HashSet<VectorTileKey> = cache.last_visible_tiles.iter().copied().collect();
         cache.tile_textures.retain(|key, _| retained.contains(key));
         cache.tile_lru.retain(|key| retained.contains(key));
         cache.fallback_tiles.clear();

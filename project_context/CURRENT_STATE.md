@@ -324,3 +324,14 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - Tile keys combine page-local tile coordinates with a quantized scale bucket (1/8 octave). Existing tiles are reused when panning; nearby zoom levels may reuse a bucket with linear texture resampling.
 - Background worker owns a 48 MiB RGBA tile LRU. UI retains up to 32 off-screen GPU tile textures in addition to all currently visible tiles, evicting off-screen least-recently-used entries first.
 - This is source implementation; build/CI and Windows visual/performance validation are pending. Check tile seams, rapid pan, zoom transitions, and memory stability.
+
+## PDF page-switch preview and recent-page cache — 2026-12-15
+
+- User reported that the canvas flashes as each new PDF page loads. Source inspection found that `activate_page()` discarded the active `TextureCache`, leaving a gray canvas while the new page's first tiles rendered.
+- Page navigation now keeps the outgoing page cache as a temporary backdrop. The incoming page is painted above it as tiles arrive; the backdrop is released only after all tiles intersecting the incoming visible viewport are available.
+- The backdrop preserves the outgoing page's own zoom and pan transform so its cached tiles remain aligned even when the user switches away from a zoomed-in view.
+- Added a two-entry LRU for recently visited inactive pages. It retains the parsed SVG scene/worker and tiles from the last visible viewport while trimming other GPU textures. Each page worker's CPU RGBA LRU is 16 MiB. The current page, transition preview, and up to two inactive pages may retain scene/worker state.
+- Cache keys include drawing ID, page index, and PDF source path. New/open/recovered projects and PDF relinking clear stale page caches.
+- Source commits: `f254faf` initial page-transition cache, `7cc3e4e` borrow/format correction, `2bd6cb3` saved preview view transform.
+- CI for `2bd6cb321146defc86258bcfe6846a129cd89e6c` is pending. Manual Windows validation remains required for first-time page changes, rapid back-and-forth switching, zoomed-page switching, and memory use on the user's 58-page plan set.
+- PDF interpretation and SVG export still run synchronously on the UI thread during first-time page loads. This change prevents a blank/gray canvas during that load; it does not yet make initial interpretation asynchronous.

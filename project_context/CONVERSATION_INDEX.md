@@ -73,3 +73,5 @@ For each future PlanCrawler conversation:
 
 
 - 2026-12-15 — Implemented page-space SVG spatial culling for visible PDF tiles. The background worker builds a 256-unit uniform-grid index, queries intersecting nodes per tile, restores paint order, and keeps effect-heavy groups intact; byte-for-byte reference rendering tests pass. See `docs/PDF_RENDERER_DESIGN.md`, `CURRENT_STATE.md`, `BACKLOG.md`, and the latest `SESSION_LOG.md` entry.
+
+- 2026-12-15 — Fixed PDF page-switch flashing by keeping the outgoing page as a tile preview until the incoming viewport is fully rendered; added a two-page inactive LRU and preserved preview zoom/pan. See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `PDF_RENDERER_DESIGN.md`.

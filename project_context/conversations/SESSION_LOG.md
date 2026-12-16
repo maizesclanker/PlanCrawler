@@ -296,3 +296,14 @@ CI for `051646707d8b6a305d569ab7880e24bbe88ede6f`:
 - Windows x64 package: still running at the time of this note — https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654175
 
 The pixel-equivalence fixture passes in CI, but this is not a benchmark on the user's full construction PDF. Manual Windows testing remains required for performance, page fidelity, clipping, masks, filters, tile seams, and memory. The next measured step is to profile candidate counts and raster time on a dense plan set; then tune the grid size rather than guessing.
+
+## 2026-12-15 — Eliminate PDF page-switch flashing
+
+- User reported that the canvas visibly flashes as each new PDF page loads and asked about retaining cached pages.
+- Root cause: `activate_page()` immediately set `page_texture = None`. The next canvas frame then painted the gray viewport while the new page's first vector tiles were still being produced.
+- Added a transition preview: the outgoing page's cached tiles remain visible beneath the incoming page. Newly available tiles for the selected page are painted over the preview. The preview is released only after every tile intersecting the incoming visible viewport has arrived.
+- Preserved the outgoing page's zoom and pan values with its cache, so the transition backdrop remains positioned correctly when switching away from a zoomed-in drawing.
+- Added a two-entry LRU for recently visited inactive pages. Each cached page retains its parsed SVG scene/worker and last-visible viewport tiles; other inactive GPU tile textures are trimmed. The per-page worker RGBA LRU was reduced from 32 MiB to 16 MiB to bound the additional retained worker memory. Cache keys include drawing ID, page index, and source path.
+- New/open/recovered project transitions and PDF relinking clear the page caches to avoid reusing stale scenes. The page interpreter and SVG export still execute synchronously on first load; asynchronous page interpretation remains a separate performance task.
+- Commits: `f254fafeb240a2d2e32ed3cdaa098b9858b583eb` (initial cache implementation), `7cc3e4eaedb84197add3a685966e9b37f3eb8c48` (borrow/format adjustment), and `2bd6cb321146defc86258bcfe6846a129cd89e6c` (preserve preview view transform).
+- CI for the latest source commit is pending. Manual Windows checks should cover switching to a never-visited page, rapid page changes while tiles are pending, revisiting cached pages, switching away from a zoomed view, and memory usage on a large multi-page plan set.

@@ -62,6 +62,9 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## PDF renderer progress
 
+- [x] Keep the outgoing page visible while a newly selected page's visible vector tiles render; add a two-entry recently viewed page cache with bounded GPU/CPU retention and preserve the cached page's view transform. Source commit `2bd6cb3`; CI pending. Manual Windows validation still required.
+- [ ] Manually verify page switching on Windows, including first-time loads, rapid back-and-forth navigation, switching away from a zoomed page, and memory stability on a large multi-page PDF.
+
 - [x] Integrate the vector-backed zpdf / SVG page pipeline and viewport-only resvg display cache (CI pending on integration commit).
 - [ ] Validate the vector-backed canvas against the user's real Windows plan set at 100%, 200%, and 400% zoom; compare dense linework, text, hatches, images, rotation, crop, and transparency against PDFium reference output.
 - [x] Move viewport SVG rasterization off the egui frame loop into a dedicated worker with request coalescing and stale-result rejection.

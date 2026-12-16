@@ -374,7 +374,11 @@ fn same_tile_set(left: &[VectorTileKey], right: &[VectorTileKey]) -> bool {
 /// backdrop until the incoming page has a complete visible tile set.
 fn paint_cached_vector_page(painter: &egui::Painter, cache: &TextureCache, image_rect: Rect) {
     let display_scale = image_rect.width() / cache.svg_width.max(1.0);
-    for key in cache.fallback_tiles.iter().chain(cache.last_visible_tiles.iter()) {
+    for key in cache
+        .fallback_tiles
+        .iter()
+        .chain(cache.last_visible_tiles.iter())
+    {
         let Some(texture) = cache.tile_textures.get(key) else {
             continue;
         };
@@ -1052,8 +1056,7 @@ impl PlanCrawlerApp {
             .cached_page_textures
             .iter()
             .position(|cache| cache.key == key);
-        let next_page = cached_index
-            .and_then(|index| self.cached_page_textures.remove(index));
+        let next_page = cached_index.and_then(|index| self.cached_page_textures.remove(index));
 
         // Keep the oldest still-visible page as the backdrop if the current
         // page is itself still loading. Otherwise the current page becomes
@@ -1093,9 +1096,7 @@ impl PlanCrawlerApp {
                     .iter()
                     .all(|key| cache.tile_textures.contains_key(key))
         });
-        if incoming_page_is_ready
-            && let Some(preview) = self.page_preview_texture.take()
-        {
+        if incoming_page_is_ready && let Some(preview) = self.page_preview_texture.take() {
             self.store_cached_page_texture(preview);
         }
     }

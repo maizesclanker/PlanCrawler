@@ -1092,6 +1092,10 @@ impl PlanCrawlerApp {
             cache.last_view_zoom = self.view_zoom;
             cache.last_view_offset = self.view_offset;
         }
+        // New pages start at the fit view; selecting an already cached page
+        // below replaces these defaults with its own saved transform.
+        self.view_zoom = 1.0;
+        self.view_offset = Vec2::ZERO;
         let key = self.active_drawing().map(|drawing| {
             format!(
                 "{}:{}:{}",
@@ -2579,8 +2583,6 @@ impl PlanCrawlerApp {
             self.active_drawing_id = Some(drawing_id);
             self.active_page = page_index;
             self.scale_preset = ScalePreset::Custom;
-            self.view_zoom = 1.0;
-            self.view_offset = Vec2::ZERO;
             self.prepare_page_texture_for_active_page();
             self.pending_points.clear();
             self.pending_arc_points.clear();

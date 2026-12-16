@@ -270,3 +270,29 @@ Known next optimization candidate: each tile currently invokes resvg on the full
 
 
 - Follow-up commit `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` applies the rustfmt changes identified by the first CI run. Fresh checks for this commit are in progress: Rust CI run 49674029081, Windows build 49674028935, Debian build 49674029011.
+
+
+## 2026-12-15 — Page-space SVG spatial culling for PDF tiles
+
+User asked to continue with the recommendation to improve PDF rendering performance by indexing PDF objects and culling content outside each visible tile.
+
+Implemented on `main`:
+- Added `VectorSceneIndex`, constructed once on the background tile worker from the retained usvg tree.
+- Uses a 256-unit page-space uniform grid. Each node is indexed using conservative layer and stroke bounds. Unknown or very large items use an overflow list and are checked conservatively.
+- Stores stable child-index paths rather than raw pointers or cloned nodes. Tile queries gather candidate items, deduplicate them, and restore their original depth-first SVG paint order.
+- Descends through transform-only groups to index child paths/images/text individually. Groups with opacity, clip paths, masks, filters, isolation, or non-normal blend modes stay intact as render units so resvg retains their compositing behavior.
+- Each tile is rasterized by resvg from only its intersecting candidate nodes, rather than walking the full root SVG tree. The page-space coordinate system, PDFium import path, 512-pixel tile size, fallback preview, latest-request scheduler, and bounded tile caches remain in place.
+- Preserved the 32 MiB worker CPU cache accounting.
+- Added byte-for-byte pixel-equivalence tests against full-tree rendering on adjacent tiles. The fixture includes transformed paths, opacity groups, clipping groups, and a page background. Added a separate test that checks distant objects are excluded by spatial queries.
+
+Commits:
+- `b38511a38104d2dbae2f18680c651c2185336b93` — initial page-space spatial index and tile culling.
+- `afb4976b6b70584278601ff7673013470164c8de` — bounded cache accounting, i64 cell-range arithmetic, and SVG test fixture delimiters.
+- `051646707d8b6a305d569ab7880e24bbe88ede6f` — rustfmt correction.
+
+CI for `051646707d8b6a305d569ab7880e24bbe88ede6f`:
+- Rust CI (formatting, tests, Clippy): passed — https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654237
+- Debian 13 package: passed — https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654227
+- Windows x64 package: still running at the time of this note — https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654175
+
+The pixel-equivalence fixture passes in CI, but this is not a benchmark on the user's full construction PDF. Manual Windows testing remains required for performance, page fidelity, clipping, masks, filters, tile seams, and memory. The next measured step is to profile candidate counts and raster time on a dense plan set; then tune the grid size rather than guessing.

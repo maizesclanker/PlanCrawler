@@ -1,20 +1,23 @@
 # Current project state
 
-## Latest visible-only vector tile scheduling — 2026-12-15
+## Latest PDF viewport and spatial-culling implementation — 2026-12-15
 
-- The canvas already renders only 512 × 512 device-pixel tiles intersecting the visible viewport; it does not rasterize the full page during zoom or pan.
-- The worker now replaces queued jobs with the latest complete viewport request instead of retaining obsolete tiles from earlier zoom positions. A tile already in progress may finish, but the remaining stale queue is discarded.
-- Empty viewport requests cancel pending tile work when the page has moved entirely outside the visible canvas.
-- Visible tiles are sorted by distance from the viewport center so the central drawing region sharpens first.
-- Scale buckets are now quarter-octave rather than eighth-octave, reducing rerenders during small zoom changes while allowing temporary linear resampling of existing tiles.
-- The previous fully rendered viewport remains available as a fallback preview while the current visible tile set is completed.
-- CPU RGBA cache remains 32 MiB; the UI keeps up to 12 off-screen GPU textures in addition to current/fallback visible sets.
-- Source commits: `429e6910ab606302c792284d649a0591043bc3d6` (latest-request scheduling, center priority, coarser scale buckets), `0177d161d18c7ce25de15b34a1b0d216bdac1f86` (cancel work when the page leaves the viewport), and `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` (rustfmt correction).
-- Automated checks for `d960a1dd4dc9a9b9d630c2162b013ff1da98aa3b` are running: [Rust CI](https://github.com/maizesclanker/PlanCrawler/actions/runs/49674029081), [Windows build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49674028935), [Debian build](https://github.com/maizesclanker/PlanCrawler/actions/runs/49674029011).
-- Remaining performance risk: every tile render currently invokes resvg on the retained SVG tree. The pixmap clips output to the tile, but large SVGs may still incur per-tile scene traversal. A page-space bounding-box index/spatial culling layer is a candidate for a measured follow-up, not yet implemented.
-- PDF interpretation and SVG export remain synchronous when a page is first loaded; this affects page switching/loading rather than routine zooming.
+- The canvas renders only 512 × 512 device-pixel tiles intersecting the visible viewport; it does not rasterize the full page during zoom or pan.
+- The worker replaces queued jobs with the latest complete viewport request, cancels work when the page leaves the viewport, prioritizes tiles nearest the viewport center, and uses quarter-octave scale buckets to avoid repeated renders on small zoom changes.
+- The last fully rendered view remains as a fallback preview while new tiles are rendered.
+- A page-space spatial index is now built once per SVG scene on the background worker. It uses 256-unit uniform-grid cells and conservative layer/stroke bounds to select only nodes intersecting each requested tile.
+- Transform-only groups are indexed down to their child objects. Groups with opacity, clipping, masks, filters, isolation, or non-normal blend modes remain intact as individual render units; candidate objects are restored to SVG paint order before drawing.
+- Unknown or very large objects take a conservative overflow path rather than being culled, protecting visual correctness.
+- Added tests compare indexed tile pixels byte-for-byte against full-tree rendering across adjacent tiles containing transformed geometry, opacity groups, and clipping groups. A separate test verifies spatial queries exclude distant objects.
+- CPU RGBA cache remains bounded to 32 MiB; the UI keeps up to 12 off-screen GPU textures in addition to the current and fallback visible sets.
+- Latest source commit: `051646707d8b6a305d569ab7880e24bbe88ede6f`.
+- Automated checks: [Rust CI — formatting, tests, Clippy passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654237); [Debian 13 package passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654227); [Windows x64 build is still running](https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654175).
+- Performance improvement has not yet been quantified on the user's dense plan PDF. Windows runtime validation remains required, including tile seams, clipping, masks, transparency, and resource usage.
+- PDF interpretation and SVG export are still synchronous on initial page load; this work targets pan/zoom tile rendering.
 
 ## Repository
+
+
 
 
 

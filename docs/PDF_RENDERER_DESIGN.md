@@ -14,7 +14,7 @@ The display backend rasterizes the retained vector scene for the monitor; it nev
 2. Interpret the active page with page rotation, page resources, annotations, font resources, and embedded image resources.
 3. Reject a page when the interpreter reports incomplete content rather than silently presenting a known partial page.
 4. Export the ordered display list with zpdf-svg-export. PDF paths and glyph outlines remain SVG vector geometry. Embedded image objects are embedded as image data; shading/pattern handling follows the exporter/interpreter's documented behavior.
-5. Transfer the parsed SVG tree to a dedicated vector-tile worker. The UI requests only tiles intersecting the visible viewport. The worker replaces obsolete queued work with the latest complete viewport request, prioritizes tiles nearest the viewport center, rasterizes uncached tiles, and maintains a 32 MiB CPU LRU. Only the UI thread creates egui textures; it retains up to 12 off-screen textures in addition to the current and fallback visible tiles.
+5. Transfer the parsed SVG tree to a dedicated vector-tile worker. Build a page-space uniform-grid index over SVG render nodes once on that worker. Each tile query selects only intersecting nodes, restores SVG paint order, and rasterizes those nodes with resvg. Ordinary transform-only groups are indexed down to their children; groups with opacity, clipping, masks, filters, isolation, or non-normal blending remain intact as one render unit. The worker retains a 32 MiB CPU LRU; the UI retains up to 12 off-screen textures in addition to the current and fallback visible tiles.
 6. Composite takeoff and markup overlays using the existing page-to-screen transform. The page's logical dimensions remain independent from the viewport texture dimensions.
 
 The canvas therefore displays pixels (as every desktop monitor does), but those pixels are regenerated from the vector scene at the current display resolution. The SVG is the retained page representation; the viewport texture is only a display cache.
@@ -35,22 +35,32 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 ## Performance and memory
 
-- PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every pan or zoom event. The parsed vector tree is moved to a dedicated worker.
-- The worker rasterizes fixed 512 × 512 pixel tiles plus a one-pixel antialiasing gutter. Tile keys use page-local X/Y coordinates and quarter-octave scale buckets; nearby zoom values reuse cached tiles with linear resampling.
-- Panning into an already rendered region reuses cached tiles. Only newly exposed or uncached scale-bucket tiles require vector rasterization.
-- The worker's RGBA tile cache is bounded to 32 MiB. The UI retains up to 12 off-screen GPU tile textures in addition to the current and fallback visible sets, evicting off-screen least-recently-used textures first.
-- The worker coalesces requests for at most 8 ms, replaces stale queued jobs with the latest complete viewport request, and renders tiles nearest the viewport center first. The UI thread only uploads completed tile buffers and draws cached textures.
+- PDF interpretation, SVG export, and SVG parsing happen once per drawing/page cache key, not on every pan or zoom event. The parsed vector tree and its spatial index are owned by a dedicated worker.
+- The active canvas requests only fixed 512 × 512 device-pixel tiles intersecting the visible viewport, plus a one-pixel antialiasing gutter. Tile keys use page-local coordinates and quarter-octave scale buckets; nearby zoom values reuse cached tiles with linear resampling.
+- The page-space spatial index uses 256-unit grid cells. Each SVG node is stored in the cells overlapped by its conservative layer/stroke bounds. Very large or unknown-bound objects are kept in a small overflow list and checked conservatively. Tile queries deduplicate candidates and sort them back into original SVG paint order.
+- Transform-only groups are traversed and indexed at leaf-object granularity. Groups whose opacity, clipping, masks, filters, isolation, or blend mode changes compositing are retained as atomic render units. This avoids cutting across PDF effects while skipping irrelevant objects.
+- The worker's RGBA tile cache is bounded to 32 MiB. The UI retains up to 12 off-screen GPU tile textures in addition to current and fallback visible sets, evicting off-screen least-recently-used textures first.
+- New viewport requests replace obsolete queued work; requests are coalesced for at most 8 ms and tiles nearest the visible center are rasterized first. The UI thread only uploads completed tile buffers and draws cached textures.
 - Tile rasterization does not call PDFium. The existing PDFium native-call mutex and runtime pin remain in place for import/thumbnail compatibility operations.
 - SVG interpretation/export during page load remains synchronous; profiling will determine whether page interpretation/export also needs a cancellable background pipeline.
 
 ## Next validation and work
 
-1. Run formatting, workspace tests, Clippy, Windows packaging, and Debian packaging on the exact integration commit.
+1. Run formatting, workspace tests, Clippy, Windows packaging, and Debian packaging on source commit `051646707d8b6a305d569ab7880e24bbe88ede6f`. Rust CI and Debian packaging passed; Windows packaging is still running.
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
 4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.
 5. Build a separate snap index from the same interpreted display list. Add endpoints, line segments, cubic curves, glyph outlines, and image bounds as snap candidates while keeping snapping tolerance screen-scale-aware.
 6. Add automated fixtures for crop boxes, rotations, coordinate round trips, paths/curves, glyphs, image placements, clipping, transparency, and unsupported/partial content diagnostics.
+
+## Spatial scene culling — 2026-12-15
+
+- Added `VectorSceneIndex`, built once on the background tile worker from the retained usvg tree.
+- Uses 256 CSS-pixel page-space grid cells and conservative unions of node layer/stroke bounds; unknown and very large nodes go through a bounded overflow list instead of being dropped.
+- Candidate nodes are resolved by stable child-index paths and drawn in original depth-first SVG paint order. No PDFium calls or project coordinate changes were introduced.
+- Ordinary transform-only groups can be culled at child-node granularity. Groups with opacity, clip paths, masks, filters, isolation, or non-normal blend modes are kept whole so resvg preserves their compositing semantics.
+- Added tests comparing indexed tile pixels byte-for-byte with the original full-tree renderer across adjacent tiles containing transformed, clipped, and opacity groups, plus a candidate-reduction test.
+- Automated verification on `051646707d8b6a305d569ab7880e24bbe88ede6f`: Rust formatting, workspace tests, and Clippy passed; Debian package passed; Windows package is still in progress. Manual testing on dense construction plans remains necessary to measure the real-world speedup.
 
 ## Historical decisions
 

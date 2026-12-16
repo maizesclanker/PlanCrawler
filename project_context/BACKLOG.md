@@ -111,3 +111,18 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Profile dense real-world plan sheets to determine whether per-tile resvg rendering traversals dominate CPU time.
 - [ ] If profiling supports it, add an SVG/display-list bounding-box index and cull off-tile nodes before rasterization, preserving paint order, clipping, masks, forms, and transparency.
 - [ ] Verify pan/zoom responsiveness, tile seams, edge clipping, and memory use on Windows after the 2026-12-15 changes.
+
+
+## PDF page-space spatial culling — 2026-12-15
+
+- [x] Build a 256-unit page-space uniform-grid index once per interpreted SVG page on the background tile worker.
+- [x] Query each visible tile for intersecting SVG nodes using conservative layer/stroke bounds.
+- [x] Preserve paint order by sorting candidate node IDs in their original depth-first document order.
+- [x] Descend through transform-only groups, while preserving groups with opacity, clipping, masks, filters, isolation, and non-normal blend modes as atomic render units.
+- [x] Keep unknown-bound and very large nodes in a conservative overflow path rather than incorrectly culling them.
+- [x] Add byte-for-byte indexed-vs-full-scene tile render tests with transformed, clipped, and opacity groups; add a spatial-query candidate reduction test.
+- [x] Rust formatting, workspace tests, and Clippy passed on `051646707d8b6a305d569ab7880e24bbe88ede6f`.
+- [x] Debian 13 package passed on `051646707d8b6a305d569ab7880e24bbe88ede6f`.
+- [ ] Windows x64 package/runtime test and manual validation on dense civil/site plan sheets.
+- [ ] Profile candidate counts and tile render times on a representative real plan PDF; tune grid cell size only from measured results.
+- [ ] Build the PDF geometry snap index from the same page-space scene after renderer performance/fidelity validation.

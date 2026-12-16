@@ -20,7 +20,7 @@
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest source commit: `18f32062342caeb3ad60503e7f074a369e778b53` (PDF page transition preview and bounded recent-page cache). Rust CI, Windows x64 packaging, and Debian 13 packaging passed. Latest documentation update: `4b9b4dfccdcb9a27af25a352a3f88fbd6450492d`.
+- Latest source commit: `4c2d37b534e34412c0788d9a777ab538d1882415` (vector PDF snapping and AutoCAD-style bottom snap bar). Rust, Windows x64, and Debian 13 CI are running. Prior page-cache source `18f3206` passed all three workflows. Latest documentation update follows the current snap implementation.
 - Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
 - Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
 - Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.
@@ -332,3 +332,16 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - Source commits: `f254faf` initial page-transition cache, `7cc3e4e` borrow correction, `2bd6cb3` saved preview transform, `9347b68` inactive-worker queue cancellation, `5cdf124` formatting correction, and `18f3206` restore page-specific zoom/pan after saving the outgoing view.
 - CI for source `18f3206`: Rust formatting, 75 tests, and Clippy passed (run `49683249531`); Debian 13 packaging passed (run `49683249542`, artifact `PlanCrawler-Debian13-x86_64-v0.1.0`); Windows x64 packaging passed (run `49683249570`, artifact `PlanCrawler-Windows-x64-v0.1.0`). Artifacts are available until 2027-01-15. Manual Windows validation remains required for first-time page changes, rapid back-and-forth switching, zoomed-page switching, page revisits, and memory use on the user's 58-page plan set.
 - PDF interpretation and SVG export still run synchronously on the UI thread during first-time page loads. This change prevents a blank/gray canvas during that load; it does not yet make initial interpretation asynchronous.
+
+## Vector PDF object snapping — 2026-12-15
+
+- Added a reusable snap index in `apps/plancrawler-desktop/src/pdf_snap.rs`, built from the retained SVG/usvg scene rather than from raster tiles.
+- A separate background worker converts resolved path geometry into the unchanged logical page coordinate system. The page cache retains the snap-index receiver/result, including for recently cached pages.
+- Initial modes: endpoint, midpoint (per SVG path primitive), intersection, nearest point on flattened line/quadratic/cubic geometry, circle/arc center, and sampled circle/arc quadrant.
+- A page-space uniform grid indexes points and segments. Long segments are kept in an overflow list. Local intersection searches consider up to 128 nearby segments per query.
+- The bottom status strip is a compact AutoCAD-style snap bar: OSNAP master toggle, END, MID, INT, NEA, CEN, QUAD mode toggles, and index-ready/indexing status.
+- Cursor markers identify the active snap type. A fixed screen-pixel tolerance is converted to page units, so zoom does not alter the intended screen snap radius. Object snapping applies to takeoff/calibration clicks and pen input; Shift angle constraints are applied before object snap evaluation.
+- Scope/limitations: SVG path objects are indexed; text glyphs that the exporter emits as paths participate. Embedded image contents/bounds and independent text/image object snap modes are not included. Curve nearest/intersection uses adaptive flattening; circular centers and quadrant candidates are recognized from sampled circular contours. Needs testing on dense construction drawings.
+- Source commit: `4c2d37b534e34412c0788d9a777ab538d1882415`.
+- CI is running: [Rust quality workflow](https://github.com/maizesclanker/PlanCrawler/actions/runs/49686551300), [Windows x64 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49686551238), [Debian 13 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49686551209).
+- Manual Windows test plan: exercise each mode individually and together; snap to paths, rectangles, arcs, and circles; compare cursor markers and committed points; switch zoom levels; test Shift constraints; check dense hatches and rapid page changes.

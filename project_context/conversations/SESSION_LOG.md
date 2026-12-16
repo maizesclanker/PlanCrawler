@@ -314,3 +314,17 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - A review found that cache hits also needed to restore each page's zoom and pan. The outgoing page's live transform is now saved before defaulting the incoming page to its initial fit view; a cached destination then restores its own saved transform.
 - Latest source commit: `18f32062342caeb3ad60503e7f074a369e778b53`.
 - Latest source CI runs: Rust `49683249531` passed formatting, all 75 tests, and Clippy; Debian `49683249542` built and uploaded `PlanCrawler-Debian13-x86_64-v0.1.0`; Windows `49683249570` built and uploaded `PlanCrawler-Windows-x64-v0.1.0`. Both artifacts expire 2027-01-15. Manual Windows runtime testing has not yet been performed.
+
+## 2026-12-15 — Vector PDF object snapping and AutoCAD-style snap toolbar
+
+- User asked to proceed with the first snapping milestone and put all snap controls in a small bar at the bottom of the screen, AutoCAD-style.
+- Added `apps/plancrawler-desktop/src/pdf_snap.rs` with a reusable snap index built from retained SVG path geometry. The snap index is built on a separate worker and cached in the per-page texture cache.
+- Resolved path transforms are applied before converting into the existing logical page coordinate extent, so object snapping does not depend on render tile resolution or zoom.
+- Initial modes: endpoint; midpoint of line/quadratic/cubic path primitives; nearest point on adaptively flattened line/quadratic/cubic geometry; segment intersection; inferred center of circular contours; and quadrant points that occur on circular contours.
+- The page-space point/segment index uses 128-unit uniform-grid cells, with a conservative overflow list for long segments. Intersection processing caps its nearby candidate list at 128 segments.
+- Added a compact bottom bar with OSNAP master, END, MID, INT, NEA, CEN, QUAD toggles, plus index building/ready status. Cursor snap markers use different geometric symbols and a short mode label.
+- Object snaps are used for takeoff/calibration clicks and pen input. Screen-pixel tolerance is converted to logical page units, so zoom does not change the snap radius. Existing Shift 45-degree constraints are applied before object-snap resolution.
+- Tests added for endpoint/midpoint, transformed coordinates/logical scaling, intersection, nearest curve, circle center/quadrant recognition, and toggling. First CI run on `52b1f25` failed only at rustfmt; exact formatter adjustments and one unused helper removal were applied in `4c2d37b`.
+- Current verification on `4c2d37b`: Rust CI `49686551300`, Windows package `49686551238`, and Debian package `49686551209` are running.
+- Known initial-scope limits: no snapping to image contents or image bounds. Text glyphs emitted as vector paths are covered. Curve/arc nearest and intersections use an adaptive polyline approximation; circle centers/quadrants are identified from sampled circular contours.
+- Manual Windows testing should cover each mode individually/together, dense linework and hatches, rotated/transformed objects, circles/arcs, multiple zoom values, Shift constraints, and page navigation.

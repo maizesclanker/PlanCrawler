@@ -22,7 +22,9 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Next implementation work (not blocked by desktop access)
 - [ ] **PDF display and vector snapping (highest priority):** vector-backed SVG page scenes now drive the canvas. PDF paths and glyph outlines remain vector in the retained SVG; embedded images remain raster images; resvg renders only the visible viewport at current device-pixel scale, with a 16 MP texture cap. Stable logical page dimensions preserve existing .plan measurements and calibration. Next: verify CI and real Windows plan fidelity/performance, then derive a snap index from the interpreted display list. Do not re-enable fixed-preview scaling or zoom-triggered PDFium page rendering. Known exporter approximations are documented in docs/PDF_RENDERER_DESIGN.md.
-- [ ] Build the snap-ready geometry index from the same page scene after the vector renderer is validated; add endpoint, segment, curve, glyph, and image-bound snap candidates with screen-scale-aware tolerance.
+- [x] Build the initial page-space vector snap index with endpoint, midpoint, intersection, nearest, circle/arc center, and quadrant modes; add the AutoCAD-style bottom OSNAP bar and snap glyphs. Source commit `4c2d37b`; CI pending.
+- [ ] Validate every snap mode on the user's real Windows PDF at multiple zoom levels, including dense linework, arcs, circles, hatches, Shift angle constraints, and fast page switching.
+- [ ] Extend snapping to embedded image bounds and any exporter content that is not represented by SVG paths; improve curve/circle fitting based on real-plan feedback.
 - [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
 - [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
 - [x] Resolve relative drawing-PDF paths against the project directory and add a validated Relink PDF workflow for missing sources.
@@ -129,3 +131,8 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Windows x64 package/runtime test and manual validation on dense civil/site plan sheets.
 - [ ] Profile candidate counts and tile render times on a representative real plan PDF; tune grid cell size only from measured results.
 - [ ] Build the PDF geometry snap index from the same page-space scene after renderer performance/fidelity validation.
+
+## PDF snap validation — 2026-12-15
+
+- Initial vector path snapping and bottom AutoCAD-style controls are implemented on `4c2d37b`. Rust quality, Windows, and Debian checks are pending at the time of this note.
+- Manual validation remains required for snap accuracy and responsiveness on dense real plan sheets. Text glyphs emitted as SVG paths are supported; embedded image bounds/content are not yet indexed.

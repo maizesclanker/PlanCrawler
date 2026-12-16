@@ -52,7 +52,7 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
 4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.
-5. Build a separate snap index from the same interpreted display list. Add endpoints, line segments, cubic curves, glyph outlines, and image bounds as snap candidates while keeping snapping tolerance screen-scale-aware.
+5. Extend the initial vector snap index with optional text/image bounds, more exact curve/arc intersections, and markup/takeoff geometry candidates. Keep snap tolerance screen-scale-aware and preserve the stable logical page coordinate mapping.
 6. Add automated fixtures for crop boxes, rotations, coordinate round trips, paths/curves, glyphs, image placements, clipping, transparency, and unsupported/partial content diagnostics.
 
 ## Spatial scene culling — 2026-12-15
@@ -86,3 +86,14 @@ The earlier full-viewport worker used an 80 ms settle delay and an 8 MP output c
 - Tile rasterization stays off the egui thread. New requests replace queued work from abandoned viewports; empty requests cancel pending jobs if the page moves outside the viewport. The worker coalesces for at most 8 ms and prioritizes center tiles. Takeoff geometry continues to use the unchanged logical page coordinate system.
 - Each tile invokes indexed resvg rendering with the retained SVG tree and a tile-sized output pixmap. Only candidate nodes whose conservative page-space bounds intersect the tile are visited; candidate order is restored to the original SVG paint order. Complex compositing groups remain atomic.
 - Tiles include a one-pixel rendering gutter to reduce antialiasing seams at tile boundaries. Verify seams, rotated/cropped PDFs, and dense hatch/line pages on Windows before considering this renderer complete.
+
+## Vector object snapping — 2026-12-15
+
+- Added `apps/plancrawler-desktop/src/pdf_snap.rs`, a page-space snap-index subsystem built from the same retained usvg page tree used by the vector tile renderer.
+- The snap index is built on its own background worker so it does not delay the first visible page tiles. It is retained in the per-page `TextureCache`, including recent-page cache entries.
+- The index maps resolved SVG path coordinates through each path's absolute transform into the stable logical page coordinates used by takeoffs and calibration. It supports endpoint and primitive midpoint candidates, nearest-point projection over adaptively flattened quadratic/cubic curves, local segment/segment intersections, and recognized circular arc/circle centers and existing quadrant points.
+- A 128-unit page-space uniform grid limits point/segment query work. Large segments are stored in a conservative overflow list. Intersection work is limited to the nearest 128 local candidate segments.
+- Added an AutoCAD-style bottom snap bar with an OSNAP master toggle and independent END, MID, INT, NEA, CEN, and QUAD mode toggles. A distinct marker and mode abbreviation follow the cursor when a snap is active.
+- Snap tolerance is converted from a fixed screen-pixel radius into page coordinates, so the snap feel should remain consistent across zoom levels. Object snaps are applied to takeoff/calibration clicks and pen input; Shift angle constraints are applied before the object-snap search.
+- Current scope is SVG path geometry. Text glyphs exported as paths participate through those outlines. Embedded images are not geometrically interpreted, and image-bound snapping is not yet included. Curve nearest/intersection uses adaptive polyline approximation; circular centers/quadrants are inferred from sampled contours. Real-plan validation is still required.
+- Source commit: `4c2d37b534e34412c0788d9a777ab538d1882415`. Rust, Windows, and Debian CI runs are pending: Rust `49686551300`, Windows `49686551238`, Debian `49686551209`.

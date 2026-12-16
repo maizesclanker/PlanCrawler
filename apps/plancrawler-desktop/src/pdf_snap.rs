@@ -280,6 +280,7 @@ impl VectorSnapIndex {
                 PathSegment::Close => {
                     if let (Some(start), Some(end)) = (current, contour_start) {
                         self.add_segment(start, end);
+                        self.add_point(midpoint(start, end), SnapKind::Midpoint);
                         if contour_points
                             .last()
                             .is_none_or(|last| last.distance_to(end) > 1e-6)
@@ -772,6 +773,20 @@ mod tests {
             .unwrap();
         assert_eq!(midpoint.kind, SnapKind::Midpoint);
         assert!(midpoint.point.distance_to(Point2D::new(60.0, 20.0)) < 1e-6);
+    }
+
+    #[test]
+    fn closed_shape_closing_edge_has_a_midpoint_snap() {
+        let index = index_for(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+                <path d="M 10 10 L 100 10 L 100 100 Z" fill="none" stroke="black"/>
+            </svg>"#,
+        );
+        let result = index
+            .snap(Point2D::new(54.0, 56.0), 4.0, only(SnapKind::Midpoint))
+            .unwrap();
+        assert_eq!(result.kind, SnapKind::Midpoint);
+        assert!(result.point.distance_to(Point2D::new(55.0, 55.0)) < 1e-6);
     }
 
     #[test]

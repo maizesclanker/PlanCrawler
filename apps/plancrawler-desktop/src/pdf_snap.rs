@@ -189,11 +189,7 @@ impl VectorSnapIndex {
         index
     }
 
-    fn collect_group(
-        group: &resvg::usvg::Group,
-        logical_scale: [f64; 2],
-        index: &mut Self,
-    ) {
+    fn collect_group(group: &resvg::usvg::Group, logical_scale: [f64; 2], index: &mut Self) {
         for node in group.children() {
             match node {
                 Node::Group(child) => Self::collect_group(child, logical_scale, index),
@@ -214,9 +210,7 @@ impl VectorSnapIndex {
         let mut contour_points = Vec::new();
         let mut contour_has_curve = false;
 
-        let finish_contour = |index: &mut Self,
-                              points: &mut Vec<Point2D>,
-                              has_curve: &mut bool| {
+        let finish_contour = |index: &mut Self, points: &mut Vec<Point2D>, has_curve: &mut bool| {
             add_circle_snaps(points, *has_curve, index);
             points.clear();
             *has_curve = false;
@@ -250,14 +244,7 @@ impl VectorSnapIndex {
                     let control = transformed_point(transform, control, logical_scale);
                     let end = transformed_point(transform, end, logical_scale);
                     let mut flattened = Vec::new();
-                    flatten_quad(
-                        start,
-                        control,
-                        end,
-                        SNAP_CURVE_FLATNESS,
-                        0,
-                        &mut flattened,
-                    );
+                    flatten_quad(start, control, end, SNAP_CURVE_FLATNESS, 0, &mut flattened);
                     append_flattened_segments(self, start, &flattened, &mut contour_points);
                     self.add_point(end, SnapKind::Endpoint);
                     self.add_point(quad_at_half(start, control, end), SnapKind::Midpoint);
@@ -345,18 +332,15 @@ impl VectorSnapIndex {
         }
         let bounds = SnapBounds::from_points(start, end);
         let id = self.segments.len();
-        self.segments.push(SnapSegment {
-            start,
-            end,
-            bounds,
-        });
+        self.segments.push(SnapSegment { start, end, bounds });
         let Some((min_x, min_y, max_x, max_y)) = bounds.cell_range() else {
             self.segment_overflow.push(id);
             return;
         };
-        if bounds.cell_count().is_none_or(|count| {
-            count <= 0 || count > SNAP_MAX_ITEM_CELLS
-        }) {
+        if bounds
+            .cell_count()
+            .is_none_or(|count| count <= 0 || count > SNAP_MAX_ITEM_CELLS)
+        {
             self.segment_overflow.push(id);
             return;
         }
@@ -398,13 +382,7 @@ impl VectorSnapIndex {
             for segment_id in &segment_ids {
                 let segment = self.segments[*segment_id];
                 let nearest = nearest_on_segment(point, segment.start, segment.end);
-                self.consider(
-                    nearest,
-                    SnapKind::Nearest,
-                    point,
-                    tolerance,
-                    &mut best,
-                );
+                self.consider(nearest, SnapKind::Nearest, point, tolerance, &mut best);
             }
         }
 
@@ -419,8 +397,11 @@ impl VectorSnapIndex {
             nearby.sort_by(|left, right| {
                 let left = self.segments[*left];
                 let right = self.segments[*right];
-                distance_to_segment(point, left.start, left.end)
-                    .total_cmp(&distance_to_segment(point, right.start, right.end))
+                distance_to_segment(point, left.start, left.end).total_cmp(&distance_to_segment(
+                    point,
+                    right.start,
+                    right.end,
+                ))
             });
             nearby.truncate(SNAP_MAX_INTERSECTION_SEGMENTS);
 
@@ -529,7 +510,10 @@ impl VectorSnapIndex {
 
     #[cfg(test)]
     fn point_count(&self, kind: SnapKind) -> usize {
-        self.points.iter().filter(|point| point.kind == kind).count()
+        self.points
+            .iter()
+            .filter(|point| point.kind == kind)
+            .count()
     }
 
     #[cfg(test)]
@@ -577,13 +561,6 @@ fn midpoint(a: Point2D, b: Point2D) -> Point2D {
     Point2D::new((a.x + b.x) * 0.5, (a.y + b.y) * 0.5)
 }
 
-fn lerp_point(a: Point2D, b: Point2D, t: f64) -> Point2D {
-    Point2D::new(
-        a.x + (b.x - a.x) * t,
-        a.y + (b.y - a.y) * t,
-    )
-}
-
 fn quad_at_half(start: Point2D, control: Point2D, end: Point2D) -> Point2D {
     Point2D::new(
         0.25 * start.x + 0.5 * control.x + 0.25 * end.x,
@@ -591,12 +568,7 @@ fn quad_at_half(start: Point2D, control: Point2D, end: Point2D) -> Point2D {
     )
 }
 
-fn cubic_at_half(
-    start: Point2D,
-    control1: Point2D,
-    control2: Point2D,
-    end: Point2D,
-) -> Point2D {
+fn cubic_at_half(start: Point2D, control1: Point2D, control2: Point2D, end: Point2D) -> Point2D {
     Point2D::new(
         0.125 * start.x + 0.375 * control1.x + 0.375 * control2.x + 0.125 * end.x,
         0.125 * start.y + 0.375 * control1.y + 0.375 * control2.y + 0.125 * end.y,
@@ -611,9 +583,7 @@ fn flatten_quad(
     depth: u8,
     output: &mut Vec<Point2D>,
 ) {
-    if depth >= SNAP_CURVE_MAX_DEPTH
-        || distance_to_segment(control, start, end) <= tolerance
-    {
+    if depth >= SNAP_CURVE_MAX_DEPTH || distance_to_segment(control, start, end) <= tolerance {
         output.push(end);
         return;
     }
@@ -634,8 +604,8 @@ fn flatten_cubic(
     depth: u8,
     output: &mut Vec<Point2D>,
 ) {
-    let flatness = distance_to_segment(control1, start, end)
-        .max(distance_to_segment(control2, start, end));
+    let flatness =
+        distance_to_segment(control1, start, end).max(distance_to_segment(control2, start, end));
     if depth >= SNAP_CURVE_MAX_DEPTH || flatness <= tolerance {
         output.push(end);
         return;
@@ -676,12 +646,7 @@ fn nearest_on_segment(point: Point2D, start: Point2D, end: Point2D) -> Point2D {
     Point2D::new(start.x + projection * dx, start.y + projection * dy)
 }
 
-fn segment_intersection(
-    a: Point2D,
-    b: Point2D,
-    c: Point2D,
-    d: Point2D,
-) -> Option<Point2D> {
+fn segment_intersection(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> Option<Point2D> {
     let r = Point2D::new(b.x - a.x, b.y - a.y);
     let s = Point2D::new(d.x - c.x, d.y - c.y);
     let denominator = cross(r, s);
@@ -702,13 +667,8 @@ fn cross(a: Point2D, b: Point2D) -> f64 {
     a.x * b.y - a.y * b.x
 }
 
-fn circle_from_three_points(
-    a: Point2D,
-    b: Point2D,
-    c: Point2D,
-) -> Option<(Point2D, f64)> {
-    let determinant = 2.0
-        * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+fn circle_from_three_points(a: Point2D, b: Point2D, c: Point2D) -> Option<(Point2D, f64)> {
+    let determinant = 2.0 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
     if determinant.abs() <= 1e-9 {
         return None;
     }
@@ -716,20 +676,14 @@ fn circle_from_three_points(
     let b_sq = b.x * b.x + b.y * b.y;
     let c_sq = c.x * c.x + c.y * c.y;
     let center = Point2D::new(
-        (a_sq * (b.y - c.y) + b_sq * (c.y - a.y) + c_sq * (a.y - b.y))
-            / determinant,
-        (a_sq * (c.x - b.x) + b_sq * (a.x - c.x) + c_sq * (b.x - a.x))
-            / determinant,
+        (a_sq * (b.y - c.y) + b_sq * (c.y - a.y) + c_sq * (a.y - b.y)) / determinant,
+        (a_sq * (c.x - b.x) + b_sq * (a.x - c.x) + c_sq * (b.x - a.x)) / determinant,
     );
     let radius = center.distance_to(a);
     (radius.is_finite() && radius > 0.0).then_some((center, radius))
 }
 
-fn add_circle_snaps(
-    points: &[Point2D],
-    has_curve: bool,
-    index: &mut VectorSnapIndex,
-) {
+fn add_circle_snaps(points: &[Point2D], has_curve: bool, index: &mut VectorSnapIndex) {
     if !has_curve || points.len() < 6 {
         return;
     }
@@ -752,8 +706,7 @@ fn add_circle_snaps(
         .map(|pair| {
             let a = (pair[0].y - center.y).atan2(pair[0].x - center.x);
             let b = (pair[1].y - center.y).atan2(pair[1].x - center.x);
-            let delta = (b - a + std::f64::consts::PI)
-                .rem_euclid(std::f64::consts::TAU)
+            let delta = (b - a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
                 - std::f64::consts::PI;
             delta.abs()
         })
@@ -785,8 +738,7 @@ mod tests {
     use super::*;
 
     fn index_for(svg: &str) -> VectorSnapIndex {
-        let tree =
-            Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default()).unwrap();
+        let tree = Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default()).unwrap();
         VectorSnapIndex::build(&tree, [1.0, 1.0])
     }
 
@@ -810,21 +762,13 @@ mod tests {
             </svg>"#,
         );
         let endpoint = index
-            .snap(
-                Point2D::new(11.0, 20.0),
-                3.0,
-                only(SnapKind::Endpoint),
-            )
+            .snap(Point2D::new(11.0, 20.0), 3.0, only(SnapKind::Endpoint))
             .unwrap();
         assert_eq!(endpoint.kind, SnapKind::Endpoint);
         assert!(endpoint.point.distance_to(Point2D::new(10.0, 20.0)) < 1e-6);
 
         let midpoint = index
-            .snap(
-                Point2D::new(59.0, 21.0),
-                3.0,
-                only(SnapKind::Midpoint),
-            )
+            .snap(Point2D::new(59.0, 21.0), 3.0, only(SnapKind::Midpoint))
             .unwrap();
         assert_eq!(midpoint.kind, SnapKind::Midpoint);
         assert!(midpoint.point.distance_to(Point2D::new(60.0, 20.0)) < 1e-6);
@@ -843,11 +787,7 @@ mod tests {
         .unwrap();
         let index = VectorSnapIndex::build(&tree, [2.0, 3.0]);
         let result = index
-            .snap(
-                Point2D::new(80.0, 120.0),
-                0.5,
-                only(SnapKind::Endpoint),
-            )
+            .snap(Point2D::new(80.0, 120.0), 0.5, only(SnapKind::Endpoint))
             .unwrap();
         assert!(result.point.distance_to(Point2D::new(80.0, 120.0)) < 1e-6);
     }
@@ -861,11 +801,7 @@ mod tests {
             </svg>"#,
         );
         let result = index
-            .snap(
-                Point2D::new(103.0, 98.0),
-                6.0,
-                only(SnapKind::Intersection),
-            )
+            .snap(Point2D::new(103.0, 98.0), 6.0, only(SnapKind::Intersection))
             .unwrap();
         assert_eq!(result.kind, SnapKind::Intersection);
         assert!(result.point.distance_to(Point2D::new(100.0, 100.0)) < 1e-6);
@@ -880,11 +816,7 @@ mod tests {
         );
         assert!(index.segment_count() > 2);
         let result = index
-            .snap(
-                Point2D::new(100.0, 30.0),
-                8.0,
-                only(SnapKind::Nearest),
-            )
+            .snap(Point2D::new(100.0, 30.0), 8.0, only(SnapKind::Nearest))
             .unwrap();
         assert_eq!(result.kind, SnapKind::Nearest);
         assert!((result.point.x - 100.0).abs() < 3.0);
@@ -900,19 +832,11 @@ mod tests {
         );
         assert_eq!(circle.point_count(SnapKind::Center), 1);
         let center = circle
-            .snap(
-                Point2D::new(101.0, 100.0),
-                3.0,
-                only(SnapKind::Center),
-            )
+            .snap(Point2D::new(101.0, 100.0), 3.0, only(SnapKind::Center))
             .unwrap();
         assert!(center.point.distance_to(Point2D::new(100.0, 100.0)) < 1e-3);
         let quadrant = circle
-            .snap(
-                Point2D::new(140.0, 101.0),
-                3.0,
-                only(SnapKind::Quadrant),
-            )
+            .snap(Point2D::new(140.0, 101.0), 3.0, only(SnapKind::Quadrant))
             .unwrap();
         assert!(quadrant.point.distance_to(Point2D::new(140.0, 100.0)) < 1e-3);
 
@@ -932,26 +856,34 @@ mod tests {
                 <path d="M 10 20 L 110 20" fill="none" stroke="black" stroke-width="2"/>
             </svg>"#,
         );
-        assert!(index
-            .snap(
-                Point2D::new(10.0, 20.0),
-                4.0,
-                only(SnapKind::Endpoint),
-            )
-            .is_some());
-        assert!(index
-            .snap(
-                Point2D::new(10.0, 20.0),
-                4.0,
-                SnapSettings { endpoint: false, ..only(SnapKind::Endpoint) },
-            )
-            .is_none());
-        assert!(index
-            .snap(
-                Point2D::new(10.0, 20.0),
-                4.0,
-                SnapSettings { enabled: false, ..SnapSettings::default() },
-            )
-            .is_none());
+        assert!(
+            index
+                .snap(Point2D::new(10.0, 20.0), 4.0, only(SnapKind::Endpoint),)
+                .is_some()
+        );
+        assert!(
+            index
+                .snap(
+                    Point2D::new(10.0, 20.0),
+                    4.0,
+                    SnapSettings {
+                        endpoint: false,
+                        ..only(SnapKind::Endpoint)
+                    },
+                )
+                .is_none()
+        );
+        assert!(
+            index
+                .snap(
+                    Point2D::new(10.0, 20.0),
+                    4.0,
+                    SnapSettings {
+                        enabled: false,
+                        ..SnapSettings::default()
+                    },
+                )
+                .is_none()
+        );
     }
 }

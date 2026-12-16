@@ -1013,16 +1013,15 @@ impl PlanCrawlerApp {
         app
     }
 
-
     fn snap_active_page_point(&self, point: Point2D, tolerance_page: f64) -> Option<SnapMatch> {
         if !self.snap_settings.enabled {
             return None;
         }
-        self.page_texture
-            .as_ref()?
-            .snap_index
-            .as_ref()?
-            .snap(point, tolerance_page, self.snap_settings)
+        self.page_texture.as_ref()?.snap_index.as_ref()?.snap(
+            point,
+            tolerance_page,
+            self.snap_settings,
+        )
     }
 
     fn resolve_drawing_point(
@@ -4100,7 +4099,6 @@ impl PlanCrawlerApp {
         });
     }
 
-
     fn show_snap_toolbar(&mut self, ui: &mut egui::Ui) {
         let index_ready = self
             .page_texture
@@ -4135,18 +4133,15 @@ impl PlanCrawlerApp {
                     snap_mode_button(ui, &mut self.snap_settings.nearest, "NEA", "Nearest");
                     snap_mode_button(ui, &mut self.snap_settings.center, "CEN", "Center");
                     snap_mode_button(ui, &mut self.snap_settings.quadrant, "QUAD", "Quadrant");
-                    ui.with_layout(
-                        egui::Layout::right_to_left(egui::Align::Center),
-                        |ui| {
-                            ui.small(if !has_active_page {
-                                "No PDF page"
-                            } else if index_ready {
-                                "Vector snap index ready"
-                            } else {
-                                "Indexing PDF geometry…"
-                            });
-                        },
-                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.small(if !has_active_page {
+                            "No PDF page"
+                        } else if index_ready {
+                            "Vector snap index ready"
+                        } else {
+                            "Indexing PDF geometry…"
+                        });
+                    });
                 });
             });
     }
@@ -5157,7 +5152,6 @@ impl PlanCrawlerApp {
     }
 }
 
-
 fn snap_mode_button(ui: &mut egui::Ui, enabled: &mut bool, label: &str, help: &str) {
     let response = ui.selectable_label(*enabled, label);
     if response.clicked() {
@@ -5174,8 +5168,11 @@ fn paint_snap_marker(painter: &egui::Painter, center: Pos2, kind: SnapKind) {
         SnapKind::Endpoint => {
             let rect = Rect::from_center_size(center, Vec2::splat(radius * 1.7));
             let corners = [
-                rect.left_top(), rect.right_top(), rect.right_bottom(),
-                rect.left_bottom(), rect.left_top(),
+                rect.left_top(),
+                rect.right_top(),
+                rect.right_bottom(),
+                rect.left_bottom(),
+                rect.left_top(),
             ];
             for pair in corners.windows(2) {
                 painter.line_segment([pair[0], pair[1]], stroke);
@@ -5192,11 +5189,17 @@ fn paint_snap_marker(painter: &egui::Painter, center: Pos2, kind: SnapKind) {
         SnapKind::Intersection => {
             painter.circle_stroke(center, radius, stroke);
             painter.line_segment(
-                [center + Vec2::new(-radius - 2.0, 0.0), center + Vec2::new(radius + 2.0, 0.0)],
+                [
+                    center + Vec2::new(-radius - 2.0, 0.0),
+                    center + Vec2::new(radius + 2.0, 0.0),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [center + Vec2::new(0.0, -radius - 2.0), center + Vec2::new(0.0, radius + 2.0)],
+                [
+                    center + Vec2::new(0.0, -radius - 2.0),
+                    center + Vec2::new(0.0, radius + 2.0),
+                ],
                 stroke,
             );
         }
@@ -5217,11 +5220,17 @@ fn paint_snap_marker(painter: &egui::Painter, center: Pos2, kind: SnapKind) {
         SnapKind::Quadrant => {
             painter.circle_stroke(center, radius, stroke);
             painter.line_segment(
-                [center + Vec2::new(-radius - 2.0, 0.0), center + Vec2::new(radius + 2.0, 0.0)],
+                [
+                    center + Vec2::new(-radius - 2.0, 0.0),
+                    center + Vec2::new(radius + 2.0, 0.0),
+                ],
                 stroke,
             );
             painter.line_segment(
-                [center + Vec2::new(0.0, -radius - 2.0), center + Vec2::new(0.0, radius + 2.0)],
+                [
+                    center + Vec2::new(0.0, -radius - 2.0),
+                    center + Vec2::new(0.0, radius + 2.0),
+                ],
                 stroke,
             );
         }

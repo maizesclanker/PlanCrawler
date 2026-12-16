@@ -307,3 +307,10 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - New/open/recovered project transitions and PDF relinking clear the page caches to avoid reusing stale scenes. The page interpreter and SVG export still execute synchronously on first load; asynchronous page interpretation remains a separate performance task.
 - Commits: `f254fafeb240a2d2e32ed3cdaa098b9858b583eb` (initial cache implementation), `7cc3e4eaedb84197add3a685966e9b37f3eb8c48` (borrow/format adjustment), and `2bd6cb321146defc86258bcfe6846a129cd89e6c` (preserve preview view transform).
 - CI for the latest source commit is pending. Manual Windows checks should cover switching to a never-visited page, rapid page changes while tiles are pending, revisiting cached pages, switching away from a zoomed view, and memory usage on a large multi-page plan set.
+
+### Follow-up source revisions — 2026-12-15
+
+- Added a page-cache queue-cancellation path: an inactive worker receives an empty tile request, its inactive GPU tile set is trimmed to the last visible viewport, and stale visible/request tracking is cleared so a revisit requests only the tiles it needs.
+- A review found that cache hits also needed to restore each page's zoom and pan. The outgoing page's live transform is now saved before defaulting the incoming page to its initial fit view; a cached destination then restores its own saved transform.
+- Latest source commit: `18f32062342caeb3ad60503e7f074a369e778b53`.
+- Latest source CI runs: Rust `49683249531`, Windows `49683249570`, Debian `49683249542`; all were still running at the time of this note. Earlier CI attempts stopped at formatter-only differences; the latest source includes the exact rustfmt correction and requires its own result.

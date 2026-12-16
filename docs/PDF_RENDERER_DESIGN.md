@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: vector-backed SVG page scenes, visible-viewport tiles, page-space spatial culling, and page-switch preview caching are active. Latest page-cache source commit `2bd6cb321146defc86258bcfe6846a129cd89e6c`; CI and manual Windows validation are pending._
+_Status: vector-backed SVG scenes, visible-viewport tiles, page-space spatial culling, and page-switch preview/recent-page caching are active. Latest source commit `18f32062342caeb3ad60503e7f074a369e778b53`; Rust, Windows, and Debian CI runs are pending. Manual Windows validation remains required._
 
 ## Objective
 
@@ -40,15 +40,15 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 - The page-space spatial index uses 256-unit grid cells. Each SVG node is stored in the cells overlapped by its conservative layer/stroke bounds. Very large or unknown-bound objects are kept in a small overflow list and checked conservatively. Tile queries deduplicate candidates and sort them back into original SVG paint order.
 - Transform-only groups are traversed and indexed at leaf-object granularity. Groups whose opacity, clipping, masks, filters, isolation, or blend mode changes compositing are retained as atomic render units. This avoids cutting across PDF effects while skipping irrelevant objects.
 - Each page worker's RGBA tile cache is bounded to 16 MiB. The UI retains up to 12 off-screen GPU tile textures in addition to the current and fallback visible sets, evicting off-screen least-recently-used textures first.
-- Page navigation keeps the outgoing page visible as a temporary backdrop. Newly rendered tiles from the selected page are composited above it, and the old page is released only when every tile intersecting the new visible viewport is ready.
-- A two-entry inactive-page LRU retains recently used SVG scenes/workers and the previous viewport's GPU tiles. Inactive pages discard off-screen GPU tiles; page-specific zoom and pan are retained for correct preview alignment. Project replacement and PDF relinking clear the page caches.
+- Page navigation keeps the outgoing page visible as a temporary backdrop. Newly rendered tiles from the selected page are composited above it, and the old page is released only when every tile intersecting the new visible viewport is ready. The cached page retains its own zoom and pan, so a revisited page restores its last view; first-time pages start from the default fit view.
+- A two-entry inactive-page LRU retains recently used SVG scenes/workers and the previous viewport's GPU tiles. Inactive pages retain only their last visible GPU tiles, clear the tile scheduler state, and send an empty worker request to cancel queued work. A revisit reuses retained CPU/GPU tiles and requests what is missing. Each page worker is capped at a 16 MiB CPU RGBA LRU. Project replacement and PDF relinking clear the page caches.
 - New viewport requests replace obsolete queued work; requests are coalesced for at most 8 ms and tiles nearest the visible center are rasterized first. The UI thread only uploads completed tile buffers and draws cached textures.
 - Tile rasterization does not call PDFium. The existing PDFium native-call mutex and runtime pin remain in place for import/thumbnail compatibility operations.
 - SVG interpretation/export during page load remains synchronous; profiling will determine whether page interpretation/export also needs a cancellable background pipeline.
 
 ## Next validation and work
 
-1. Run formatting, workspace tests, Clippy, Windows packaging, and Debian packaging on source commit `051646707d8b6a305d569ab7880e24bbe88ede6f`. Rust CI and Debian packaging passed; Windows packaging is still running.
+1. Run formatting, workspace tests, Clippy, Windows packaging, and Debian packaging on source commit `18f32062342caeb3ad60503e7f074a369e778b53`. Rust CI run `49683249531`, Windows package run `49683249570`, and Debian package run `49683249542` are pending.
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
 4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.

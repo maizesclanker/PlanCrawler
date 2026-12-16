@@ -1,19 +1,16 @@
 # Current project state
 
-## Latest PDF viewport and spatial-culling implementation — 2026-12-15
+## Latest PDF viewport, spatial-culling, and page-cache implementation — 2026-12-15
 
 - The canvas renders only 512 × 512 device-pixel tiles intersecting the visible viewport; it does not rasterize the full page during zoom or pan.
-- The worker replaces queued jobs with the latest complete viewport request, cancels work when the page leaves the viewport, prioritizes tiles nearest the viewport center, and uses quarter-octave scale buckets to avoid repeated renders on small zoom changes.
-- The last fully rendered view remains as a fallback preview while new tiles are rendered.
-- A page-space spatial index is now built once per SVG scene on the background worker. It uses 256-unit uniform-grid cells and conservative layer/stroke bounds to select only nodes intersecting each requested tile.
-- Transform-only groups are indexed down to their child objects. Groups with opacity, clipping, masks, filters, isolation, or non-normal blend modes remain intact as individual render units; candidate objects are restored to SVG paint order before drawing.
-- Unknown or very large objects take a conservative overflow path rather than being culled, protecting visual correctness.
-- Added tests compare indexed tile pixels byte-for-byte against full-tree rendering across adjacent tiles containing transformed geometry, opacity groups, and clipping groups. A separate test verifies spatial queries exclude distant objects.
-- CPU RGBA cache remains bounded to 32 MiB; the UI keeps up to 12 off-screen GPU textures in addition to the current and fallback visible sets.
-- Latest source commit: `051646707d8b6a305d569ab7880e24bbe88ede6f`.
-- Automated checks: [Rust CI — formatting, tests, Clippy passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654237); [Debian 13 package passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654227); [Windows x64 build is still running](https://github.com/maizesclanker/PlanCrawler/actions/runs/49678654175).
-- Performance improvement has not yet been quantified on the user's dense plan PDF. Windows runtime validation remains required, including tile seams, clipping, masks, transparency, and resource usage.
-- PDF interpretation and SVG export are still synchronous on initial page load; this work targets pan/zoom tile rendering.
+- The worker replaces queued jobs with the latest complete viewport request, cancels abandoned tile work, prioritizes the viewport center, and uses quarter-octave scale buckets.
+- A 256-unit page-space uniform-grid index culls objects outside each tile. Ordinary transform-only groups are indexed to their leaves; effect-heavy groups stay intact, candidate objects render in original paint order, and unknown/large objects are conservatively retained. Byte-for-byte render-equivalence and candidate-reduction tests were added.
+- Page switching no longer clears the outgoing texture immediately. It remains as a backdrop until every tile in the incoming visible viewport is ready. Each page keeps its own zoom/pan transform.
+- A two-entry inactive-page LRU retains parsed SVG scenes/workers and last-visible GPU tiles. Inactive pages discard other GPU textures and cancel queued tile work; revisiting a page reuses what is retained and requests missing tiles. Each page worker's RGBA CPU LRU is 16 MiB, plus up to 12 off-screen GPU tiles for the current page.
+- New/open/recovered projects and PDF relinking invalidate all retained page caches. First-time PDF interpretation and SVG export remain synchronous; this work prevents the blank-canvas flash but does not yet make first-time page parsing asynchronous.
+- Latest source commit: `18f32062342caeb3ad60503e7f074a369e778b53`.
+- CI is running: [Rust quality workflow](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249531), [Windows x64 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249570), and [Debian 13 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249542). Manual Windows validation is still required.
+
 
 ## Repository
 
@@ -332,6 +329,6 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - The backdrop preserves the outgoing page's own zoom and pan transform so its cached tiles remain aligned even when the user switches away from a zoomed-in view.
 - Added a two-entry LRU for recently visited inactive pages. It retains the parsed SVG scene/worker and tiles from the last visible viewport while trimming other GPU textures. Each page worker's CPU RGBA LRU is 16 MiB. The current page, transition preview, and up to two inactive pages may retain scene/worker state.
 - Cache keys include drawing ID, page index, and PDF source path. New/open/recovered projects and PDF relinking clear stale page caches.
-- Source commits: `f254faf` initial page-transition cache, `7cc3e4e` borrow/format correction, `2bd6cb3` saved preview view transform.
-- CI for `2bd6cb321146defc86258bcfe6846a129cd89e6c` is pending. Manual Windows validation remains required for first-time page changes, rapid back-and-forth switching, zoomed-page switching, and memory use on the user's 58-page plan set.
+- Source commits: `f254faf` initial page-transition cache, `7cc3e4e` borrow correction, `2bd6cb3` saved preview transform, `9347b68` inactive-worker queue cancellation, `5cdf124` formatting correction, and `18f3206` restore page-specific zoom/pan after saving the outgoing view.
+- Latest CI runs for `18f3206` are pending: Rust `49683249531`, Windows `49683249570`, Debian `49683249542`. Manual Windows validation remains required for first-time page changes, rapid back-and-forth switching, zoomed-page switching, page revisits, and memory use on the user's 58-page plan set.
 - PDF interpretation and SVG export still run synchronously on the UI thread during first-time page loads. This change prevents a blank/gray canvas during that load; it does not yet make initial interpretation asynchronous.

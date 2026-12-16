@@ -4106,7 +4106,7 @@ impl PlanCrawlerApp {
             .is_some_and(|cache| cache.snap_index.is_some());
         let has_active_page = self.active_drawing_id.is_some();
 
-        egui::TopBottomPanel::bottom("object_snap_toolbar")
+        egui::Panel::bottom("object_snap_toolbar")
             .exact_height(30.0)
             .frame(
                 egui::Frame::new()

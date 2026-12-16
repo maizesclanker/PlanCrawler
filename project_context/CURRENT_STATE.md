@@ -8,7 +8,7 @@
 - Page switching no longer clears the outgoing texture immediately. It remains as a backdrop until every tile in the incoming visible viewport is ready. Each page keeps its own zoom/pan transform.
 - A two-entry inactive-page LRU retains parsed SVG scenes/workers and last-visible GPU tiles. Inactive pages discard other GPU textures and cancel queued tile work; revisiting a page reuses what is retained and requests missing tiles. Each page worker's RGBA CPU LRU is 16 MiB, plus up to 12 off-screen GPU tiles for the current page.
 - New/open/recovered projects and PDF relinking invalidate all retained page caches. First-time PDF interpretation and SVG export remain synchronous; this work prevents the blank-canvas flash but does not yet make first-time page parsing asynchronous.
-- Latest source commit: `18f32062342caeb3ad60503e7f074a369e778b53`.
+- Latest source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e` (initial vector object snapping; Rust CI passed).
 - CI: [Rust quality — formatting, 75 tests, and Clippy passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249531); [Debian 13 package passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249542), artifact `PlanCrawler-Debian13-x86_64-v0.1.0`; [Windows x64 package passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249570), artifact `PlanCrawler-Windows-x64-v0.1.0`. Both artifacts expire 2027-01-15. Manual Windows runtime validation remains required.
 
 
@@ -20,7 +20,7 @@
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest source commit: `4c2d37b534e34412c0788d9a777ab538d1882415` (vector PDF snapping and AutoCAD-style bottom snap bar). Rust, Windows x64, and Debian 13 CI are running. Prior page-cache source `18f3206` passed all three workflows. Latest documentation update follows the current snap implementation.
+- Latest source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e` (vector PDF object snapping and full-width AutoCAD-style bottom bar). Rust formatting, 82 tests, and Clippy passed; Debian 13 package passed; Windows x64 package is running.
 - Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
 - Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
 - Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.
@@ -339,9 +339,9 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - A separate background worker converts resolved path geometry into the unchanged logical page coordinate system. The page cache retains the snap-index receiver/result, including for recently cached pages.
 - Initial modes: endpoint, midpoint (per SVG path primitive), intersection, nearest point on flattened line/quadratic/cubic geometry, circle/arc center, and sampled circle/arc quadrant.
 - A page-space uniform grid indexes points and segments. Long segments are kept in an overflow list. Local intersection searches consider up to 128 nearby segments per query.
-- The bottom status strip is a compact AutoCAD-style snap bar: OSNAP master toggle, END, MID, INT, NEA, CEN, QUAD mode toggles, and index-ready/indexing status.
+- The full-width bottom status strip is a compact AutoCAD-style snap bar: OSNAP master toggle, END, MID, INT, NEA, CEN, QUAD mode toggles, and index-ready/indexing status.
 - Cursor markers identify the active snap type. A fixed screen-pixel tolerance is converted to page units, so zoom does not alter the intended screen snap radius. Object snapping applies to takeoff/calibration clicks and pen input; Shift angle constraints are applied before object snap evaluation.
 - Scope/limitations: SVG path objects are indexed; text glyphs that the exporter emits as paths participate. Embedded image contents/bounds and independent text/image object snap modes are not included. Curve nearest/intersection uses adaptive flattening; circular centers and quadrant candidates are recognized from sampled circular contours. Needs testing on dense construction drawings.
-- Source commit: `4c2d37b534e34412c0788d9a777ab538d1882415`.
-- CI is running: [Rust quality workflow](https://github.com/maizesclanker/PlanCrawler/actions/runs/49686551300), [Windows x64 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49686551238), [Debian 13 package](https://github.com/maizesclanker/PlanCrawler/actions/runs/49686551209).
+- Source commits: `4c2d37b` initial snap index, `0911353` full-width bottom strip, `29762be` current egui `Panel` API, `aa045dc` exact bottom-panel sizing and unused import cleanup, `d328f5c` closed-edge midpoints, and `bcab51c` realistic circle-fit regression tolerance.
+- Rust CI `49688841222` passed formatting, 82 workspace tests, and Clippy; Debian package `49688841045` passed; Windows package `49688841192` is still running.
 - Manual Windows test plan: exercise each mode individually and together; snap to paths, rectangles, arcs, and circles; compare cursor markers and committed points; switch zoom levels; test Shift constraints; check dense hatches and rapid page changes.

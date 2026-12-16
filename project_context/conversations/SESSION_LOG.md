@@ -328,3 +328,11 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Current verification on `4c2d37b`: Rust CI `49686551300`, Windows package `49686551238`, and Debian package `49686551209` are running.
 - Known initial-scope limits: no snapping to image contents or image bounds. Text glyphs emitted as vector paths are covered. Curve/arc nearest and intersections use an adaptive polyline approximation; circle centers/quadrants are identified from sampled circular contours.
 - Manual Windows testing should cover each mode individually/together, dense linework and hatches, rotated/transformed objects, circles/arcs, multiple zoom values, Shift constraints, and page navigation.
+
+### Final snap CI and layout corrections — 2026-12-15
+
+- The snap strip is a full-width 30-point bottom panel, declared after the top bar but before the left/right docks. It uses the current egui `Panel::bottom(...).exact_size(30.0)` API.
+- Fixed CI-discovered API issues (`TopBottomPanel` and `exact_height` are not part of this egui `Panel` version) and removed the unused `HashSet` import.
+- Added midpoint candidates to the closing edge emitted by `PathSegment::Close`, with a dedicated closed-shape midpoint test.
+- Circle center/quadrant candidate detection uses a sampled curve fit, so its regression test allows 0.5 logical page units of fitting error. This is well within the fixed 10-screen-point snap radius.
+- Latest source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e`. Rust CI `49688841222` passed formatting, 82 tests, and Clippy; Debian package `49688841045` passed; Windows package `49688841192` is still running.

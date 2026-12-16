@@ -21,8 +21,8 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.
 
 ## Next implementation work (not blocked by desktop access)
-- [ ] **PDF display and vector snapping (highest priority):** vector-backed SVG page scenes now drive the canvas. PDF paths and glyph outlines remain vector in the retained SVG; embedded images remain raster images; resvg renders only the visible viewport at current device-pixel scale, with a 16 MP texture cap. Stable logical page dimensions preserve existing .plan measurements and calibration. Next: verify CI and real Windows plan fidelity/performance, then derive a snap index from the interpreted display list. Do not re-enable fixed-preview scaling or zoom-triggered PDFium page rendering. Known exporter approximations are documented in docs/PDF_RENDERER_DESIGN.md.
-- [x] Build the initial page-space vector snap index with endpoint, midpoint, intersection, nearest, circle/arc center, and quadrant modes; add the AutoCAD-style bottom OSNAP bar and snap glyphs. Source commit `4c2d37b`; CI pending.
+- [ ] **PDF display and vector snapping:** vector-backed SVG page scenes drive the canvas, and an initial page-space OSNAP index is implemented for endpoints, primitive midpoints, intersections, nearest curve points, circle/arc centers, and quadrant points. Next: validate rendering and snapping on real Windows construction plans; extend snapping to embedded image bounds and refine curve/circle approximations. Do not re-enable fixed-preview scaling or zoom-triggered PDFium page rendering.
+- [x] Build the initial page-space vector snap index with endpoint, midpoint (including closing edges), intersection, nearest, circle/arc center, and quadrant modes; add a full-width AutoCAD-style bottom OSNAP bar and snap glyphs. Source commit `bcab51c`; Rust CI passed (82 tests, formatting, Clippy), Debian package passed, Windows package pending.
 - [ ] Validate every snap mode on the user's real Windows PDF at multiple zoom levels, including dense linework, arcs, circles, hatches, Shift angle constraints, and fast page switching.
 - [ ] Extend snapping to embedded image bounds and any exporter content that is not represented by SVG paths; improve curve/circle fitting based on real-plan feedback.
 - [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
@@ -130,9 +130,10 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [x] Debian 13 package passed on `051646707d8b6a305d569ab7880e24bbe88ede6f`.
 - [ ] Windows x64 package/runtime test and manual validation on dense civil/site plan sheets.
 - [ ] Profile candidate counts and tile render times on a representative real plan PDF; tune grid cell size only from measured results.
-- [ ] Build the PDF geometry snap index from the same page-space scene after renderer performance/fidelity validation.
+- [x] Build the initial PDF path geometry snap index from the retained page-space SVG scene.
+- [ ] Extend snapping to embedded image bounds and exporter content not represented by SVG paths, then tune arc/circle detection using real plan sheets.
 
 ## PDF snap validation — 2026-12-15
 
-- Initial vector path snapping and bottom AutoCAD-style controls are implemented on `4c2d37b`. Rust quality, Windows, and Debian checks are pending at the time of this note.
+- Initial vector path snapping and full-width bottom AutoCAD-style controls are implemented on `bcab51c`. Rust quality (82 tests, formatting, Clippy) and Debian packaging passed; Windows packaging remains pending.
 - Manual validation remains required for snap accuracy and responsiveness on dense real plan sheets. Text glyphs emitted as SVG paths are supported; embedded image bounds/content are not yet indexed.

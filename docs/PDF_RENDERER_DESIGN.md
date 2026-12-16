@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: vector-backed SVG scenes, visible-viewport tiles, page-space spatial culling, and page-switch preview/recent-page caching are active. Source commit `18f32062342caeb3ad60503e7f074a369e778b53` passed Rust CI, Windows x64 packaging, and Debian 13 packaging. Manual Windows validation remains required._
+_Status: vector-backed SVG scenes, visible-viewport tiles, page-space spatial culling, page-switch preview/recent-page caching, and initial vector object snapping are active. Source commit `bcab51cb6ee235fbecd38d948bc4860d5ffa862e` passed Rust formatting, 82 workspace tests, and Clippy; Debian 13 packaging passed; Windows x64 packaging is still running. Manual Windows validation remains required._
 
 ## Objective
 
@@ -48,7 +48,7 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 ## Next validation and work
 
-1. On source commit `18f32062342caeb3ad60503e7f074a369e778b53`, Rust formatting, 75 workspace tests, and Clippy passed (run `49683249531`); Debian 13 package passed (run `49683249542`, artifact `PlanCrawler-Debian13-x86_64-v0.1.0`); Windows x64 package passed (run `49683249570`, artifact `PlanCrawler-Windows-x64-v0.1.0`). Both package artifacts expire 2027-01-15.
+1. On source commit `bcab51cb6ee235fbecd38d948bc4860d5ffa862e`, Rust formatting, 82 workspace tests, and Clippy passed (run `49688841222`); Debian 13 package passed (run `49688841045`); Windows x64 packaging is still running (run `49688841192`).
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
 4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.
@@ -96,4 +96,4 @@ The earlier full-viewport worker used an 80 ms settle delay and an 8 MP output c
 - Added an AutoCAD-style bottom snap bar with an OSNAP master toggle and independent END, MID, INT, NEA, CEN, and QUAD mode toggles. A distinct marker and mode abbreviation follow the cursor when a snap is active.
 - Snap tolerance is converted from a fixed screen-pixel radius into page coordinates, so the snap feel should remain consistent across zoom levels. Object snaps are applied to takeoff/calibration clicks and pen input; Shift angle constraints are applied before the object-snap search.
 - Current scope is SVG path geometry. Text glyphs exported as paths participate through those outlines. Embedded images are not geometrically interpreted, and image-bound snapping is not yet included. Curve nearest/intersection uses adaptive polyline approximation; circular centers/quadrants are inferred from sampled contours. Real-plan validation is still required.
-- Source commit: `4c2d37b534e34412c0788d9a777ab538d1882415`. Rust, Windows, and Debian CI runs are pending: Rust `49686551300`, Windows `49686551238`, Debian `49686551209`.
+- Source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e`. Rust quality `49688841222` and Debian packaging `49688841045` passed; Windows package `49688841192` is still running. The bottom bar uses `egui::Panel::bottom(...).exact_size(30.0)` and is laid out before the side docks so it spans the application width.

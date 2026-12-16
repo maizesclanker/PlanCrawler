@@ -4107,7 +4107,7 @@ impl PlanCrawlerApp {
         let has_active_page = self.active_drawing_id.is_some();
 
         egui::Panel::bottom("object_snap_toolbar")
-            .exact_height(30.0)
+            .exact_size(30.0)
             .frame(
                 egui::Frame::new()
                     .fill(Color32::from_rgb(32, 36, 40))

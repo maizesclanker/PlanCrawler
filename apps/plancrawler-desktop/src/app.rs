@@ -36,6 +36,35 @@ enum ToolMode {
     RevisionCloud,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WShortcutAction {
+    FinishLength,
+    FinishArea,
+    FinishPerimeter,
+    FinishPenMarkup,
+    FinishRevisionCloud,
+    AwaitCalibrationEndpoint,
+    StartSelectedTakeoff,
+}
+
+fn w_shortcut_action(
+    mode: ToolMode,
+    has_pending_points: bool,
+    markup_drag_active: bool,
+) -> WShortcutAction {
+    match mode {
+        ToolMode::Length if has_pending_points => WShortcutAction::FinishLength,
+        ToolMode::Area if has_pending_points => WShortcutAction::FinishArea,
+        ToolMode::Perimeter if has_pending_points => WShortcutAction::FinishPerimeter,
+        ToolMode::Pen if has_pending_points || markup_drag_active => {
+            WShortcutAction::FinishPenMarkup
+        }
+        ToolMode::RevisionCloud if has_pending_points => WShortcutAction::FinishRevisionCloud,
+        ToolMode::Calibrate if has_pending_points => WShortcutAction::AwaitCalibrationEndpoint,
+        _ => WShortcutAction::StartSelectedTakeoff,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum ScalePreset {
     #[default]
@@ -851,6 +880,8 @@ pub struct PlanCrawlerApp {
     element_clipboard: Option<ElementClipboard>,
     markup_color: MarkupColor,
     markup_drag_active: bool,
+    pen_ignore_until_release: bool,
+    last_cursor_page: Option<Point2D>,
     page_thumbnail_cache: HashMap<(Uuid, usize), TextureHandle>,
     rename_page: Option<(Uuid, usize, String)>,
     confirm_new_project: bool,
@@ -976,6 +1007,8 @@ impl PlanCrawlerApp {
             element_clipboard: None,
             markup_color: MarkupColor::Red,
             markup_drag_active: false,
+            pen_ignore_until_release: false,
+            last_cursor_page: None,
             page_thumbnail_cache: HashMap::new(),
             rename_page: None,
             confirm_new_project: false,
@@ -1198,6 +1231,8 @@ impl PlanCrawlerApp {
         self.markup_clipboard.clear();
         self.element_clipboard = None;
         self.markup_drag_active = false;
+        self.pen_ignore_until_release = false;
+        self.last_cursor_page = None;
         self.mode = ToolMode::Select;
         self.scale_preset = ScalePreset::Custom;
         self.scale_apply_x = true;
@@ -1234,6 +1269,8 @@ impl PlanCrawlerApp {
                 self.markup_clipboard.clear();
                 self.element_clipboard = None;
                 self.markup_drag_active = false;
+                self.pen_ignore_until_release = false;
+                self.last_cursor_page = None;
                 self.selected_measurement_id = None;
                 self.selected_markup_id = None;
                 self.selected_vertex = None;
@@ -1737,6 +1774,74 @@ impl PlanCrawlerApp {
         }
         let points = std::mem::take(&mut self.pending_points);
         self.add_markup(PageMarkupGeometry::Pen { points });
+    }
+
+    fn start_drawing_for_selected_item(&mut self) {
+        if self.active_drawing_id.is_none() {
+            self.status = "Select a drawing before starting takeoff linework.".to_owned();
+            return;
+        }
+        let Some(kind) = self.active_item_kind() else {
+            self.status = "Select a takeoff item, then press W to start its drawing.".to_owned();
+            return;
+        };
+        self.mode = match kind {
+            TakeoffKind::Linear => ToolMode::Length,
+            TakeoffKind::Area | TakeoffKind::Volume => ToolMode::Area,
+            TakeoffKind::Count => ToolMode::Count,
+        };
+        self.pending_points.clear();
+        self.pending_arc_points.clear();
+        self.mark_next_point_as_arc = false;
+        self.markup_drag_active = false;
+        self.pen_ignore_until_release = false;
+        self.cancel_element_drag();
+        self.add_vector_point_mode = false;
+        self.status = match kind {
+            TakeoffKind::Linear => "Ready: click points to draw a new linear path. Press W to finish and save it.".to_owned(),
+            TakeoffKind::Area => "Ready: click points to draw a new area. Press W to finish and save it.".to_owned(),
+            TakeoffKind::Volume => "Ready: click points to draw a new volume area. Press W to finish and save it.".to_owned(),
+            TakeoffKind::Count => "Count tool ready: click the drawing to add count markers.".to_owned(),
+        };
+    }
+
+    fn finish_revision_cloud_at_cursor(&mut self) {
+        let Some(first) = self.pending_points.first().copied() else {
+            return;
+        };
+        let Some(cursor) = self.last_cursor_page else {
+            self.status = "Move the cursor onto the drawing, then press W to finish the revision cloud.".to_owned();
+            return;
+        };
+        self.pending_points.clear();
+        self.pending_arc_points.clear();
+        self.mark_next_point_as_arc = false;
+        self.add_markup(PageMarkupGeometry::RevisionCloud {
+            bounds: MarkupBounds::from_corners(first, cursor),
+        });
+    }
+
+    fn handle_w_shortcut(&mut self) {
+        match w_shortcut_action(
+            self.mode,
+            !self.pending_points.is_empty(),
+            self.markup_drag_active,
+        ) {
+            WShortcutAction::FinishLength => self.finish_length(),
+            WShortcutAction::FinishArea => self.finish_area(),
+            WShortcutAction::FinishPerimeter => self.finish_perimeter(),
+            WShortcutAction::FinishPenMarkup => {
+                self.finish_pen_markup();
+                // The current mouse drag has been committed. Ignore its remaining
+                // movement until release so it cannot start a second accidental stroke.
+                self.pen_ignore_until_release = true;
+            }
+            WShortcutAction::FinishRevisionCloud => self.finish_revision_cloud_at_cursor(),
+            WShortcutAction::AwaitCalibrationEndpoint => {
+                self.status = "Calibration is still in progress; click its second endpoint or press Escape to cancel.".to_owned();
+            }
+            WShortcutAction::StartSelectedTakeoff => self.start_drawing_for_selected_item(),
+        }
     }
 
     fn finish_length(&mut self) {
@@ -2561,7 +2666,7 @@ impl PlanCrawlerApp {
                 }
                 self.push_pending_point(point);
                 self.status = format!(
-                    "Linear path: {} point(s). Choose Finish path when complete.",
+                    "Linear path: {} point(s). Press W or choose Finish path when complete.",
                     self.pending_points.len()
                 );
             }
@@ -2576,7 +2681,7 @@ impl PlanCrawlerApp {
                 }
                 self.push_pending_point(point);
                 self.status = format!(
-                    "Area: {} point(s) placed. Choose Finish area when complete.",
+                    "Area: {} point(s) placed. Press W or choose Finish area when complete.",
                     self.pending_points.len()
                 );
             }
@@ -2588,7 +2693,7 @@ impl PlanCrawlerApp {
                 }
                 self.push_pending_point(point);
                 self.status = format!(
-                    "Perimeter: {} point(s). Choose Finish perimeter when complete.",
+                    "Perimeter: {} point(s). Press W or choose Finish perimeter when complete.",
                     self.pending_points.len()
                 );
             }
@@ -2639,6 +2744,8 @@ impl PlanCrawlerApp {
             self.pending_points.clear();
             self.pending_arc_points.clear();
             self.mark_next_point_as_arc = false;
+            self.pen_ignore_until_release = false;
+            self.last_cursor_page = None;
             self.selected_measurement_id = None;
             self.selected_markup_id = None;
             self.selected_vertex = None;
@@ -2918,7 +3025,7 @@ impl PlanCrawlerApp {
                 input.key_pressed(egui::Key::T) && !command,
                 input.key_pressed(egui::Key::B) && !command,
                 input.key_pressed(egui::Key::R) && !command,
-                input.key_pressed(egui::Key::W) && !command && self.mode == ToolMode::Area,
+                input.key_pressed(egui::Key::W) && !command,
                 input.key_pressed(egui::Key::A)
                     && !command
                     && matches!(
@@ -2951,7 +3058,7 @@ impl PlanCrawlerApp {
             count_tool,
             pen_tool,
             cloud_tool,
-            finish_area_shortcut,
+            finish_or_start_shortcut,
             arc_point_shortcut,
         ) = shortcuts;
 
@@ -2982,8 +3089,8 @@ impl PlanCrawlerApp {
         if paste {
             self.paste_element();
         }
-        if finish_area_shortcut {
-            self.finish_area();
+        if finish_or_start_shortcut {
+            self.handle_w_shortcut();
         }
         if arc_point_shortcut {
             self.mark_next_point_as_arc = true;
@@ -3046,6 +3153,7 @@ impl PlanCrawlerApp {
             self.pending_points.clear();
             self.pending_arc_points.clear();
             self.mark_next_point_as_arc = false;
+            self.pen_ignore_until_release = false;
             self.cancel_element_drag();
             self.add_vector_point_mode = false;
         }
@@ -4175,6 +4283,7 @@ impl PlanCrawlerApp {
                     self.pending_arc_points.clear();
                     self.mark_next_point_as_arc = false;
                     self.markup_drag_active = false;
+                    self.pen_ignore_until_release = false;
                     self.cancel_element_drag();
                     self.add_vector_point_mode = false;
                     if self.mode == ToolMode::Calibrate {
@@ -4183,9 +4292,9 @@ impl PlanCrawlerApp {
                 }
 
                 if self.show_finish_buttons {
-                    if ui.button("Finish path").clicked() { self.finish_length(); }
+                    if ui.button("Finish path (W)").clicked() { self.finish_length(); }
                     if ui.button("Finish area (W)").clicked() { self.finish_area(); }
-                    if ui.button("Finish perimeter").clicked() { self.finish_perimeter(); }
+                    if ui.button("Finish perimeter (W)").clicked() { self.finish_perimeter(); }
                     if ui.button("Undo point").clicked() && !self.pending_points.is_empty() {
                         self.pending_points.pop();
                         self.pending_arc_points.retain(|index| *index < self.pending_points.len());
@@ -4655,6 +4764,12 @@ impl PlanCrawlerApp {
                     input.pointer.button_down(egui::PointerButton::Primary)
                 });
                 if self.mode == ToolMode::Pen
+                    && self.pen_ignore_until_release
+                {
+                    if !primary_down {
+                        self.pen_ignore_until_release = false;
+                    }
+                } else if self.mode == ToolMode::Pen
                     && primary_down
                     && response.hovered()
                     && let Some(position) = ctx.input(|input| input.pointer.interact_pos())
@@ -4773,6 +4888,7 @@ impl PlanCrawlerApp {
                 } else {
                     (None, None)
                 };
+                self.last_cursor_page = cursor_page;
                 if cursor_page.is_some()
                     && (!self.pending_points.is_empty() || self.add_vector_point_mode)
                 {
@@ -6331,6 +6447,60 @@ mod tests {
         assert_eq!(
             pending_arc_path_points(&[previous, start, midpoint], &[2]),
             vec![previous, start]
+        );
+    }
+
+    #[test]
+    fn w_shortcut_finishes_each_pending_takeoff_path() {
+        assert_eq!(
+            w_shortcut_action(ToolMode::Length, true, false),
+            WShortcutAction::FinishLength
+        );
+        assert_eq!(
+            w_shortcut_action(ToolMode::Area, true, false),
+            WShortcutAction::FinishArea
+        );
+        assert_eq!(
+            w_shortcut_action(ToolMode::Perimeter, true, false),
+            WShortcutAction::FinishPerimeter
+        );
+    }
+
+    #[test]
+    fn w_shortcut_finishes_pending_pen_and_revision_cloud_markups() {
+        assert_eq!(
+            w_shortcut_action(ToolMode::Pen, true, true),
+            WShortcutAction::FinishPenMarkup
+        );
+        assert_eq!(
+            w_shortcut_action(ToolMode::RevisionCloud, true, false),
+            WShortcutAction::FinishRevisionCloud
+        );
+    }
+
+    #[test]
+    fn w_shortcut_starts_takeoff_drawing_when_no_action_is_pending() {
+        for mode in [
+            ToolMode::Select,
+            ToolMode::Length,
+            ToolMode::Area,
+            ToolMode::Perimeter,
+            ToolMode::Count,
+            ToolMode::Pen,
+            ToolMode::RevisionCloud,
+        ] {
+            assert_eq!(
+                w_shortcut_action(mode, false, false),
+                WShortcutAction::StartSelectedTakeoff
+            );
+        }
+    }
+
+    #[test]
+    fn w_shortcut_does_not_finish_calibration_before_second_endpoint() {
+        assert_eq!(
+            w_shortcut_action(ToolMode::Calibrate, true, false),
+            WShortcutAction::AwaitCalibrationEndpoint
         );
     }
 

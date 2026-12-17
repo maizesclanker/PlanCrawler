@@ -1,8 +1,8 @@
 # PlanCrawler manual regression test plan
 
-_Last automated verification: 2026-12-08, commit `11b6b5ab3ee1dd4181daa18e04c3f804d51d66b1`._
+_Latest automated verification: 2026-12-17, source commit `037a2d08a6292901433633897e89176da7131786`._
 
-This checklist supplements CI. It is intended to be run against the versioned Debian 13 x86_64 package on the user's target machine. CI cannot prove native window-manager behavior, PDFium runtime behavior, or every live egui interaction.
+This checklist supplements CI and should be run against the latest Windows x64 package on the user's target machine. A Debian 13 package is also produced in CI, but the user currently tests primarily on Windows. CI cannot prove visual fidelity on real PDFs, native window-manager behavior, or every live egui interaction.
 
 ## Automated verification already completed
 
@@ -16,6 +16,18 @@ This checklist supplements CI. It is intended to be run against the versioned De
 
 Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop tests. The desktop tests include five headless panel UI tests.
 
+## Latest automated verification — source commit `037a2d08a6292901433633897e89176da7131786`
+
+| Check | Result | Evidence |
+|---|---|---|
+| Rust formatting | Passed | [Rust CI run 50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509) |
+| Workspace tests | Passed: 84 total (4 AI, 35 core, 45 desktop) | Same run; includes two arc-preview regressions |
+| Clippy | Passed | Same run |
+| Windows x64 package | Built and uploaded | [Windows workflow 50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521) |
+| Debian 13 x86_64 package | Built and uploaded | [Debian workflow 50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501) |
+
+Artifacts `PlanCrawler-Windows-x64-v0.1.0` and `PlanCrawler-Debian13-x86_64-v0.1.0` expire 2027-01-16. Download the Windows ZIP from the successful Windows workflow's Artifacts section.
+
 ## Before testing
 
 - [ ] Download the latest successful Debian artifact from the workflow above.
@@ -28,7 +40,7 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 
 ### Startup, PDF and project persistence
 
-- [ ] Launch packaged app on Debian 13 x86_64.
+- [ ] Launch packaged app on Windows x64.
 - [ ] Import a multi-page PDF and switch between pages.
 - [ ] Confirm page rendering, thumbnails, zoom, fit-to-page, and drag pan.
 - [ ] Save a `.plan` file, close the application, reopen it, and confirm drawing references, takeoff items, geometry, calibration, and styles remain intact.

@@ -1,6 +1,6 @@
 # Vector PDF renderer design
 
-_Status: vector-backed SVG scenes, visible-viewport tiles, page-space spatial culling, page-switch preview/recent-page caching, and initial vector object snapping are active. Source commit `bcab51cb6ee235fbecd38d948bc4860d5ffa862e` passed Rust formatting, 82 workspace tests, and Clippy; Debian 13 packaging passed; Windows x64 packaging is still running. Manual Windows validation remains required._
+_Status: vector-backed SVG scenes, visible-viewport tiles, page-space spatial culling, page-switch preview/recent-page caching, initial vector object snapping, and arc-only previews are active. Source commit `037a2d08a6292901433633897e89176da7131786` passed formatting, 84 workspace tests (4 AI, 35 core, 45 desktop), and Clippy. Windows x64 and Debian 13 packaging both passed. Manual Windows validation on real plans remains required._
 
 ## Objective
 
@@ -48,12 +48,14 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 
 ## Next validation and work
 
-1. On source commit `bcab51cb6ee235fbecd38d948bc4860d5ffa862e`, Rust formatting, 82 workspace tests, and Clippy passed (run `49688841222`); Debian 13 package passed (run `49688841045`); Windows x64 packaging is still running (run `49688841192`).
-2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
-3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
-4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.
-5. Validate all snap modes on real construction plans. Then extend the index with optional image bounds and more exact curve/arc intersections only where field testing demonstrates a need. Preserve screen-scale-aware tolerance and stable logical page coordinates.
+1. Manually verify the latest Windows package on representative civil/site plans: PDF fidelity at multiple zoom levels, dense hatches/linework, rotated/cropped pages, navigation, page-switch caching, calibration alignment, and save/reopen.
+2. Exercise each OSNAP mode individually and in combinations on endpoints, curves, intersections, circles/arcs, and dense geometry. The user has confirmed basic snapping works; this pass should focus on edge cases and precision.
+3. Verify arc-only live preview and committed geometry for linear paths, areas, and perimeters. Test clockwise/counterclockwise arcs and near-collinear points.
+4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, GPU texture upload, and memory on large plan sheets. Tune only after measuring representative sheets.
+5. After field validation, add optional image-bound snaps and refine curve/arc intersections only where real drawings show a gap.
 6. Add automated fixtures for crop boxes, rotations, coordinate round trips, paths/curves, glyphs, image placements, clipping, transparency, and unsupported/partial content diagnostics.
+
+Latest source commit: `037a2d08a6292901433633897e89176da7131786`. Rust CI [50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509) passed formatting, 84 workspace tests, and Clippy; Windows x64 packaging [50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521) and Debian 13 packaging [50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501) passed and uploaded artifacts. The regression plan tracks the manual checks; a package pass is not a substitute for visual validation on real PDFs.
 
 ## Spatial scene culling — 2026-12-15
 

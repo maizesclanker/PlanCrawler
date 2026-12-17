@@ -52,7 +52,7 @@ The interpreter's completeness diagnostics are checked before publishing a page.
 2. On Windows, open the user's real multi-page plan PDF and inspect dense linework, small text, rotated pages, embedded scans, fills, hatches, and transparency at 100%, 200%, and 400%.
 3. Compare representative pages against PDFium reference output and record known exporter differences. Do not claim full fidelity based only on successful compilation.
 4. Profile page interpretation, SVG size, tile-cache hit rate, worker rasterization, and GPU texture upload on large plan sheets. Tune tile dimensions, scale buckets, and cache budgets only after measuring representative dense plan sheets.
-5. Extend the initial vector snap index with optional text/image bounds, more exact curve/arc intersections, and markup/takeoff geometry candidates. Keep snap tolerance screen-scale-aware and preserve the stable logical page coordinate mapping.
+5. Validate all snap modes on real construction plans. Then extend the index with optional image bounds and more exact curve/arc intersections only where field testing demonstrates a need. Preserve screen-scale-aware tolerance and stable logical page coordinates.
 6. Add automated fixtures for crop boxes, rotations, coordinate round trips, paths/curves, glyphs, image placements, clipping, transparency, and unsupported/partial content diagnostics.
 
 ## Spatial scene culling — 2026-12-15
@@ -96,4 +96,12 @@ The earlier full-viewport worker used an 80 ms settle delay and an 8 MP output c
 - Added an AutoCAD-style bottom snap bar with an OSNAP master toggle and independent END, MID, INT, NEA, CEN, and QUAD mode toggles. A distinct marker and mode abbreviation follow the cursor when a snap is active.
 - Snap tolerance is converted from a fixed screen-pixel radius into page coordinates, so the snap feel should remain consistent across zoom levels. Object snaps are applied to takeoff/calibration clicks and pen input; Shift angle constraints are applied before the object-snap search.
 - Current scope is SVG path geometry. Text glyphs exported as paths participate through those outlines. Embedded images are not geometrically interpreted, and image-bound snapping is not yet included. Curve nearest/intersection uses adaptive polyline approximation; circular centers/quadrants are inferred from sampled contours. Real-plan validation is still required.
-- Source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e`. Rust quality `49688841222` and Debian packaging `49688841045` passed; Windows package `49688841192` is still running. The bottom bar uses `egui::Panel::bottom(...).exact_size(30.0)` and is laid out before the side docks so it spans the application width.
+- Latest source commit: `037a2d08a6292901433633897e89176da7131786`. Rust CI [50164293509](${runRust}) passed formatting, 84 workspace tests (4 AI, 35 core, 45 desktop), and Clippy. Windows x64 package [50164293521](${runWin}) and Debian 13 package [50164293501](${runDeb}) both passed and uploaded artifacts. Manual real-plan validation remains pending. The bottom bar uses `egui::Panel::bottom(...).exact_size(30.0)` and is laid out before the side docks so it spans the application width.
+
+
+## Arc preview correction — 2026-12-17
+
+- The live cursor preview already expanded three-point input into a sampled circular arc, but a second pending-overlay renderer also painted the original control points as a straight polyline. That duplicated pass caused visible straight legs from the endpoints to the midpoint.
+- The pending overlay now uses completed expanded arc geometry. A trailing midpoint without its following endpoint is treated as a control point and omitted from the static pending path; the cursor-driven preview continues to draw the curve through it.
+- Added two desktop tests: completed arcs do not contain direct start-to-midpoint or midpoint-to-endpoint legs; an unfinished midpoint does not create a visible control leg.
+- Source commit `037a2d08a6292901433633897e89176da7131786`. Rust CI passed 84 tests, formatting, and Clippy; Windows x64 and Debian 13 packaging passed. See the run links in [the regression plan](REGRESSION_TEST_PLAN.md).

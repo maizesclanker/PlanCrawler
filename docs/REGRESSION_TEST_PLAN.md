@@ -51,6 +51,28 @@ Artifacts `PlanCrawler-Windows-x64-v0.1.0` and `PlanCrawler-Debian13-x86_64-v0.1
 - [ ] Relink to a PDF with the same page count; verify measurements/calibration remain mapped to the same pages and the repaired path persists after save/reopen.
 - [ ] Attempt to relink to a PDF with a different page count; verify the app rejects the change and leaves the original reference untouched.
 
+### W start/finish command
+
+- [ ] Select a Linear takeoff item and press W with no pending action; verify Linear path mode starts and is ready to accept clicks.
+- [ ] Draw a multi-segment linear path, press W, and verify it is committed once; press W again and verify a new empty path starts in the same item.
+- [ ] Repeat for Area, Volume, and Perimeter items; verify the correct drawing tool starts and W commits only valid geometry (invalid/incomplete geometry remains pending with a clear message).
+- [ ] Select a Count item and press W; verify Count mode starts and clicks add markers directly to that item.
+- [ ] Draw a Pen stroke, press W while the mouse is held, and verify the stroke is saved once and the remainder of that same drag does not create another stroke.
+- [ ] Create a revision cloud, press W while its live cursor preview is active, and verify the preview bounds are saved as one markup.
+- [ ] Verify W does not interrupt a two-point calibration; it should ask for the second endpoint or Escape to cancel.
+- [ ] Verify W does nothing destructive while text input or a modal dialog has keyboard focus.
+
+### Takeoff assemblies and formulas
+
+- [ ] Create a new project and verify standard assembly presets are available; load an older project without the assembly fields and verify it opens with no assigned assembly, then install the standard library from the Takeoff panel.
+- [ ] Create an Area item with Concrete slab preset; calibrate the page, draw a 100 m² test area, and verify the default 0.15 m depth calculates 15 m³ concrete before waste.
+- [ ] Change the slab thickness override to 0.20 m and verify only that takeoff item's component quantity changes to 20 m³.
+- [ ] Verify Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter presets use the correct compatible measurement kind, parameter unit, and output unit.
+- [ ] Change component waste and verify both base and waste-adjusted component quantities appear in the takeoff panel and CSV.
+- [ ] Assign an assembly to multiple takeoff items; change one item's parameters and verify the other item's overrides remain independent.
+- [ ] Verify invalid parameter ranges, unknown parameter references, division by zero, non-finite formulas, and assembly/measurement-kind mismatches are rejected with a clear error.
+- [ ] Save/reopen the project and verify assembly definitions, item links, parameter overrides, and component quantities are preserved.
+
 ### Measurement and scale
 
 - [ ] Confirm a new project displays Imperial units by default.

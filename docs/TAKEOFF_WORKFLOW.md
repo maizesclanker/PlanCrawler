@@ -66,13 +66,28 @@ Use the **View** menu to choose which toolbar groups are visible, including draw
 - **K** — Calibrate tool.
 - **L** — Linear path tool.
 - **A** — Area / Volume tool when no shape is being drawn; while drawing a path or shape, arms the next placed point as an arc midpoint.
-- **W** — Finish the current Area / Volume shape.
+- **W** — When drawing, finish and save the current takeoff linework or markup action (Linear, Area/Volume, Perimeter, Pen, or Rev cloud). When no drawing action is pending, start the drawing tool associated with the selected takeoff item: Linear, Area/Volume, or Count. Press W again after finishing to start another drawing in the same selected item.
 - **P** — Perimeter tool.
 - **T** — Count tool.
 - **B** — Pen markup tool.
 - **R** — Revision cloud tool.
 
 Shortcuts are ignored while a text field or modal dialog is active. On macOS, use Command where the shortcut says Ctrl/Cmd.
+
+## Use takeoff assemblies
+
+A takeoff item can optionally use a reusable **Assembly preset**. Select a preset when creating the item, or choose/change the **Takeoff assembly** for an existing selected item. Presets are filtered to compatible geometry types.
+
+The initial library includes:
+
+- **Concrete slab** and **Sidewalk** — Area takeoffs multiplied by an editable thickness to calculate concrete volume.
+- **Aggregate base** — Area multiplied by compacted depth.
+- **Excavation** and **Backfill** — Area multiplied by average depth.
+- **Curb and gutter** — Linear takeoff multiplied by a concrete cross-section area, plus a separate installed length output.
+
+Assembly inputs expose their unit and default value. They can be overridden per takeoff item; changing one item's thickness or depth does not change another item using the same preset. Components carry their own waste percentage and display both base and waste-adjusted quantities beneath the takeoff item's measured quantity. CSV export includes both the base takeoff schedule and its assembly component rows.
+
+Formula definitions are stored as a validated expression tree (quantity, constants, parameters, and arithmetic operations). The formula engine is part of the core crate, uses SI quantities, and does not evaluate arbitrary scripts. This is the first assembly milestone: a full visual assembly-definition editor, more construction-specific components/formulas, and Excel bid workbooks remain planned. Existing project files without assembly fields continue to load with no assigned assembly.
 
 ## Add a takeoff item
 
@@ -121,7 +136,7 @@ The right panel groups measurements by takeoff item. Uncalibrated pages do not c
 
 ## Save and move a project
 
-Use **File → Save** or **File → Save As** to save a .plan file. The File menu also provides **Open project**, **Import PDF**, and **Export takeoff schedule (CSV)**. The Edit menu provides Undo, Redo, Cut, Copy, Paste, and Delete for selected PlanCrawler overlays. The file contains the project model and external PDF paths. When moving the project to another workstation, copy the PDF set as well and restore the source paths. Portable asset bundling and path repair are planned.
+Use **File → Save** or **File → Save As** to save a .plan file. The File menu also provides **Open project**, **Import PDF**, and **Export takeoff schedule (CSV)**. The Edit menu provides Undo, Redo, Cut, Copy, Paste, and Delete for selected PlanCrawler overlays. The file contains the project model and external PDF paths, including assigned takeoff assemblies and their parameter overrides. For a portable project folder that includes the referenced PDFs, use **File → Export portable bundle** and **File → Import portable bundle**. Missing PDF paths can also be repaired with **Relink PDF** in the Drawings panel.
 
 
 ### Floating the Drawings panel

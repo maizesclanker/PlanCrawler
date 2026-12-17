@@ -24,47 +24,33 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Immediate follow-up / verification
 
-- [x] Resolve Clippy's deprecated texture-resolution accessor and unnecessary casts in `4981f4b`; final Rust CI, Windows, and Debian workflows pass on `01903dd`.
-- [x] Verify CI for the initial zoom-bucketed PDFium re-rendering implementation on `01903dd`: Rust formatting, 70 tests, and Clippy passed; Windows x64 and Debian 13 packages passed.
-- [x] Verify background PDF rendering CI on `7a76f51b`: formatting, 71 tests, Clippy, Windows x64, and Debian 13 all passed.
-- [ ] Manual Windows regression test for the background-render follow-up: zoom continuously, confirm UI remains responsive, then verify sharpness and overlay/calibration alignment after each render completes. Also pan/fit, switch pages during a render, and inspect portrait/landscape sheets. Download `PlanCrawler-Windows-x64-v0.1.0` from run `48438419458` (artifact expires 2027-01-09).
-
-- [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `960025ffc5bc2d7054e3397b263122559633b9d2`; Rust CI reports 49 tests passed (4 AI, 25 core, 20 desktop), formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--recovery-milestone-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).
-- [ ] **Manual Windows validation:** Manually exercise the Arrow option and other cursor selections in Preferences; record results when supplied.
-- [ ] **User can now test Debian 13:** Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
-- [ ] **User can now test Debian 13:** Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.
-- [ ] **Manual Windows validation with a sample drawing:** Confirm arc midpoint behavior on real drawings; inspect closure behavior for areas/perimeters.
-- [ ] **Manual Windows validation:** Verify the arc-only preview on a real plan: no midpoint construction legs while the cursor is moving, and no straight legs after committing linear, area, or perimeter arcs.
-- [ ] **User can now test Debian 13:** Test View toolbar visibility combinations and ensure hidden controls remain accessible through menus/keyboard shortcuts.
-- [ ] **User can now test Debian 13:** Test imperial defaults for new projects, calibration distance entry, and all length/area/volume displays; confirm existing project compatibility.
-- [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.
+- [x] Verify source commit `037a2d08a6292901433633897e89176da7131786`: Rust formatting, 84 workspace tests (4 AI, 35 core, 45 desktop), and Clippy passed. [Rust CI 50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509).
+- [x] Verify Windows x64 package on the same commit; artifact `PlanCrawler-Windows-x64-v0.1.0` uploaded. [Windows run 50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521).
+- [x] Verify Debian 13 x86_64 package on the same commit; artifact `PlanCrawler-Debian13-x86_64-v0.1.0` uploaded. [Debian run 50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501).
+- [ ] **Manual Windows validation:** Test the arc-only preview and committed shape for linear, Area/Volume, and Perimeter geometry; no straight midpoint construction legs should appear.
+- [ ] **Manual Windows validation:** Test clockwise/counterclockwise arcs, near-collinear points, very short segments, cancel/reset, and multiple arc segments in one path.
+- [ ] **Manual Windows validation:** Exercise END, MID, INT, NEA, CEN, QUAD independently and together; confirm snap markers match committed cursor locations, including at different zoom levels.
+- [ ] **Manual Windows validation:** Inspect PDF fidelity and performance on representative dense plan sheets (hatches, small text, rotated/cropped pages, embedded images, transparency); verify page transitions and calibration/overlay alignment.
+- [ ] **Manual Windows validation:** Save/reopen a project containing linear, arc, area, perimeter, and markup geometry; compare displayed quantities and object styles.
+- [ ] **Manual Windows validation:** Recheck outstanding Preferences/View interactions (cursor types, crosshair color/weight, toolbar visibility) when exercising the package.
+- [ ] Record the app version, Windows version, sample PDF characteristics, and exact repro steps for any failure. Do not commit confidential plan PDFs to the repository.
 
 ## Next implementation work (not blocked by desktop access)
-- [ ] **PDF display and vector snapping:** vector-backed SVG page scenes drive the canvas, and an initial page-space OSNAP index is implemented for endpoints, primitive midpoints, intersections, nearest curve points, circle/arc centers, and quadrant points. Next: validate rendering and snapping on real Windows construction plans; extend snapping to embedded image bounds and refine curve/circle approximations. Do not re-enable fixed-preview scaling or zoom-triggered PDFium page rendering.
-- [x] Build the initial page-space vector snap index with endpoint, midpoint (including closing edges), intersection, nearest, circle/arc center, and quadrant modes; add a full-width AutoCAD-style bottom OSNAP bar and snap glyphs. Source commit `bcab51c`; superseded by the current validated arc-preview commit `037a2d0`.
-- [ ] Validate every snap mode on the user's real Windows PDF at multiple zoom levels, including dense linework, arcs, circles, hatches, Shift angle constraints, and fast page switching.
-- [ ] Extend snapping to embedded image bounds and any exporter content that is not represented by SVG paths; improve curve/circle fitting based on real-plan feedback.
-- [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.
-- [x] Add automated persistence tests for failed writes, corrupt project/recovery data, unsupported schema versions, and recovery restoration.
-- [x] Resolve relative drawing-PDF paths against the project directory and add a validated Relink PDF workflow for missing sources.
-- [x] Add configurable autosave intervals, user-visible recovery settings, and basic recovery diagnostics (enabled state, interval, snapshot count, storage path). Manual backup/export and richer diagnostics remain future work.
-- [x] Add an explicit schema-version gate and validate project references, geometry, scale values, and appearance data before loading or saving.
-- [ ] Add version-to-version migration functions when the schema next changes; no speculative rewrite of current v1 data.
+
+1. **Reusable takeoff assemblies/formulas:** Start with site/concrete assemblies (slab, sidewalk, curb/gutter, aggregate base, excavation/backfill). Keep formula evaluation deterministic in `plancrawler-core`, with explicit units, validated dimensions/depths, waste, and tests.
+2. **Bid-ready export:** Add detailed measurement CSV, then Excel summary/detail sheets containing drawing/page references, units, waste-adjusted totals, and uncalibrated-item warnings.
+3. **Geometry precision:** Measure the error introduced by sampled circular arcs. If the error is material, add an analytic arc model and persistence support; then add numeric length/angle entry and dimension-aware constraints.
+4. **Scale regions:** Add multiple named calibrations per page and define how measurements crossing zone boundaries are handled.
+5. **Snap/render refinement:** Based on field reports, extend to image bounds and improve exact arc/circle intersection handling. Avoid broadening the snap index before measuring real-plan impact.
+6. **Plan review and AI:** Annotation layers, revision comparison, text/legend extraction, and a human-reviewed AI proposal/approval UI.
 
 ## Maintenance cleanup
 - [ ] Remove the unused workspace `tokio` dependency and unused `authors` workspace field, or wire them into package manifests if they are intended to be used; CI currently reports these as non-fatal Cargo warnings.
 - [ ] Update GitHub Actions dependencies before the hosted runner's Node.js 20 compatibility window closes; current workflows passed but emitted a Node.js 20 deprecation notice.
 
-## High-value product work (from roadmap)
-1. Takeoff assemblies/formula libraries for concrete slabs, sidewalks, curb, footings, aggregate base, excavation, and related civil/site scopes.
-2. Bid-ready Excel (.xlsx) and expanded CSV exports: summary and detailed per-measurement sheets, page/drawing references, units, waste-adjusted totals, and unscaled-item warnings.
-3. Precision input and snapping, including dimension-aware constraints and numeric entry.
-4. Multiple calibration zones per page, named scale regions, and scale carryover.
-5. Drawing layers, annotation visibility, richer callouts/text/arrows/stamps and markup tools.
-6. Revision overlay/comparison, bookmarks, hyperlinks, and sheet sets.
-7. OCR, schedules/legend extraction, symbol detection and repeated-count assistance.
-8. Desktop AI proposal review/edit/approval UI, image tiling, cross-sheet context, and local vision-model adapter.
-9. Portability follow-ups: add optional SHA-256 asset digests, a user-selectable import folder name, richer conflict recovery, and bundle version migration policy. Core directory bundle export/import is implemented and Rust tests, Clippy, Debian packaging, and Windows packaging passed on `ababd05e5e112388bb7be55c5df0eaf2eb63b5c1`; manual desktop bundle checks remain pending.
+## Longer-term work
+
+See the active priorities above and [the roadmap](../docs/ROADMAP.md) for the ordered feature sequence. The implemented portable project bundle/relink workflow is complete at the core feature level; optional asset digests and richer conflict/migration handling remain follow-up hardening.
 
 ## Quality and release readiness
 - [ ] Native OS-level floating-panel test on Linux and Windows; current headless tests do not fully validate window-manager behavior.

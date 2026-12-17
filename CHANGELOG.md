@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Added a universal **W** drawing command: commits pending linear/area/perimeter takeoffs and pen/revision-cloud markups; when idle, starts the drawing tool that matches the selected takeoff item.
+- Added reusable takeoff assemblies with validated formula trees, per-item parameter overrides, built-in civil/site templates, component quantity schedules, and component rows in CSV export.
+
 - Fixed arc drawing previews so completed arcs render as curves without the two straight midpoint construction legs. An unfinished midpoint is treated as a control point for the live cursor preview, not a path segment.
 
 - Added bounded vector viewport tile caching: 512 px tiles are reused while panning, scale-bucketed tiles can be reused across small zoom changes, and CPU/GPU LRU budgets bound memory use.

@@ -1,31 +1,25 @@
 # Current project state
 
-## Latest implementation and verification — 2026-12-17
+## Latest implementation — W command and initial takeoff assemblies (2026-12-17)
 
-- Latest source feature commit: `037a2d08a6292901433633897e89176da7131786` — arc drawing previews now render the expanded curve only; midpoint construction legs are suppressed. Two regression tests cover completed and unfinished midpoint input.
-- The user has confirmed that the initial vector object snapping works. The bottom OSNAP bar exposes END, MID, INT, NEA, CEN, and QUAD, with per-mode and master toggles.
-- The PDF canvas is vector-backed, renders visible 512 × 512 tiles on background workers, spatially culls off-screen SVG objects, and retains a short recent-page cache. Stable logical page coordinates preserve existing takeoff geometry/calibration.
-- Vector snapping currently indexes SVG path geometry, including glyphs emitted as paths. Embedded image contents/bounds are not indexed; curve nearest/intersection and circle fitting use approximations.
-- Rust CI passed formatting, **84 workspace tests** (4 AI, 35 core, 45 desktop), and Clippy: [run 50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509).
-- Windows x64 package passed and uploaded `PlanCrawler-Windows-x64-v0.1.0`: [run 50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521); artifact expires 2027-01-16.
-- Debian 13 x86_64 package passed and uploaded `PlanCrawler-Debian13-x86_64-v0.1.0`: [run 50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501); artifact expires 2027-01-16.
-- CI validates formatting, tests, builds, and packaging. It does not replace visual/manual tests on representative construction PDFs.
-- Immediate next gate: manual Windows validation of arc preview/commit behavior, snap modes, PDF rendering, page switching, scale alignment, and project save/reopen.
-- Active branch: `main`. Workspace version: `0.1.0`. Rust edition: 2024; minimum Rust: 1.95.
-- The user most recently tested on Windows x64; Debian 13 manual testing is not currently available to them.
+- Latest feature source commit: `9d92b54c7efc9701ba60a766cc86ea27f653e35a`. The universal **W** command commits pending Linear, Area/Volume, Perimeter, Pen, and revision-cloud actions. When idle, W starts the drawing tool matching the selected takeoff item's kind (Linear, Area/Volume, or Count).
+- W does not terminate calibration before its second point. Pen markup committed by W ignores the remainder of the same mouse drag until release, avoiding an accidental second stroke.
+- Added a reusable assembly/formula subsystem in `plancrawler-core`: validated expression trees (quantity, constants, parameters, arithmetic), parameter defaults and bounds, per-item overrides, component waste, and component-level schedule rows.
+- New projects include initial templates for Concrete slab, Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter. Older project files default to an empty assembly library and remain loadable; the Takeoff panel offers to install the standard presets.
+- The desktop Takeoff panel can select an assembly for new/existing items, edit per-item parameter values, and view component base/waste-adjusted quantities. CSV export includes assembly component rows.
+- Assembly formula definitions are stored in each project; the core evaluator uses SI values and does not execute arbitrary scripts. The UI does not yet provide a full create/edit/copy/rename formula-definition editor.
+- Existing project schema version remains 1. New project/measurement fields are serde-defaulted for backward compatibility; tests cover loading a pre-assembly project.
+- Current source CI for `9d92b54c7efc9701ba60a766cc86ea27f653e35a`: Rust, Windows x64, and Debian 13 workflows are running: Rust [50175191941](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191941), Windows [50175191940](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191940), Debian [50175191988](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191988). Do not mark this milestone verified until all are complete.
+- Manual Windows validation remains required for W behavior across every drawing/markup tool, repeated W finish/start cycles, assembly calculations/parameter overrides, legacy project loading, and save/reopen.
 
-## Recommended product sequence
+## Recommended next steps
 
-1. Validate the current drawing and measurement foundation on representative real plans.
-2. Add editable takeoff assemblies/formulas for civil/site and concrete scopes.
-3. Deliver bid-ready CSV and Excel summary/detail exports.
-4. Add exact arc/curve measurement where needed, numeric/dimension-aware precision input, and more advanced geometry constraints.
-5. Add named calibration regions and scale carryover.
-6. Add advanced plan review, markup layers, and revision comparison.
-7. Build a reviewed AI proposal workflow and local provider option.
-8. Complete large-plan profiling, accessibility, privacy/security review, and signed release packages.
-
-Portable project bundles and PDF relinking are implemented. Initial vector snapping is implemented and the user has confirmed it works. The remaining snap/render scope is field validation plus targeted improvements (not a new baseline implementation).
+1. Complete CI and manually validate the W command and assembly presets on a representative civil/site plan.
+2. Build the full visual assembly-definition editor: add/edit/reorder components, configure formulas and units, manage project templates, and support user-defined assemblies.
+3. Expand construction formulas and assembly coverage (footings, curb variants, subbase/excavation/backfill factors, erosion control, traffic control) based on actual estimating workflows.
+4. Add detailed per-measurement CSV and a bid-ready Excel workbook with summary/detail sheets, drawing/page references, waste-adjusted quantities, and scale warnings.
+5. Refine geometry precision (analytic arcs if measured error justifies it), numeric input, and multi-zone calibration.
+6. Continue advanced plan review, revision comparison, AI proposal review, and release hardening.
 
 ## PDF renderer progress (2026-12-09)
 

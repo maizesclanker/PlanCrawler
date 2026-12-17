@@ -18,6 +18,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - On-page straight-line and multi-segment linear paths, closed perimeters, area, count, and depth-based volume takeoff.
 - Selectable takeoff and drawing-markup overlays, with whole-element dragging, draggable vector points, double-click insertion, right-click point removal, deletion, undo, and redo.
 - Live drawing previews for revision clouds, custom scale calibration, and takeoff geometry, with Shift angle snapping for calibrated 0°, 45°, and 90° directions; press **A** before placing a point to make it the midpoint of an arc through the previous and next points.
+- Initial vector-based PDF object snapping through the compact bottom OSNAP bar: endpoints, midpoints, intersections, nearest points, circle/arc centers, and quadrant points. Arc previews show the curved segment without straight midpoint construction legs.
 - File, Edit, and View menus for project operations, editing, and choosing visible toolbar groups; Preferences includes cursor type and crosshair appearance settings.
 - Imperial quantity display by default, with metric available in Preferences (SI values remain the stored calculation basis).
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
@@ -30,7 +31,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 
 ## Current limitations
 
-This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: takeoff assemblies and formula libraries, bid-ready Excel/CSV exports, dimension snapping and precision input, drawing layers and advanced annotation tools, OCR and symbol libraries, automatic legend recognition, revision comparison, and a built-in local vision-model runtime.
+This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: takeoff assemblies and formula libraries, bid-ready Excel/CSV exports, numeric/dimension-aware precision input, multiple calibration zones and scale carryover, drawing layers and advanced annotation tools, OCR and symbol libraries, automatic legend recognition, revision comparison, and a built-in local vision-model runtime. Initial vector path snapping and orthogonal/45-degree constraints are implemented; embedded image bounds/content are not currently indexed.
 
 ## Quick start
 

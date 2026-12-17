@@ -53,6 +53,9 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 ### Arc midpoint input
 
 - [ ] Draw a linear path with a midpoint arc using `A`; verify the curve passes through the selected midpoint and preserves both endpoints.
+- [ ] While drawing that arc, verify no straight construction legs appear between the start, midpoint, and end; only the curved segment should be visible.
+- [ ] Move the cursor after placing the midpoint but before placing the endpoint; verify the live curve updates and no straight midpoint control leg is shown.
+- [ ] Finish the arc and verify the committed measurement contains only the curved path.
 - [ ] Repeat with clockwise and counterclockwise curvature.
 - [ ] Repeat inside an Area / Volume polygon and a Perimeter polygon; verify area/perimeter closure and calculated quantities.
 - [ ] Try near-collinear points and very short segments; verify the app remains responsive and geometry does not produce visible spikes or invalid results.

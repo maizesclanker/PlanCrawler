@@ -371,3 +371,12 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Latest source CI on `9d92b54` is pending: Rust run 50175191941, Windows run 50175191940, Debian run 50175191988. Do not claim passed until retrieved results confirm.
 - Documentation updated: README, CHANGELOG, TAKEOFF_WORKFLOW, ROADMAP, REGRESSION_TEST_PLAN, CURRENT_STATE, BACKLOG, DECISIONS, and this conversation index/session log.
 - Manual Windows validation should test W across all modes, repeated finish/start cycles, pen drag suppression, revision cloud cursor bounds, assembly presets/inputs, CSV exports, and save/reopen. The full formula editor and bid-ready Excel export remain planned.
+
+
+### CI follow-up for W and takeoff assembly source — 2026-12-17
+
+- Added explicit takeoff-kind-to-drawing-tool mapping tests for W: Linear -> Length, Area/Volume -> Area, Count -> Count (commit `90b1a18`).
+- Rust CI on `90b1a180c4d027da86f027d1d6fb43888e92add8` passed formatting, Clippy, and 96 workspace tests (4 AI, 42 core, 50 desktop): https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472
+- Debian 13 x86_64 packaging passed and uploaded `PlanCrawler-Debian13-x86_64-v0.1.0` (run 50176116461; artifact expires 2027-01-16): https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461
+- Windows x64 package run 50176116459 is still running at the time of this note: https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459
+- Manual Windows tests remain outstanding for W repeated finish/start cycles, Pen stroke commit while held, revision-cloud completion, all assembly inputs/component quantities, and save/reopen.

@@ -167,7 +167,6 @@ impl TakeoffAssembly {
                 "thickness_m",
                 "Thickness",
                 0.15,
-                0.0,
                 5.0,
             ),
             area_material_template(
@@ -176,7 +175,6 @@ impl TakeoffAssembly {
                 "thickness_m",
                 "Thickness",
                 0.10,
-                0.0,
                 5.0,
             ),
             area_material_template(
@@ -185,7 +183,6 @@ impl TakeoffAssembly {
                 "depth_m",
                 "Compacted depth",
                 0.15,
-                0.0,
                 10.0,
             ),
             area_material_template(
@@ -194,7 +191,6 @@ impl TakeoffAssembly {
                 "average_depth_m",
                 "Average depth",
                 0.30,
-                0.0,
                 10.0,
             ),
             area_material_template(
@@ -203,7 +199,6 @@ impl TakeoffAssembly {
                 "average_depth_m",
                 "Average depth",
                 0.30,
-                0.0,
                 5.0,
             ),
             TakeoffAssembly::new(
@@ -362,7 +357,6 @@ fn area_material_template(
     parameter_key: &str,
     parameter_label: &str,
     default_depth_m: f64,
-    _unused_placeholder: f64,
     waste_percent: f64,
 ) -> TakeoffAssembly {
     TakeoffAssembly::new(

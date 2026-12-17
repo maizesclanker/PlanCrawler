@@ -5130,21 +5130,23 @@ impl PlanCrawlerApp {
         }
 
         if !self.pending_points.is_empty() {
-            let points: Vec<Pos2> = self.pending_points.iter().copied().map(to_screen).collect();
-            for point in &points {
+            let visible_path =
+                pending_arc_path_points(&self.pending_points, &self.pending_arc_points);
+            let pending_vertices: Vec<Pos2> =
+                self.pending_points.iter().copied().map(to_screen).collect();
+            let path: Vec<Pos2> = visible_path.iter().copied().map(to_screen).collect();
+            for point in &pending_vertices {
                 painter.circle_filled(*point, 4.0, Color32::YELLOW);
             }
-            if points.len() >= 2 {
+            if path.len() >= 2 {
                 let pending_shape = match self.mode {
-                    ToolMode::Area | ToolMode::Perimeter if points.len() >= 3 => {
+                    ToolMode::Area | ToolMode::Perimeter if path.len() >= 3 => {
                         egui::Shape::closed_line(
-                            points,
+                            path,
                             Stroke::new(1.5 * screen_scale, Color32::YELLOW),
                         )
                     }
-                    _ => {
-                        egui::Shape::line(points, Stroke::new(1.5 * screen_scale, Color32::YELLOW))
-                    }
+                    _ => egui::Shape::line(path, Stroke::new(1.5 * screen_scale, Color32::YELLOW)),
                 };
                 painter.add(pending_shape);
             }
@@ -5530,6 +5532,22 @@ fn measurement_distance_pixels(geometry: &MeasurementGeometry, point: Point2D) -
         }
         MeasurementGeometry::Count { position } => point.distance_to(*position),
     }
+}
+
+/// Return only geometry that has a complete endpoint pair. A trailing marked
+/// midpoint is a control point for the cursor preview, not a straight path leg.
+fn pending_arc_path_points(points: &[Point2D], arc_midpoints: &[usize]) -> Vec<Point2D> {
+    let complete_len = if points.len() >= 2 && arc_midpoints.contains(&(points.len() - 1)) {
+        points.len() - 1
+    } else {
+        points.len()
+    };
+    let complete_arc_midpoints: Vec<usize> = arc_midpoints
+        .iter()
+        .copied()
+        .filter(|index| *index < complete_len)
+        .collect();
+    expand_arc_midpoints(&points[..complete_len], &complete_arc_midpoints)
 }
 
 fn expand_arc_midpoints(points: &[Point2D], arc_midpoints: &[usize]) -> Vec<Point2D> {
@@ -6278,6 +6296,42 @@ mod tests {
         );
         assert_eq!(curve.first(), Some(&points[0]));
         assert_eq!(curve.last(), Some(&points[2]));
+    }
+
+    #[test]
+    fn pending_arc_path_renders_the_curve_without_control_leg_segments() {
+        let points = [
+            Point2D::new(0.0, 0.0),
+            Point2D::new(50.0, -25.0),
+            Point2D::new(100.0, 0.0),
+        ];
+
+        let path = pending_arc_path_points(&points, &[1]);
+
+        assert!(path.len() > points.len());
+        assert_eq!(path.first(), Some(&points[0]));
+        assert_eq!(path.last(), Some(&points[2]));
+        assert!(path.iter().any(|point| point.distance_to(points[1]) < 1e-6));
+        assert!(!path.windows(2).any(|segment| {
+            (segment[0] == points[0] && segment[1] == points[1])
+                || (segment[0] == points[1] && segment[1] == points[2])
+        }));
+    }
+
+    #[test]
+    fn pending_arc_path_hides_an_unfinished_midpoint_control_leg() {
+        let start = Point2D::new(0.0, 0.0);
+        let midpoint = Point2D::new(50.0, -25.0);
+        let previous = Point2D::new(-40.0, 10.0);
+
+        assert_eq!(
+            pending_arc_path_points(&[start, midpoint], &[1]),
+            vec![start]
+        );
+        assert_eq!(
+            pending_arc_path_points(&[previous, start, midpoint], &[2]),
+            vec![previous, start]
+        );
     }
 
     #[test]

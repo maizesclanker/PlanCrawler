@@ -47,6 +47,14 @@ enum WShortcutAction {
     StartSelectedTakeoff,
 }
 
+fn drawing_tool_for_takeoff_kind(kind: TakeoffKind) -> ToolMode {
+    match kind {
+        TakeoffKind::Linear => ToolMode::Length,
+        TakeoffKind::Area | TakeoffKind::Volume => ToolMode::Area,
+        TakeoffKind::Count => ToolMode::Count,
+    }
+}
+
 fn w_shortcut_action(
     mode: ToolMode,
     has_pending_points: bool,
@@ -1817,11 +1825,7 @@ impl PlanCrawlerApp {
             self.status = "Select a takeoff item, then press W to start its drawing.".to_owned();
             return;
         };
-        self.mode = match kind {
-            TakeoffKind::Linear => ToolMode::Length,
-            TakeoffKind::Area | TakeoffKind::Volume => ToolMode::Area,
-            TakeoffKind::Count => ToolMode::Count,
-        };
+        self.mode = drawing_tool_for_takeoff_kind(kind);
         self.pending_points.clear();
         self.pending_arc_points.clear();
         self.mark_next_point_as_arc = false;
@@ -6692,6 +6696,26 @@ mod tests {
                 WShortcutAction::StartSelectedTakeoff
             );
         }
+    }
+
+    #[test]
+    fn selected_takeoff_kind_starts_its_matching_drawing_tool() {
+        assert_eq!(
+            drawing_tool_for_takeoff_kind(TakeoffKind::Linear),
+            ToolMode::Length
+        );
+        assert_eq!(
+            drawing_tool_for_takeoff_kind(TakeoffKind::Area),
+            ToolMode::Area
+        );
+        assert_eq!(
+            drawing_tool_for_takeoff_kind(TakeoffKind::Volume),
+            ToolMode::Area
+        );
+        assert_eq!(
+            drawing_tool_for_takeoff_kind(TakeoffKind::Count),
+            ToolMode::Count
+        );
     }
 
     #[test]

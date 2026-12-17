@@ -346,4 +346,13 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Added desktop regression tests for completed arcs (no direct endpoint-to-midpoint legs) and incomplete midpoint input (no visible straight control leg).
 - Source commit: `037a2d08a6292901433633897e89176da7131786`.
 - Added the behavior to CHANGELOG, TAKEOFF_WORKFLOW, and the manual regression checklist.
-- CI status must be checked for the source commit before reporting success. Manual Windows verification remains required for linear arcs and arcs within area/perimeter shapes.
+- CI passed on source commit `037a2d08a6292901433633897e89176da7131786`: Rust formatting, all 84 workspace tests (4 AI, 35 core, 45 desktop), and Clippy passed; Windows x64 and Debian 13 package workflows both passed and uploaded v0.1.0 artifacts. Manual Windows verification remains required for linear arcs and arcs within area/perimeter shapes.
+
+
+## 2026-12-17 — Roadmap review after snapping and arc-preview verification
+
+- User asked for next-step recommendations and documentation updates.
+- Checked the latest arc-preview source commit `037a2d08a6292901433633897e89176da7131786`: Rust CI passed formatting, 84 tests (4 AI, 35 core, 45 desktop), and Clippy. Windows x64 packaging passed (run 50164293521; artifact `PlanCrawler-Windows-x64-v0.1.0`); Debian 13 packaging passed (run 50164293501; artifact `PlanCrawler-Debian13-x86_64-v0.1.0`). Both artifacts expire 2027-01-16.
+- The user has confirmed that initial PDF vector snapping works. The next validation gate is manual Windows testing on representative real construction drawings: arc-only preview and committed geometry, all snap modes, Shift constraints, PDF fidelity/zoom/page switching, scale alignment, and save/reopen.
+- Recommended implementation order after field validation: (1) reusable, user-editable civil/site takeoff assemblies and formulas; (2) bid-ready CSV plus Excel summary/detail exports; (3) exact arc measurement/numeric precision tools if validation indicates the sampled geometry needs greater accuracy; (4) named multi-zone calibration/scale carryover; (5) advanced review and AI proposal workflows; (6) large-plan/release/accessibility/privacy hardening.
+- Updated README, changelog, roadmap, manual regression plan, PDF renderer design, current state, backlog, decisions, and this session log. Removed stale references that described initial snapping/portable bundles as not yet implemented and updated CI state.

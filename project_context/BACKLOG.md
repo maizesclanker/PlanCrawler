@@ -1,6 +1,6 @@
 # Project backlog and next steps
 
-_Last reviewed: 2026-12-15_
+_Last reviewed: 2026-12-17_
 
 This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.md](../docs/ROADMAP.md); update both when priorities or status change.
 
@@ -16,6 +16,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] **User can now test Debian 13:** Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
 - [ ] **User can now test Debian 13:** Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.
 - [ ] **User can now test Debian 13 with a sample drawing:** Confirm arc midpoint behavior on real drawings; inspect closure behavior for areas/perimeters.
+- [ ] **User can now test Windows:** Verify the arc-only preview on a real plan: no midpoint construction legs while the cursor is moving, and no straight legs after committing linear, area, or perimeter arcs.
 - [ ] **User can now test Debian 13:** Test View toolbar visibility combinations and ensure hidden controls remain accessible through menus/keyboard shortcuts.
 - [ ] **User can now test Debian 13:** Test imperial defaults for new projects, calibration distance entry, and all length/area/volume displays; confirm existing project compatibility.
 - [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.

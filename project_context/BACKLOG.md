@@ -1,8 +1,26 @@
 # Project backlog and next steps
 
-_Last reviewed: 2026-12-17_
+_Last reviewed: 2026-12-17 (post arc-preview CI verification)_
 
 This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.md](../docs/ROADMAP.md); update both when priorities or status change.
+
+## Active priorities — 2026-12-17
+
+1. **Manual Windows validation (highest priority).** The user confirmed initial snapping works. Test the latest package on representative drawings: arc-only preview and committed arc, clockwise/counterclockwise arcs, linear/area/perimeter behavior, each OSNAP mode individually and together, Shift constraints, PDF fidelity at several zoom levels, dense hatches, rapid page switching, calibration/overlay alignment, and save/reopen.
+2. **Construction takeoff assemblies and formulas.** Design editable reusable assemblies for slab, sidewalk, curb/gutter, aggregate base, excavation/backfill, and related civil/site work. Keep formula evaluation in `plancrawler-core`, with explicit units, input validation, waste, and fixture tests.
+3. **Bid-ready exports.** CSV summary and per-measurement detail; then .xlsx bid summary/detail sheets with drawing/page references, quantities, units, waste, and uncalibrated warnings.
+4. **Geometry/precision refinement.** Evaluate whether sampled circular arcs produce acceptable length/area/perimeter accuracy. If not, preserve analytic arc parameters in the domain model and persistence, then add numeric length/angle entry and dimension-aware constraints.
+5. **Scale-region support.** Multiple named calibration zones per page and explicit scale carryover behavior.
+6. **Plan-review/AI work.** Annotation layers and revision compare before a human-reviewed AI proposal workflow, OCR/legend extraction, and local provider support.
+
+## Latest automated verification — 2026-12-17
+
+- Source: `037a2d08a6292901433633897e89176da7131786`.
+- Rust CI: formatting and Clippy passed; 84 tests passed (4 AI, 35 core, 45 desktop). [Workflow run 50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509).
+- Windows x64 packaging passed and uploaded `PlanCrawler-Windows-x64-v0.1.0`. [Workflow run 50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521).
+- Debian 13 x86_64 packaging passed and uploaded `PlanCrawler-Debian13-x86_64-v0.1.0`. [Workflow run 50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501).
+- Both package artifacts expire 2027-01-16. Packaging does not constitute manual visual/runtime verification.
+- Added tests specifically for completed arcs without straight midpoint legs and for an unfinished midpoint that must not create a visible straight segment.
 
 ## Immediate follow-up / verification
 
@@ -12,18 +30,18 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - [ ] Manual Windows regression test for the background-render follow-up: zoom continuously, confirm UI remains responsive, then verify sharpness and overlay/calibration alignment after each render completes. Also pan/fit, switch pages during a render, and inspect portrait/landscape sheets. Download `PlanCrawler-Windows-x64-v0.1.0` from run `48438419458` (artifact expires 2027-01-09).
 
 - [x] Verify the latest archive commit's Rust CI, Debian package, and Windows package workflows. All passed on `960025ffc5bc2d7054e3397b263122559633b9d2`; Rust CI reports 49 tests passed (4 AI, 25 core, 20 desktop), formatting and Clippy passed. See [CI run links and coverage](CURRENT_STATE.md#latest-ci-verification--recovery-milestone-2026-12-08) and the [manual regression plan](../docs/REGRESSION_TEST_PLAN.md).
-- [ ] **User can now test Debian 13:** Manually exercise the Arrow option and other cursor selections in Preferences; record results when supplied.
+- [ ] **Manual Windows validation:** Manually exercise the Arrow option and other cursor selections in Preferences; record results when supplied.
 - [ ] **User can now test Debian 13:** Manually test crosshair color and line-weight controls at multiple zoom levels and verify visual contrast.
 - [ ] **User can now test Debian 13:** Test A-key arc construction for clockwise/counterclockwise paths, area polygons, perimeter polygons, near-collinear points, and cancellation/reset paths.
-- [ ] **User can now test Debian 13 with a sample drawing:** Confirm arc midpoint behavior on real drawings; inspect closure behavior for areas/perimeters.
-- [ ] **User can now test Windows:** Verify the arc-only preview on a real plan: no midpoint construction legs while the cursor is moving, and no straight legs after committing linear, area, or perimeter arcs.
+- [ ] **Manual Windows validation with a sample drawing:** Confirm arc midpoint behavior on real drawings; inspect closure behavior for areas/perimeters.
+- [ ] **Manual Windows validation:** Verify the arc-only preview on a real plan: no midpoint construction legs while the cursor is moving, and no straight legs after committing linear, area, or perimeter arcs.
 - [ ] **User can now test Debian 13:** Test View toolbar visibility combinations and ensure hidden controls remain accessible through menus/keyboard shortcuts.
 - [ ] **User can now test Debian 13:** Test imperial defaults for new projects, calibration distance entry, and all length/area/volume displays; confirm existing project compatibility.
 - [ ] **User can now test Debian 13:** Run the packaged Debian 13 build on the target machine; CI packaging has passed, but local runtime verification remains unperformed.
 
 ## Next implementation work (not blocked by desktop access)
 - [ ] **PDF display and vector snapping:** vector-backed SVG page scenes drive the canvas, and an initial page-space OSNAP index is implemented for endpoints, primitive midpoints, intersections, nearest curve points, circle/arc centers, and quadrant points. Next: validate rendering and snapping on real Windows construction plans; extend snapping to embedded image bounds and refine curve/circle approximations. Do not re-enable fixed-preview scaling or zoom-triggered PDFium page rendering.
-- [x] Build the initial page-space vector snap index with endpoint, midpoint (including closing edges), intersection, nearest, circle/arc center, and quadrant modes; add a full-width AutoCAD-style bottom OSNAP bar and snap glyphs. Source commit `bcab51c`; Rust CI passed (82 tests, formatting, Clippy), Debian package passed, Windows package pending.
+- [x] Build the initial page-space vector snap index with endpoint, midpoint (including closing edges), intersection, nearest, circle/arc center, and quadrant modes; add a full-width AutoCAD-style bottom OSNAP bar and snap glyphs. Source commit `bcab51c`; superseded by the current validated arc-preview commit `037a2d0`.
 - [ ] Validate every snap mode on the user's real Windows PDF at multiple zoom levels, including dense linework, arcs, circles, hatches, Shift angle constraints, and fast page switching.
 - [ ] Extend snapping to embedded image bounds and any exporter content that is not represented by SVG paths; improve curve/circle fitting based on real-plan feedback.
 - [x] Implement initial automatic project recovery snapshots, explicit startup restore/discard workflow, atomic writes, and five-snapshot retention. Recovery never silently overwrites the user's saved `.plan` file.

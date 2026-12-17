@@ -1,8 +1,13 @@
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::geometry::{GeometryError, MeasurementGeometry, compute_quantity};
+use crate::{
+    assembly::{AssemblyError, TakeoffAssembly},
+    geometry::{GeometryError, MeasurementGeometry, compute_quantity},
+};
 
 pub const PROJECT_SCHEMA_VERSION: u32 = 1;
 
@@ -172,6 +177,12 @@ pub struct TakeoffItem {
     pub waste_percent: f64,
     /// Required only for volume items; stored in meters.
     pub depth_m: Option<f64>,
+    /// Optional reusable formula/assembly applied to this takeoff item's measured quantity.
+    #[serde(default)]
+    pub assembly_id: Option<Uuid>,
+    /// Per-item overrides for the selected assembly's parameter defaults.
+    #[serde(default)]
+    pub assembly_parameters: BTreeMap<String, f64>,
 }
 
 impl TakeoffItem {
@@ -189,6 +200,8 @@ impl TakeoffItem {
             color,
             waste_percent: 0.0,
             depth_m: None,
+            assembly_id: None,
+            assembly_parameters: BTreeMap::new(),
         }
     }
 }
@@ -333,6 +346,9 @@ pub struct Project {
     /// Drawing annotations are independent from quantity takeoff measurements.
     #[serde(default)]
     pub markups: Vec<PageMarkup>,
+    /// Reusable formula-driven quantity assemblies available to this project.
+    #[serde(default)]
+    pub assemblies: Vec<TakeoffAssembly>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -340,6 +356,20 @@ pub struct ProjectScheduleRow {
     pub item_id: Uuid,
     pub name: String,
     pub kind: TakeoffKind,
+    pub quantity: f64,
+    pub waste_adjusted_quantity: f64,
+    pub unit: String,
+    pub measured_count: usize,
+    pub unscaled_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectAssemblyScheduleRow {
+    pub item_id: Uuid,
+    pub item_name: String,
+    pub assembly_id: Uuid,
+    pub assembly_name: String,
+    pub component_name: String,
     pub quantity: f64,
     pub waste_adjusted_quantity: f64,
     pub unit: String,
@@ -406,14 +436,59 @@ impl Project {
                 }
             }
         }
+        let mut assembly_ids = HashSet::new();
+        for assembly in &self.assemblies {
+            if !assembly_ids.insert(assembly.id) {
+                return Err("duplicate takeoff assembly IDs".to_owned());
+            }
+            assembly
+                .validate()
+                .map_err(|error| format!("assembly '{}': {error}", assembly.name))?;
+        }
         for item in &self.takeoff_items {
             if !item.waste_percent.is_finite()
                 || item.depth_m.is_some_and(|v| !v.is_finite() || v <= 0.0)
+                || item
+                    .assembly_parameters
+                    .values()
+                    .any(|value| !value.is_finite())
             {
                 return Err(format!(
                     "takeoff item '{}' has invalid numeric settings",
                     item.name
                 ));
+            }
+            match item.assembly_id {
+                Some(assembly_id) => {
+                    let assembly = self
+                        .assemblies
+                        .iter()
+                        .find(|assembly| assembly.id == assembly_id)
+                        .ok_or_else(|| {
+                            format!(
+                                "takeoff item '{}' references a missing assembly",
+                                item.name
+                            )
+                        })?;
+                    if assembly.geometry_kind != item.kind {
+                        return Err(format!(
+                            "takeoff item '{}' uses an assembly for a different measurement kind",
+                            item.name
+                        ));
+                    }
+                    assembly
+                        .resolve_parameters(&item.assembly_parameters)
+                        .map_err(|error| {
+                            format!("takeoff item '{}' assembly settings: {error}", item.name)
+                        })?;
+                }
+                None if !item.assembly_parameters.is_empty() => {
+                    return Err(format!(
+                        "takeoff item '{}' has assembly parameters but no assembly",
+                        item.name
+                    ));
+                }
+                None => {}
             }
         }
         let mut measurement_ids = HashSet::new();
@@ -530,6 +605,7 @@ impl Project {
             takeoff_items: Vec::new(),
             measurements: Vec::new(),
             markups: Vec::new(),
+            assemblies: TakeoffAssembly::built_in_templates(),
         }
     }
 
@@ -547,6 +623,13 @@ impl Project {
     pub fn add_takeoff_item(&mut self, item: TakeoffItem) -> Uuid {
         let id = item.id;
         self.takeoff_items.push(item);
+        self.touch();
+        id
+    }
+
+    pub fn add_assembly(&mut self, assembly: TakeoffAssembly) -> Uuid {
+        let id = assembly.id;
+        self.assemblies.push(assembly);
         self.touch();
         id
     }
@@ -623,6 +706,50 @@ impl Project {
                 }
             })
             .collect()
+    }
+
+    /// Evaluate each assigned takeoff assembly against its item's accumulated,
+    /// calibrated base quantity. The base schedule remains available alongside
+    /// these component-level outputs.
+    pub fn assembly_schedule(
+        &self,
+    ) -> Result<Vec<ProjectAssemblyScheduleRow>, AssemblyError> {
+        let base_rows = self.schedule();
+        let mut output = Vec::new();
+        for item in &self.takeoff_items {
+            let Some(assembly_id) = item.assembly_id else {
+                continue;
+            };
+            let assembly = self
+                .assemblies
+                .iter()
+                .find(|assembly| assembly.id == assembly_id)
+                .ok_or_else(|| {
+                    AssemblyError::InvalidDefinition(format!(
+                        "takeoff item '{}' references a missing assembly",
+                        item.name
+                    ))
+                })?;
+            let base = base_rows
+                .iter()
+                .find(|row| row.item_id == item.id)
+                .expect("every takeoff item has a base schedule row");
+            for component in assembly.evaluate(base.quantity, &item.assembly_parameters)? {
+                output.push(ProjectAssemblyScheduleRow {
+                    item_id: item.id,
+                    item_name: item.name.clone(),
+                    assembly_id,
+                    assembly_name: assembly.name.clone(),
+                    component_name: component.component_name,
+                    quantity: component.quantity,
+                    waste_adjusted_quantity: component.waste_adjusted_quantity,
+                    unit: component.unit,
+                    measured_count: base.measured_count,
+                    unscaled_count: base.unscaled_count,
+                });
+            }
+        }
+        Ok(output)
     }
 }
 

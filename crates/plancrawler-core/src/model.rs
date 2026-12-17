@@ -465,10 +465,7 @@ impl Project {
                         .iter()
                         .find(|assembly| assembly.id == assembly_id)
                         .ok_or_else(|| {
-                            format!(
-                                "takeoff item '{}' references a missing assembly",
-                                item.name
-                            )
+                            format!("takeoff item '{}' references a missing assembly", item.name)
                         })?;
                     if assembly.geometry_kind != item.kind {
                         return Err(format!(
@@ -711,9 +708,7 @@ impl Project {
     /// Evaluate each assigned takeoff assembly against its item's accumulated,
     /// calibrated base quantity. The base schedule remains available alongside
     /// these component-level outputs.
-    pub fn assembly_schedule(
-        &self,
-    ) -> Result<Vec<ProjectAssemblyScheduleRow>, AssemblyError> {
+    pub fn assembly_schedule(&self) -> Result<Vec<ProjectAssemblyScheduleRow>, AssemblyError> {
         let base_rows = self.schedule();
         let mut output = Vec::new();
         for item in &self.takeoff_items {
@@ -832,7 +827,12 @@ mod tests {
         item.assembly_id = Some(assembly_id);
         project.add_takeoff_item(item);
 
-        assert!(project.validate().unwrap_err().contains("different measurement kind"));
+        assert!(
+            project
+                .validate()
+                .unwrap_err()
+                .contains("different measurement kind")
+        );
     }
 
     #[test]
@@ -847,10 +847,12 @@ mod tests {
 
         let project: Project = serde_json::from_value(value).unwrap();
         assert!(project.assemblies.is_empty());
-        assert!(project
-            .takeoff_items
-            .iter()
-            .all(|item| item.assembly_id.is_none() && item.assembly_parameters.is_empty()));
+        assert!(
+            project
+                .takeoff_items
+                .iter()
+                .all(|item| item.assembly_id.is_none() && item.assembly_parameters.is_empty())
+        );
         assert!(project.validate().is_ok());
     }
 

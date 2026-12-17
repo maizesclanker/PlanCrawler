@@ -68,7 +68,7 @@ Artifacts `PlanCrawler-Windows-x64-v0.1.0` and `PlanCrawler-Debian13-x86_64-v0.1
 - [ ] Create an Area item with Concrete slab preset; calibrate the page, draw a 100 m² test area, and verify the default 0.15 m depth calculates 15 m³ concrete before waste.
 - [ ] Change the slab thickness override to 0.20 m and verify only that takeoff item's component quantity changes to 20 m³.
 - [ ] Verify Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter presets use the correct compatible measurement kind, parameter unit, and output unit.
-- [ ] Change component waste and verify both base and waste-adjusted component quantities appear in the takeoff panel and CSV.
+- [ ] Verify the built-in component waste factors are applied and both base and waste-adjusted component quantities appear in the takeoff panel and CSV.
 - [ ] Assign an assembly to multiple takeoff items; change one item's parameters and verify the other item's overrides remain independent.
 - [ ] Verify invalid parameter ranges, unknown parameter references, division by zero, non-finite formulas, and assembly/measurement-kind mismatches are rejected with a clear error.
 - [ ] Save/reopen the project and verify assembly definitions, item links, parameter overrides, and component quantities are preserved.

@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Fixed arc drawing previews so completed arcs render as curves without the two straight midpoint construction legs. An unfinished midpoint is treated as a control point for the live cursor preview, not a path segment.
+
 - Added bounded vector viewport tile caching: 512 px tiles are reused while panning, scale-bucketed tiles can be reused across small zoom changes, and CPU/GPU LRU budgets bound memory use.
 
 - Moved vector tile rasterization and pixel-buffer generation to a dedicated background worker. Requests are coalesced and reprioritized toward the newest visible tile set; cached tiles are reused during pan and at nearby zoom scales.

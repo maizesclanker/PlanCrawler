@@ -39,14 +39,15 @@ The roadmap is directional; milestones will change as users test the application
 - [ ] CSV export for summary schedules and detailed per-measurement takeoff data.
 - [ ] Excel (.xlsx) workbook export with a bid summary sheet, detailed measurement sheet(s), drawing/page references, units, waste-adjusted totals, and unscaled-item warnings.
 - [ ] Export options for metric/imperial presentation, selected takeoff items, and drawing/page grouping.
-- [ ] Portable project asset packaging and missing-file repair.
+- [x] Portable project asset packaging and missing-file repair (validated project bundle import/export and PDF relinking).
 
 ## Plan review — 0.3.x
 
 - [ ] Text search, text selection, and drawing metadata extraction.
 - [ ] Annotation layers, visibility controls, comments, callouts, stamps, arrows, and text boxes.
 - [ ] Markup selection, move/resize, and richer cloud/shape tools.
-- [ ] Snapping, orthogonal constraints, and precision input.
+- [x] Initial PDF-vector object snapping (endpoint, midpoint, intersection, nearest, circle/arc center, quadrant) and Shift orthogonal/45-degree constraints.
+- [ ] Numeric/dimension-aware precision input, offsets, and more advanced geometry constraints.
 - [ ] Revision overlay and drawing comparison.
 - [ ] Bookmarks, hyperlinks, and sheet sets.
 
@@ -60,17 +61,18 @@ The roadmap is directional; milestones will change as users test the application
 - [ ] Local model adapter and documented provider capability contract.
 - [ ] Human-verified evaluation set and regression metrics.
 
-## Delivery priority
+## Recommended development sequence — reviewed 2026-12-17
 
-0. Replace fixed-resolution PDF page textures with the vector/hybrid page-scene renderer defined in [PDF_RENDERER_DESIGN.md](PDF_RENDERER_DESIGN.md); preserve existing .plan coordinates and use the scene geometry for the subsequent PDF snap feature.
+1. **Field validation of the current drawing/takeoff foundation.** Use the latest Windows build on representative civil/site plans. Verify PDF visual fidelity and navigation, each OSNAP mode, Shift constraints, arc-only preview/committed geometry, scale alignment, and save/reopen. Capture reproducible failures before extending the geometry engine.
+2. **Takeoff assemblies and formula library.** Build user-editable assemblies for common site/concrete scopes (for example, slabs, sidewalks, curb/gutter, aggregate base, excavation/backfill). Each assembly should define components, units, dimensions/depths, waste, and formulas; quantities should remain deterministic and testable in the core crate.
+3. **Bid-ready exports.** Expand CSV and add an Excel workbook with an estimate summary plus detailed measurement records, drawing/page references, units, waste-adjusted totals, uncalibrated-item warnings, and configurable metric/imperial presentation.
+4. **Geometry and input precision.** Preserve exact circular-arc parameters rather than relying only on tessellated display points if measurement-accuracy tests show a need; add numeric length/angle entry, offsets/parallel geometry, and dimension-aware snap constraints. Keep display zoom separate from measurement coordinates.
+5. **Scale-region workflow.** Add multiple named calibration zones per page and explicit region/scale carryover, with clear handling for measurements that cross region boundaries.
+6. **Plan-review productivity.** Add text search/selection, annotation layers and visibility, callouts/text/arrows/stamps, bookmarks/hyperlinks, and revision comparison.
+7. **AI-assisted workflows.** Add proposal review/edit/approval UI, image tiling, OCR/legend and symbol assistance, cross-sheet context, and a local provider adapter only after a human-verified evaluation set is established.
+8. **Release readiness.** Continue large-plan performance/fidelity testing, accessibility/keyboard workflows, security/privacy review, signed installers, and documented migration/recovery procedures.
 
-0. Replace the fixed 1,600-pixel raster PDF page display with a vector-native PDF renderer that preserves source page coordinates and object geometry; then build PDF vector-point snapping on that shared geometry model.
-
-1. Complete and field-test page scaling and basic markup tools on real civil/site plan sets.
-2. Implement takeoff assemblies for concrete, curb, aggregate base, footings, and excavation.
-3. Deliver bid-ready Excel and CSV exports, including both summary and detailed measurement schedules.
-4. Add precision tools, advanced review/markup capabilities, and revision comparison.
-5. Complete portability, stability, packaging, and release readiness.
+The current implementation already includes a vector-backed PDF viewport renderer, tile caching/spatial culling, initial path-based object snaps, and portable project bundles. Their remaining work is validation and targeted refinement, not initial implementation. See [the PDF renderer design](PDF_RENDERER_DESIGN.md) and [the manual regression plan](REGRESSION_TEST_PLAN.md).
 
 ## Production readiness — 1.0
 

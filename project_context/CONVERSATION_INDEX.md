@@ -18,6 +18,7 @@ This index covers PlanCrawler-related ChatGPT project conversations known to the
 | Ongoing | Append-only session notes | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 
 - 2026-12-17 — Fixed arc preview rendering so only the curved segment is drawn and midpoint construction legs are hidden. See [2026-12-17 arc preview summary](conversations/2026-12-17-arc-preview.md) and `SESSION_LOG.md`.
+- 2026-12-17 — Re-ranked the next PlanCrawler milestones after 84 passing tests and successful Windows/Debian packaging: real-plan Windows validation, civil/site takeoff assemblies, bid-ready exports, geometry precision, multi-zone calibration, then advanced review/AI work. See `docs/ROADMAP.md`, `project_context/BACKLOG.md`, and the latest `SESSION_LOG.md` entry.
 
 ## Archive completeness
 

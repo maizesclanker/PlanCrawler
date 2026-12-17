@@ -155,3 +155,17 @@ These are user-approved requirements or established architecture decisions. Chan
 - The initial page-space vector snap modes are implemented and the user reports that snapping works: endpoint, midpoint, intersection, nearest, circular center, and quadrant, with an AutoCAD-style bottom OSNAP bar.
 - Snapping currently indexes SVG paths (including text glyphs exported as paths); embedded image bounds/content are not included. Curve nearest/intersection and circular fitting are approximations pending representative-plan validation.
 - Source commit `037a2d08a6292901433633897e89176da7131786` passed formatting, 84 workspace tests, and Clippy; Windows x64 and Debian 13 package workflows passed. Manual Windows validation on dense real plans remains the next validation gate.
+
+
+## Universal W drawing command — 2026-12-17
+
+- **W** has two context-dependent functions. While a takeoff or markup action is pending, it commits/saves that action. When no action is pending, it activates the drawing tool associated with the selected takeoff item (Linear, Area/Volume, or Count).
+- W commits Linear, Area/Volume, and Perimeter linework, as well as Pen and revision-cloud markups. It does not interrupt two-point calibration before the second endpoint; Escape cancels unfinished input.
+- After a finish, the same takeoff item remains selected, so pressing W again starts another independent drawing/linework action within that item.
+
+## Takeoff assembly foundation — 2026-12-17
+
+- Reusable takeoff assemblies are project-owned serializable definitions, not hard-coded behavior in the desktop UI. A validated formula AST is evaluated in `plancrawler-core` using SI base quantities and explicit parameter units; arbitrary scripts are not executed.
+- Each takeoff item may link to one compatible assembly and store independent parameter overrides. Components have a name, output unit, formula, and waste percentage. The base takeoff schedule remains available separately from the assembly component schedule.
+- New projects are seeded with the initial civil/site templates. Missing assembly fields in older project JSON default safely, and old items do not receive an assembly implicitly.
+- Initial templates are Concrete slab, Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter. A full assembly-definition editor, broad unit/dimensional analysis, larger template library, and Excel bid workbook are still future work.

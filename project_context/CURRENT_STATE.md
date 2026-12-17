@@ -20,7 +20,7 @@
 
 - GitHub: https://github.com/maizesclanker/PlanCrawler
 - Active branch: `main` only.
-- Latest source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e` (vector PDF object snapping and full-width AutoCAD-style bottom bar). Rust formatting, 82 tests, and Clippy passed; Debian 13 package passed; Windows x64 package is running.
+- Latest source commit: `037a2d08a6292901433633897e89176da7131786` (arc preview draws the expanded curve and suppresses midpoint construction legs). Rust formatting, 82 tests, and Clippy passed; Debian 13 package passed; Windows x64 package is running.
 - Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
 - Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
 - Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.
@@ -72,7 +72,7 @@ Project files are versioned JSON `.plan` files. Source PDF files remain external
 - Takeoff item definitions, colors, waste factors, and quantity rollups.
 - Fit-to-page, zoom around cursor, drag-to-pan.
 - Shift snapping to orthogonal and 45-degree directions in calibrated page coordinates.
-- Arc-midpoint point entry: while drawing a linear path, area, or perimeter, press **A** to arm the next placed vertex as the midpoint of a circular arc between the preceding and following vertices. The next vertex completes that arc.
+- Arc-midpoint point entry: while drawing a linear path, area, or perimeter, press **A** to arm the next placed vertex as the midpoint of a circular arc between the preceding and following vertices. The next vertex completes that arc. Live and pending previews render the curved segment without straight control legs; an unfinished midpoint is reserved for the cursor-driven arc preview.
 - Press **W** to finish an Area / Volume shape.
 - Pen and revision-cloud markups, stored separately from calculated takeoff geometry.
 

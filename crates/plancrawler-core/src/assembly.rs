@@ -13,8 +13,12 @@ use crate::model::TakeoffKind;
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum AssemblyFormula {
     Quantity,
-    Constant { value: f64 },
-    Parameter { key: String },
+    Constant {
+        value: f64,
+    },
+    Parameter {
+        key: String,
+    },
     Add {
         left: Box<AssemblyFormula>,
         right: Box<AssemblyFormula>,
@@ -254,7 +258,8 @@ impl TakeoffAssembly {
                 || !parameter_keys.insert(parameter.key.clone())
             {
                 return Err(AssemblyError::InvalidDefinition(
-                    "parameter keys, labels, and units must be non-empty and keys unique".to_owned(),
+                    "parameter keys, labels, and units must be non-empty and keys unique"
+                        .to_owned(),
                 ));
             }
             if !parameter.default_value.is_finite()
@@ -264,8 +269,12 @@ impl TakeoffAssembly {
                     .minimum
                     .zip(parameter.maximum)
                     .is_some_and(|(minimum, maximum)| minimum > maximum)
-                || parameter.minimum.is_some_and(|minimum| parameter.default_value < minimum)
-                || parameter.maximum.is_some_and(|maximum| parameter.default_value > maximum)
+                || parameter
+                    .minimum
+                    .is_some_and(|minimum| parameter.default_value < minimum)
+                || parameter
+                    .maximum
+                    .is_some_and(|maximum| parameter.default_value > maximum)
             {
                 return Err(AssemblyError::InvalidParameterValue(parameter.key.clone()));
             }

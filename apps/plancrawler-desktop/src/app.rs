@@ -1589,27 +1589,32 @@ impl PlanCrawlerApp {
                 row.unscaled_count,
             ));
         }
-        if let Ok(rows) = self.project.assembly_schedule() {
-            for row in rows {
-                let (quantity, unit) =
-                    display_assembly_quantity(row.quantity, &row.unit, self.unit_system);
-                let (waste_adjusted, _) = display_assembly_quantity(
-                    row.waste_adjusted_quantity,
-                    &row.unit,
-                    self.unit_system,
-                );
-                csv.push_str(&format!(
-                    "{},{},{quantity:.6},{},{waste_adjusted:.6},{},{}\n",
-                    csv_escape_field(&row.item_name),
-                    csv_escape_field(&format!(
-                        "{}: {}",
-                        row.assembly_name, row.component_name
-                    )),
-                    csv_escape_field(&unit),
-                    row.measured_count,
-                    row.unscaled_count,
-                ));
+        let assembly_rows = match self.project.assembly_schedule() {
+            Ok(rows) => rows,
+            Err(error) => {
+                self.status = format!("Could not calculate takeoff assemblies: {error}");
+                return;
             }
+        };
+        for row in assembly_rows {
+            let (quantity, unit) =
+                display_assembly_quantity(row.quantity, &row.unit, self.unit_system);
+            let (waste_adjusted, _) = display_assembly_quantity(
+                row.waste_adjusted_quantity,
+                &row.unit,
+                self.unit_system,
+            );
+            csv.push_str(&format!(
+                "{},{},{quantity:.6},{},{waste_adjusted:.6},{},{}\n",
+                csv_escape_field(&row.item_name),
+                csv_escape_field(&format!(
+                    "{}: {}",
+                    row.assembly_name, row.component_name
+                )),
+                csv_escape_field(&unit),
+                row.measured_count,
+                row.unscaled_count,
+            ));
         }
 
         match std::fs::write(&path, csv) {
@@ -4128,7 +4133,12 @@ impl PlanCrawlerApp {
                 }
             }
 
-            let assembly_rows = self.project.assembly_schedule().unwrap_or_default();
+            let assembly_result = self.project.assembly_schedule();
+            let assembly_error = assembly_result.as_ref().err().map(ToString::to_string);
+            let assembly_rows = assembly_result.unwrap_or_default();
+            if let Some(error) = assembly_error {
+                ui.colored_label(Color32::YELLOW, format!("Assembly calculation error: {error}"));
+            }
             for row in self.project.schedule() {
                 let selected = self.active_item_id == Some(row.item_id);
                 let (quantity, unit) = display_quantity(row.kind, row.quantity, self.unit_system);

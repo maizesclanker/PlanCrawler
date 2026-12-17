@@ -336,3 +336,14 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Added midpoint candidates to the closing edge emitted by `PathSegment::Close`, with a dedicated closed-shape midpoint test.
 - Circle center/quadrant candidate detection uses a sampled curve fit, so its regression test allows 0.5 logical page units of fitting error. This is well within the fixed 10-screen-point snap radius.
 - Latest source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e`. Rust CI `49688841222` passed formatting, 82 tests, and Clippy; Debian package `49688841045` passed; Windows package `49688841192` is still running.
+
+
+## 2026-12-17 — Arc drawing preview hides midpoint construction legs
+
+- User confirmed the vector object snapping behavior works and requested that arc drawing show only the arc, rather than the two straight lines connecting its endpoints with the selected midpoint.
+- Source inspection found the root cause: the cursor preview already expanded the three-point input into an arc, but the separate pending-overlay renderer drew the original click points as a straight polyline on top of it.
+- Updated the pending overlay to use expanded arc geometry for completed arcs. A trailing midpoint without its following endpoint is treated as a control point and omitted from the static pending path; the cursor-driven preview continues to render the curve through it.
+- Added desktop regression tests for completed arcs (no direct endpoint-to-midpoint legs) and incomplete midpoint input (no visible straight control leg).
+- Source commit: `037a2d08a6292901433633897e89176da7131786`.
+- Added the behavior to CHANGELOG, TAKEOFF_WORKFLOW, and the manual regression checklist.
+- CI status must be checked for the source commit before reporting success. Manual Windows verification remains required for linear arcs and arcs within area/perimeter shapes.

@@ -13,7 +13,7 @@ use pdfium_render::prelude::*;
 use plancrawler_core::{
     Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
     PageMarkupGeometry, PageScale, Point2D, Project, RecoverySettings, RecoverySnapshot,
-    TakeoffItem, TakeoffKind, export_project_bundle, import_project_bundle,
+    TakeoffAssembly, TakeoffItem, TakeoffKind, export_project_bundle, import_project_bundle,
     list_recovery_snapshots, load_project, load_recovery_settings, load_recovery_snapshot,
     remove_recovery_snapshot, save_project, save_recovery_settings, save_recovery_snapshot,
 };
@@ -856,6 +856,7 @@ pub struct PlanCrawlerApp {
     new_item_name: String,
     new_item_kind: NewItemKind,
     new_item_depth_m: String,
+    new_item_assembly_id: Option<Uuid>,
     unit_system: UnitSystem,
     show_orthogonal_crosshairs: bool,
     crosshair_color: [u8; 3],
@@ -983,6 +984,7 @@ impl PlanCrawlerApp {
             new_item_name: "Concrete".to_owned(),
             new_item_kind: NewItemKind::Area,
             new_item_depth_m: "0.15".to_owned(),
+            new_item_assembly_id: None,
             unit_system: UnitSystem::Imperial,
             show_orthogonal_crosshairs: false,
             crosshair_color: [255, 255, 255],
@@ -1587,6 +1589,28 @@ impl PlanCrawlerApp {
                 row.unscaled_count,
             ));
         }
+        if let Ok(rows) = self.project.assembly_schedule() {
+            for row in rows {
+                let (quantity, unit) =
+                    display_assembly_quantity(row.quantity, &row.unit, self.unit_system);
+                let (waste_adjusted, _) = display_assembly_quantity(
+                    row.waste_adjusted_quantity,
+                    &row.unit,
+                    self.unit_system,
+                );
+                csv.push_str(&format!(
+                    "{},{},{quantity:.6},{},{waste_adjusted:.6},{},{}\n",
+                    csv_escape_field(&row.item_name),
+                    csv_escape_field(&format!(
+                        "{}: {}",
+                        row.assembly_name, row.component_name
+                    )),
+                    csv_escape_field(&unit),
+                    row.measured_count,
+                    row.unscaled_count,
+                ));
+            }
+        }
 
         match std::fs::write(&path, csv) {
             Ok(()) => self.status = format!("Takeoff schedule exported to {}.", path.display()),
@@ -1703,6 +1727,13 @@ impl PlanCrawlerApp {
 
         let kind = self.new_item_kind.takeoff_kind();
         let mut item = TakeoffItem::new(name, kind);
+        if let Some(assembly_id) = self.new_item_assembly_id
+            && self.project.assemblies.iter().any(|assembly| {
+                assembly.id == assembly_id && assembly.geometry_kind == kind
+            })
+        {
+            item.assembly_id = Some(assembly_id);
+        }
         if kind == TakeoffKind::Volume {
             let depth = match self.new_item_depth_m.trim().parse::<f64>() {
                 Ok(depth) if depth.is_finite() && depth > 0.0 => depth,
@@ -4089,6 +4120,15 @@ impl PlanCrawlerApp {
                 self.unit_system.label()
             ));
 
+            if self.project.assemblies.is_empty()
+                && ui.button("Install standard takeoff assemblies").clicked()
+            {
+                for assembly in TakeoffAssembly::built_in_templates() {
+                    self.project.add_assembly(assembly);
+                }
+            }
+
+            let assembly_rows = self.project.assembly_schedule().unwrap_or_default();
             for row in self.project.schedule() {
                 let selected = self.active_item_id == Some(row.item_id);
                 let (quantity, unit) = display_quantity(row.kind, row.quantity, self.unit_system);
@@ -4110,6 +4150,26 @@ impl PlanCrawlerApp {
                             row.unscaled_count
                         ));
                     }
+                    for component in assembly_rows.iter().filter(|component| component.item_id == row.item_id) {
+                        let (component_quantity, component_unit) = display_assembly_quantity(
+                            component.quantity,
+                            &component.unit,
+                            self.unit_system,
+                        );
+                        let (component_waste, _) = display_assembly_quantity(
+                            component.waste_adjusted_quantity,
+                            &component.unit,
+                            self.unit_system,
+                        );
+                        ui.small(format!(
+                            "{}: {:.2} {} (with waste: {:.2} {})",
+                            component.component_name,
+                            component_quantity,
+                            component_unit,
+                            component_waste,
+                            component_unit
+                        ));
+                    }
                 });
             }
 
@@ -4129,6 +4189,31 @@ impl PlanCrawlerApp {
                     ui.selectable_value(&mut self.new_item_kind, NewItemKind::Count, "Count");
                     ui.selectable_value(&mut self.new_item_kind, NewItemKind::Volume, "Volume");
                 });
+            let new_kind = self.new_item_kind.takeoff_kind();
+            let new_assembly_options: Vec<(Uuid, String)> = self.project.assemblies
+                .iter()
+                .filter(|assembly| assembly.geometry_kind == new_kind)
+                .map(|assembly| (assembly.id, assembly.name.clone()))
+                .collect();
+            if !new_assembly_options
+                .iter()
+                .any(|(id, _)| Some(*id) == self.new_item_assembly_id)
+            {
+                self.new_item_assembly_id = None;
+            }
+            let selected_new_assembly = new_assembly_options
+                .iter()
+                .find(|(id, _)| Some(*id) == self.new_item_assembly_id)
+                .map(|(_, name)| name.clone())
+                .unwrap_or_else(|| "No assembly".to_owned());
+            egui::ComboBox::from_label("Assembly preset")
+                .selected_text(selected_new_assembly)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.new_item_assembly_id, None, "No assembly");
+                    for (id, name) in &new_assembly_options {
+                        ui.selectable_value(&mut self.new_item_assembly_id, Some(*id), name);
+                    }
+                });
             if self.new_item_kind == NewItemKind::Volume {
                 ui.horizontal(|ui| {
                     ui.label("Depth (m)");
@@ -4141,6 +4226,7 @@ impl PlanCrawlerApp {
                 self.add_item();
             }
 
+            let assembly_definitions = self.project.assemblies.clone();
             if let Some(item_id) = self.active_item_id
                 && let Some(item) = self
                     .project
@@ -4150,9 +4236,11 @@ impl PlanCrawlerApp {
             {
                 ui.separator();
                 ui.label(format!("Selected: {}", item.name));
+                let mut item_changed = false;
                 let waste_changed = ui
                     .add(egui::Slider::new(&mut item.waste_percent, 0.0..=100.0).text("Waste %"))
                     .changed();
+                item_changed |= waste_changed;
 
                 let depth_changed = if item.kind == TakeoffKind::Volume {
                     let needs_default = item.depth_m.is_none();
@@ -4171,8 +4259,77 @@ impl PlanCrawlerApp {
                 } else {
                     false
                 };
+                item_changed |= depth_changed;
 
-                if waste_changed || depth_changed {
+                let compatible_assemblies: Vec<&TakeoffAssembly> = assembly_definitions
+                    .iter()
+                    .filter(|assembly| assembly.geometry_kind == item.kind)
+                    .collect();
+                let selected_assembly_name = item
+                    .assembly_id
+                    .and_then(|id| compatible_assemblies.iter().find(|assembly| assembly.id == id))
+                    .map(|assembly| assembly.name.clone())
+                    .unwrap_or_else(|| "No assembly".to_owned());
+                let mut selected_assembly_id = item.assembly_id;
+                egui::ComboBox::from_label("Takeoff assembly")
+                    .selected_text(selected_assembly_name)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut selected_assembly_id, None, "No assembly");
+                        for assembly in &compatible_assemblies {
+                            ui.selectable_value(
+                                &mut selected_assembly_id,
+                                Some(assembly.id),
+                                &assembly.name,
+                            );
+                        }
+                    });
+                if selected_assembly_id != item.assembly_id {
+                    item.assembly_id = selected_assembly_id;
+                    item.assembly_parameters.clear();
+                    item_changed = true;
+                }
+
+                if let Some(assembly_id) = item.assembly_id
+                    && let Some(assembly) = compatible_assemblies
+                        .iter()
+                        .find(|assembly| assembly.id == assembly_id)
+                {
+                    ui.small(format!("Assembly inputs — {}", assembly.name));
+                    for parameter in &assembly.parameters {
+                        let mut value = item
+                            .assembly_parameters
+                            .get(&parameter.key)
+                            .copied()
+                            .unwrap_or(parameter.default_value);
+                        let minimum = parameter.minimum.unwrap_or(-1_000_000.0);
+                        let maximum = parameter.maximum.unwrap_or(1_000_000.0);
+                        ui.horizontal(|ui| {
+                            ui.label(format!("{} ({})", parameter.label, parameter.unit));
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut value)
+                                        .speed(0.01)
+                                        .range(minimum..=maximum),
+                                )
+                                .changed()
+                            {
+                                item.assembly_parameters.insert(parameter.key.clone(), value);
+                                item_changed = true;
+                            }
+                        });
+                    }
+                    ui.small(format!(
+                        "Outputs: {}",
+                        assembly
+                            .components
+                            .iter()
+                            .map(|component| format!("{} ({})", component.name, component.unit))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                }
+
+                if item_changed {
                     self.project.touch();
                 }
             }
@@ -5620,6 +5777,20 @@ fn csv_escape_field(value: &str) -> String {
         format!("\"{}\"", value.replace('"', "\"\""))
     } else {
         value.to_owned()
+    }
+}
+
+fn display_assembly_quantity(
+    quantity: f64,
+    unit: &str,
+    unit_system: UnitSystem,
+) -> (f64, String) {
+    match (unit_system, unit) {
+        (UnitSystem::Metric, _) => (quantity, unit.to_owned()),
+        (UnitSystem::Imperial, "m") => (quantity * 3.280_839_895, "ft".to_owned()),
+        (UnitSystem::Imperial, "m²") => (quantity * 10.763_910_417, "ft²".to_owned()),
+        (UnitSystem::Imperial, "m³") => (quantity * 1.307_950_62, "yd³".to_owned()),
+        (UnitSystem::Imperial, _) => (quantity, unit.to_owned()),
     }
 }
 

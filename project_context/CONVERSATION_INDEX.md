@@ -1,6 +1,6 @@
 # PlanCrawler conversation archive index
 
-_Last curated: 2026-12-15_
+_Last curated: 2026-12-17_
 
 This index covers PlanCrawler-related ChatGPT project conversations known to the current assistant context. It does not include unrelated PdfPuller or SiteCalc conversations.
 
@@ -16,6 +16,8 @@ This index covers PlanCrawler-related ChatGPT project conversations known to the
 | 2026-12-09 | Windows feedback: crosshair color picker dismissal and vector-native PDF rendering requirement | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 | 2026-12-09 | Vector PDF renderer architecture and snap-ready page geometry | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
 | Ongoing | Append-only session notes | [SESSION_LOG.md](conversations/SESSION_LOG.md) |
+
+- 2026-12-17 — Fixed arc preview rendering so only the curved segment is drawn and midpoint construction legs are hidden. See [2026-12-17 arc preview summary](conversations/2026-12-17-arc-preview.md) and `SESSION_LOG.md`.
 
 ## Archive completeness
 

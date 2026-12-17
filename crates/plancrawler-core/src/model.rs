@@ -775,6 +775,86 @@ mod tests {
     }
 
     #[test]
+    fn assembly_schedule_expands_area_takeoff_into_material_volume() {
+        let mut project = Project::new("Slab estimate");
+        let assembly_id = project
+            .assemblies
+            .iter()
+            .find(|assembly| assembly.name == "Concrete slab")
+            .unwrap()
+            .id;
+
+        let mut drawing = Drawing::new("Sheet".into(), "sheet.pdf".into(), 1);
+        drawing.page_mut(0).unwrap().scale = Some(PageScale::new(1.0, 1.0).unwrap());
+        let drawing_id = project.add_drawing(drawing);
+
+        let mut item = TakeoffItem::new("Building slab", TakeoffKind::Area);
+        item.assembly_id = Some(assembly_id);
+        item.assembly_parameters
+            .insert("thickness_m".to_owned(), 0.20);
+        let item_id = project.add_takeoff_item(item);
+        project.add_measurement(Measurement::new(
+            drawing_id,
+            0,
+            item_id,
+            MeasurementGeometry::Polygon {
+                points: vec![
+                    Point2D::new(0.0, 0.0),
+                    Point2D::new(10.0, 0.0),
+                    Point2D::new(10.0, 10.0),
+                    Point2D::new(0.0, 10.0),
+                ],
+            },
+        ));
+
+        assert!(project.validate().is_ok());
+        let rows = project.assembly_schedule().unwrap();
+        let concrete = rows
+            .iter()
+            .find(|row| row.component_name == "Concrete")
+            .unwrap();
+        assert!((concrete.quantity - 20.0).abs() < 1e-9);
+        assert!((concrete.waste_adjusted_quantity - 21.0).abs() < 1e-9);
+        assert_eq!(concrete.unit, "m³");
+        assert_eq!(concrete.measured_count, 1);
+    }
+
+    #[test]
+    fn project_validation_rejects_an_assembly_for_the_wrong_takeoff_kind() {
+        let mut project = Project::new("Mismatched assembly");
+        let assembly_id = project
+            .assemblies
+            .iter()
+            .find(|assembly| assembly.name == "Concrete slab")
+            .unwrap()
+            .id;
+        let mut item = TakeoffItem::new("Curb", TakeoffKind::Linear);
+        item.assembly_id = Some(assembly_id);
+        project.add_takeoff_item(item);
+
+        assert!(project.validate().unwrap_err().contains("different measurement kind"));
+    }
+
+    #[test]
+    fn older_project_json_defaults_missing_assembly_library_and_item_links() {
+        let mut value = serde_json::to_value(Project::new("Legacy assembly file")).unwrap();
+        value.as_object_mut().unwrap().remove("assemblies");
+        for item in value["takeoff_items"].as_array_mut().unwrap() {
+            let fields = item.as_object_mut().unwrap();
+            fields.remove("assembly_id");
+            fields.remove("assembly_parameters");
+        }
+
+        let project: Project = serde_json::from_value(value).unwrap();
+        assert!(project.assemblies.is_empty());
+        assert!(project
+            .takeoff_items
+            .iter()
+            .all(|item| item.assembly_id.is_none() && item.assembly_parameters.is_empty()));
+        assert!(project.validate().is_ok());
+    }
+
+    #[test]
     fn object_style_defaults_when_loading_legacy_objects() {
         let style: ObjectStyle = serde_json::from_str("{}").unwrap();
         assert_eq!(style, ObjectStyle::default());

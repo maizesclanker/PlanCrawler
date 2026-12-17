@@ -16,17 +16,15 @@ This checklist supplements CI and should be run against the latest Windows x64 p
 
 Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop tests. The desktop tests include five headless panel UI tests.
 
-## Latest automated verification — source commit `037a2d08a6292901433633897e89176da7131786`
+## Latest automated verification — source commit `90b1a180c4d027da86f027d1d6fb43888e92add8`
 
 | Check | Result | Evidence |
 |---|---|---|
-| Rust formatting | Passed | [Rust CI run 50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509) |
-| Workspace tests | Passed: 84 total (4 AI, 35 core, 45 desktop) | Same run; includes two arc-preview regressions |
+| Rust formatting | Passed | [Rust CI run 50176116472](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472) |
+| Workspace tests | Passed: 96 total (4 AI, 42 core, 50 desktop) | Same run; includes W shortcut, assembly formula and backwards-compatibility tests |
 | Clippy | Passed | Same run |
-| Windows x64 package | Built and uploaded | [Windows workflow 50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521) |
-| Debian 13 x86_64 package | Built and uploaded | [Debian workflow 50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501) |
-
-Artifacts `PlanCrawler-Windows-x64-v0.1.0` and `PlanCrawler-Debian13-x86_64-v0.1.0` expire 2027-01-16. Download the Windows ZIP from the successful Windows workflow's Artifacts section.
+| Debian 13 x86_64 package | Built and uploaded | [Debian workflow 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461) |
+| Windows x64 package | Still building | [Windows workflow 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459) |
 
 ## Before testing
 

@@ -1,9 +1,14 @@
+pub mod assembly;
 pub mod bundle;
 pub mod geometry;
 pub mod model;
 pub mod recovery;
 pub mod storage;
 
+pub use assembly::{
+    AssemblyComponent, AssemblyError, AssemblyFormula, AssemblyParameter, AssemblyQuantity,
+    TakeoffAssembly,
+};
 pub use bundle::{BundleError, export_project_bundle, import_project_bundle};
 pub use geometry::{
     GeometryError, MeasurementGeometry, Point2D, compute_quantity, polygon_area_pixels,
@@ -11,7 +16,8 @@ pub use geometry::{
 };
 pub use model::{
     Drawing, LineType, MarkupBounds, Measurement, ObjectStyle, PROJECT_SCHEMA_VERSION, PageMarkup,
-    PageMarkupGeometry, PageScale, PlanPage, Project, ProjectScheduleRow, TakeoffItem, TakeoffKind,
+    PageMarkupGeometry, PageScale, PlanPage, Project, ProjectAssemblyScheduleRow,
+    ProjectScheduleRow, TakeoffItem, TakeoffKind,
 };
 pub use recovery::{
     RecoveryError, RecoverySettings, RecoverySnapshot, list_recovery_snapshots,

@@ -142,3 +142,16 @@ These are user-approved requirements or established architecture decisions. Chan
 - Cache tiles by page-local X/Y coordinate and a quantized 1/8-octave render scale. This permits reuse during pan and modest zoom changes.
 - Bound the worker's CPU RGBA tile cache to 48 MiB. Retain up to 12 off-screen GPU textures in addition to all tiles needed for the current viewport; evict least-recently-used off-screen content first.
 - Keep tile rasterization on the existing page-owned worker and retain the stable logical page coordinate system for takeoff/calibration.
+
+
+## Arc preview display contract — 2026-12-17
+
+- The A-key arc midpoint is a construction control point, not a pair of straight geometry segments. Preview and committed rendering should display the curved segment only.
+- While the arc midpoint has been placed but its following endpoint is not yet placed, do not paint a straight leg to the midpoint. The cursor-driven preview should continue to update the curve through the selected midpoint.
+- Keep measurement/takeoff geometry separate from preview/control handles. If sampled-arc accuracy is insufficient for quantities, follow up with an analytic arc representation instead of adding visible construction legs.
+
+## Initial vector snap implementation status — 2026-12-17
+
+- The initial page-space vector snap modes are implemented and the user reports that snapping works: endpoint, midpoint, intersection, nearest, circular center, and quadrant, with an AutoCAD-style bottom OSNAP bar.
+- Snapping currently indexes SVG paths (including text glyphs exported as paths); embedded image bounds/content are not included. Curve nearest/intersection and circular fitting are approximations pending representative-plan validation.
+- Source commit `037a2d08a6292901433633897e89176da7131786` passed formatting, 84 workspace tests, and Clippy; Windows x64 and Debian 13 package workflows passed. Manual Windows validation on dense real plans remains the next validation gate.

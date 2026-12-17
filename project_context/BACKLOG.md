@@ -6,21 +6,24 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Active priorities — 2026-12-17
 
-1. **Manual Windows validation (highest priority).** The user confirmed initial snapping works. Test the latest package on representative drawings: arc-only preview and committed arc, clockwise/counterclockwise arcs, linear/area/perimeter behavior, each OSNAP mode individually and together, Shift constraints, PDF fidelity at several zoom levels, dense hatches, rapid page switching, calibration/overlay alignment, and save/reopen.
-2. **Construction takeoff assemblies and formulas.** Design editable reusable assemblies for slab, sidewalk, curb/gutter, aggregate base, excavation/backfill, and related civil/site work. Keep formula evaluation in `plancrawler-core`, with explicit units, input validation, waste, and fixture tests.
-3. **Bid-ready exports.** CSV summary and per-measurement detail; then .xlsx bid summary/detail sheets with drawing/page references, quantities, units, waste, and uncalibrated warnings.
-4. **Geometry/precision refinement.** Evaluate whether sampled circular arcs produce acceptable length/area/perimeter accuracy. If not, preserve analytic arc parameters in the domain model and persistence, then add numeric length/angle entry and dimension-aware constraints.
-5. **Scale-region support.** Multiple named calibration zones per page and explicit scale carryover behavior.
-6. **Plan-review/AI work.** Annotation layers and revision compare before a human-reviewed AI proposal workflow, OCR/legend extraction, and local provider support.
+1. **Manual Windows validation (highest priority).** Test W start/finish behavior for Linear, Area, Volume, Perimeter, Count, Pen, and Rev cloud. Test repeated finish/start cycles, incomplete shapes, calibration guard, and keyboard focus behavior.
+2. **Validate initial takeoff assemblies.** Use a calibrated test page to check slab/sidewalk volumes, aggregate base, excavation/backfill depths, curb/gutter cross-section, waste, parameter overrides, CSV rows, and save/reopen. Confirm old projects with no assembly properties still load.
+3. **Complete assembly-definition management.** Build a full visual editor for project-owned templates, components, formulas, units, default/range constraints, add/remove/reorder, duplicate/rename, and safe validation.
+4. **Expand construction assemblies.** Add common footing/curb variants and relevant civil/site items. Keep formula evaluation deterministic and unit-aware in `plancrawler-core`, with explicit test fixtures and no arbitrary script execution.
+5. **Bid-ready exports.** Add per-measurement CSV and Excel summary/detail sheets with drawing/page references, quantities, units, waste-adjusted totals, and uncalibrated warnings.
+6. **Precision and scale.** Validate sampled arc measurement accuracy; add analytic arcs if needed, numeric length/angle entry, dimension-aware constraints, and multiple named calibration zones.
+7. **Plan review/AI/release.** Annotation layers, revision comparison, OCR/symbol assist, human-approved AI proposals, local provider option, large-plan profiling, accessibility and privacy review.
 
-## Latest automated verification — 2026-12-17
+## Latest source changes — 2026-12-17
 
-- Source: `037a2d08a6292901433633897e89176da7131786`.
-- Rust CI: formatting and Clippy passed; 84 tests passed (4 AI, 35 core, 45 desktop). [Workflow run 50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509).
-- Windows x64 packaging passed and uploaded `PlanCrawler-Windows-x64-v0.1.0`. [Workflow run 50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521).
-- Debian 13 x86_64 packaging passed and uploaded `PlanCrawler-Debian13-x86_64-v0.1.0`. [Workflow run 50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501).
-- Both package artifacts expire 2027-01-16. Packaging does not constitute manual visual/runtime verification.
-- Added tests specifically for completed arcs without straight midpoint legs and for an unfinished midpoint that must not create a visible straight segment.
+- W command and regression tests: `8c464c4`.
+- Core assembly/formula engine and first presets: `672f13e`.
+- Project persistence, per-item assembly parameters, and component schedule: `0431d6a`.
+- Assembly compatibility, schedule and backward-compatible project tests: `cf9f38a`.
+- Desktop assembly selection, parameter editing, preview and CSV export: `c16fa44`.
+- Follow-up: remove unused assembly template parameter `92d4b4a`; surface assembly calculation errors in UI/CSV `9d92b54`.
+- Latest code CI is pending: Rust [50175191941](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191941), Windows [50175191940](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191940), Debian [50175191988](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191988).
+- This is the initial assembly milestone, not a complete formula editor or bid workbook. Keep the remaining work above open.
 
 ## Immediate follow-up / verification
 

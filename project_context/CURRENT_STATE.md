@@ -2,14 +2,14 @@
 
 ## Latest implementation — W command and initial takeoff assemblies (2026-12-17)
 
-- Latest feature source commit: `9d92b54c7efc9701ba60a766cc86ea27f653e35a`. The universal **W** command commits pending Linear, Area/Volume, Perimeter, Pen, and revision-cloud actions. When idle, W starts the drawing tool matching the selected takeoff item's kind (Linear, Area/Volume, or Count).
+- Latest feature source commit: `90b1a180c4d027da86f027d1d6fb43888e92add8`. The universal **W** command commits pending Linear, Area/Volume, Perimeter, Pen, and revision-cloud actions. When idle, W starts the drawing tool matching the selected takeoff item's kind (Linear, Area/Volume, or Count).
 - W does not terminate calibration before its second point. Pen markup committed by W ignores the remainder of the same mouse drag until release, avoiding an accidental second stroke.
 - Added a reusable assembly/formula subsystem in `plancrawler-core`: validated expression trees (quantity, constants, parameters, arithmetic), parameter defaults and bounds, per-item overrides, component waste, and component-level schedule rows.
 - New projects include initial templates for Concrete slab, Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter. Older project files default to an empty assembly library and remain loadable; the Takeoff panel offers to install the standard presets.
 - The desktop Takeoff panel can select an assembly for new/existing items, edit per-item parameter values, and view component base/waste-adjusted quantities. CSV export includes assembly component rows.
 - Assembly formula definitions are stored in each project; the core evaluator uses SI values and does not execute arbitrary scripts. The UI does not yet provide a full create/edit/copy/rename formula-definition editor.
 - Existing project schema version remains 1. New project/measurement fields are serde-defaulted for backward compatibility; tests cover loading a pre-assembly project.
-- Current source CI for `9d92b54c7efc9701ba60a766cc86ea27f653e35a`: Rust, Windows x64, and Debian 13 workflows are running: Rust [50175191941](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191941), Windows [50175191940](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191940), Debian [50175191988](https://github.com/maizesclanker/PlanCrawler/actions/runs/50175191988). Do not mark this milestone verified until all are complete.
+- Current source verification for `90b1a180c4d027da86f027d1d6fb43888e92add8`: Rust formatting, Clippy, and all 96 workspace tests (4 AI, 42 core, 50 desktop) passed [run 50176116472](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472). Debian 13 x86_64 packaging passed [run 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461); artifact `PlanCrawler-Debian13-x86_64-v0.1.0` expires 2027-01-16. Windows x64 packaging is still running [run 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459).
 - Manual Windows validation remains required for W behavior across every drawing/markup tool, repeated W finish/start cycles, assembly calculations/parameter overrides, legacy project loading, and save/reopen.
 
 ## Recommended next steps

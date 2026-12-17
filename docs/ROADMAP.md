@@ -34,9 +34,12 @@ The roadmap is directional; milestones will change as users test the application
 - [x] Drawing annotations persist separately from quantity takeoff geometry and are included in page markup copy/paste, clear, undo, and redo.
 - [x] Per-object line and fill styling with persisted appearance settings and undo/redo.
 - [ ] Multiple calibration zones per page, named scale regions, and scale carryover controls.
-- [ ] Takeoff assemblies for concrete slabs, sidewalks, curb, footings, aggregate base, excavation, and other civil/site scopes.
-- [ ] Assembly components, editable thickness/depth, waste factors, and formula-driven quantity rollups.
-- [ ] CSV export for summary schedules and detailed per-measurement takeoff data.
+- [x] Initial reusable takeoff assembly model in `plancrawler-core`, with validated formula trees, parameter definitions/defaults, per-item overrides, and component outputs.
+- [x] First civil/site assembly presets: concrete slab, sidewalk, curb/gutter, aggregate base, excavation, and backfill; component waste and SI-unit quantity rollups appear in the takeoff panel and CSV export.
+- [ ] Full visual assembly-definition editor: create/copy/rename assemblies, add/edit component formulas, define parameters/ranges/units, and manage a project or shared template library.
+- [ ] Expand assembly coverage (curb variants, footings, granular excavation/backfill factors, erosion-control and traffic-control bid items) and add more formula operators/input types where required by validated use cases.
+- [x] CSV export includes base takeoff schedule rows and assigned assembly component quantities.
+- [ ] CSV export for detailed per-measurement takeoff data, drawing/page references, configurable grouping, and richer estimate fields.
 - [ ] Excel (.xlsx) workbook export with a bid summary sheet, detailed measurement sheet(s), drawing/page references, units, waste-adjusted totals, and unscaled-item warnings.
 - [ ] Export options for metric/imperial presentation, selected takeoff items, and drawing/page grouping.
 - [x] Portable project asset packaging and missing-file repair (validated project bundle import/export and PDF relinking).
@@ -64,7 +67,7 @@ The roadmap is directional; milestones will change as users test the application
 ## Recommended development sequence — reviewed 2026-12-17
 
 1. **Field validation of the current drawing/takeoff foundation.** Use the latest Windows build on representative civil/site plans. Verify PDF visual fidelity and navigation, each OSNAP mode, Shift constraints, arc-only preview/committed geometry, scale alignment, and save/reopen. Capture reproducible failures before extending the geometry engine.
-2. **Takeoff assemblies and formula library.** Build user-editable assemblies for common site/concrete scopes (for example, slabs, sidewalks, curb/gutter, aggregate base, excavation/backfill). Each assembly should define components, units, dimensions/depths, waste, and formulas; quantities should remain deterministic and testable in the core crate.
+2. **Complete the takeoff assembly editor.** The core formula engine, first six civil/site presets, per-item parameters, component schedules, and CSV component rows are now implemented. Next add full template CRUD, editable components/formulas, stronger dimensional validation, more construction-specific assemblies, and UI for managing the project template library.
 3. **Bid-ready exports.** Expand CSV and add an Excel workbook with an estimate summary plus detailed measurement records, drawing/page references, units, waste-adjusted totals, uncalibrated-item warnings, and configurable metric/imperial presentation.
 4. **Geometry and input precision.** Preserve exact circular-arc parameters rather than relying only on tessellated display points if measurement-accuracy tests show a need; add numeric length/angle entry, offsets/parallel geometry, and dimension-aware snap constraints. Keep display zoom separate from measurement coordinates.
 5. **Scale-region workflow.** Add multiple named calibration zones per page and explicit region/scale carryover, with clear handling for measurements that cross region boundaries.

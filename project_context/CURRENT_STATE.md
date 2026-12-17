@@ -1,34 +1,31 @@
 # Current project state
 
-## Latest PDF viewport, spatial-culling, and page-cache implementation — 2026-12-15
+## Latest implementation and verification — 2026-12-17
 
-- The canvas renders only 512 × 512 device-pixel tiles intersecting the visible viewport; it does not rasterize the full page during zoom or pan.
-- The worker replaces queued jobs with the latest complete viewport request, cancels abandoned tile work, prioritizes the viewport center, and uses quarter-octave scale buckets.
-- A 256-unit page-space uniform-grid index culls objects outside each tile. Ordinary transform-only groups are indexed to their leaves; effect-heavy groups stay intact, candidate objects render in original paint order, and unknown/large objects are conservatively retained. Byte-for-byte render-equivalence and candidate-reduction tests were added.
-- Page switching no longer clears the outgoing texture immediately. It remains as a backdrop until every tile in the incoming visible viewport is ready. Each page keeps its own zoom/pan transform.
-- A two-entry inactive-page LRU retains parsed SVG scenes/workers and last-visible GPU tiles. Inactive pages discard other GPU textures and cancel queued tile work; revisiting a page reuses what is retained and requests missing tiles. Each page worker's RGBA CPU LRU is 16 MiB, plus up to 12 off-screen GPU tiles for the current page.
-- New/open/recovered projects and PDF relinking invalidate all retained page caches. First-time PDF interpretation and SVG export remain synchronous; this work prevents the blank-canvas flash but does not yet make first-time page parsing asynchronous.
-- Latest source commit: `bcab51cb6ee235fbecd38d948bc4860d5ffa862e` (initial vector object snapping; Rust CI passed).
-- CI: [Rust quality — formatting, 75 tests, and Clippy passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249531); [Debian 13 package passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249542), artifact `PlanCrawler-Debian13-x86_64-v0.1.0`; [Windows x64 package passed](https://github.com/maizesclanker/PlanCrawler/actions/runs/49683249570), artifact `PlanCrawler-Windows-x64-v0.1.0`. Both artifacts expire 2027-01-15. Manual Windows runtime validation remains required.
+- Latest source feature commit: `037a2d08a6292901433633897e89176da7131786` — arc drawing previews now render the expanded curve only; midpoint construction legs are suppressed. Two regression tests cover completed and unfinished midpoint input.
+- The user has confirmed that the initial vector object snapping works. The bottom OSNAP bar exposes END, MID, INT, NEA, CEN, and QUAD, with per-mode and master toggles.
+- The PDF canvas is vector-backed, renders visible 512 × 512 tiles on background workers, spatially culls off-screen SVG objects, and retains a short recent-page cache. Stable logical page coordinates preserve existing takeoff geometry/calibration.
+- Vector snapping currently indexes SVG path geometry, including glyphs emitted as paths. Embedded image contents/bounds are not indexed; curve nearest/intersection and circle fitting use approximations.
+- Rust CI passed formatting, **84 workspace tests** (4 AI, 35 core, 45 desktop), and Clippy: [run 50164293509](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293509).
+- Windows x64 package passed and uploaded `PlanCrawler-Windows-x64-v0.1.0`: [run 50164293521](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293521); artifact expires 2027-01-16.
+- Debian 13 x86_64 package passed and uploaded `PlanCrawler-Debian13-x86_64-v0.1.0`: [run 50164293501](https://github.com/maizesclanker/PlanCrawler/actions/runs/50164293501); artifact expires 2027-01-16.
+- CI validates formatting, tests, builds, and packaging. It does not replace visual/manual tests on representative construction PDFs.
+- Immediate next gate: manual Windows validation of arc preview/commit behavior, snap modes, PDF rendering, page switching, scale alignment, and project save/reopen.
+- Active branch: `main`. Workspace version: `0.1.0`. Rust edition: 2024; minimum Rust: 1.95.
+- The user most recently tested on Windows x64; Debian 13 manual testing is not currently available to them.
 
+## Recommended product sequence
 
-## Repository
+1. Validate the current drawing and measurement foundation on representative real plans.
+2. Add editable takeoff assemblies/formulas for civil/site and concrete scopes.
+3. Deliver bid-ready CSV and Excel summary/detail exports.
+4. Add exact arc/curve measurement where needed, numeric/dimension-aware precision input, and more advanced geometry constraints.
+5. Add named calibration regions and scale carryover.
+6. Add advanced plan review, markup layers, and revision comparison.
+7. Build a reviewed AI proposal workflow and local provider option.
+8. Complete large-plan profiling, accessibility, privacy/security review, and signed release packages.
 
-
-
-
-
-- GitHub: https://github.com/maizesclanker/PlanCrawler
-- Active branch: `main` only.
-- Latest source commit: `037a2d08a6292901433633897e89176da7131786` (arc preview draws the expanded curve and suppresses midpoint construction legs). Rust formatting, 82 tests, and Clippy passed; Debian 13 package passed; Windows x64 package is running.
-- Rust CI passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494567.
-- Windows x64 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494462 (artifact `PlanCrawler-Windows-x64-v0.1.0`).
-- Debian 13 package passed: https://github.com/maizesclanker/PlanCrawler/actions/runs/48898494507.
-- Manual Windows validation of tile seams, panning reuse, zoom transitions, and resource usage remains outstanding.
-- Workspace version: `0.1.0`
-- License: MIT.
-- Rust workspace edition: 2024; declared minimum Rust: 1.95.
-- User's recent manual test environment: Windows x64. Debian 13 manual testing is not currently available to the user. User has reported that the Debian build works.
+Portable project bundles and PDF relinking are implemented. Initial vector snapping is implemented and the user has confirmed it works. The remaining snap/render scope is field validation plus targeted improvements (not a new baseline implementation).
 
 ## PDF renderer progress (2026-12-09)
 

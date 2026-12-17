@@ -1599,18 +1599,12 @@ impl PlanCrawlerApp {
         for row in assembly_rows {
             let (quantity, unit) =
                 display_assembly_quantity(row.quantity, &row.unit, self.unit_system);
-            let (waste_adjusted, _) = display_assembly_quantity(
-                row.waste_adjusted_quantity,
-                &row.unit,
-                self.unit_system,
-            );
+            let (waste_adjusted, _) =
+                display_assembly_quantity(row.waste_adjusted_quantity, &row.unit, self.unit_system);
             csv.push_str(&format!(
                 "{},{},{quantity:.6},{},{waste_adjusted:.6},{},{}\n",
                 csv_escape_field(&row.item_name),
-                csv_escape_field(&format!(
-                    "{}: {}",
-                    row.assembly_name, row.component_name
-                )),
+                csv_escape_field(&format!("{}: {}", row.assembly_name, row.component_name)),
                 csv_escape_field(&unit),
                 row.measured_count,
                 row.unscaled_count,
@@ -1733,9 +1727,11 @@ impl PlanCrawlerApp {
         let kind = self.new_item_kind.takeoff_kind();
         let mut item = TakeoffItem::new(name, kind);
         if let Some(assembly_id) = self.new_item_assembly_id
-            && self.project.assemblies.iter().any(|assembly| {
-                assembly.id == assembly_id && assembly.geometry_kind == kind
-            })
+            && self
+                .project
+                .assemblies
+                .iter()
+                .any(|assembly| assembly.id == assembly_id && assembly.geometry_kind == kind)
         {
             item.assembly_id = Some(assembly_id);
         }
@@ -1834,10 +1830,20 @@ impl PlanCrawlerApp {
         self.cancel_element_drag();
         self.add_vector_point_mode = false;
         self.status = match kind {
-            TakeoffKind::Linear => "Ready: click points to draw a new linear path. Press W to finish and save it.".to_owned(),
-            TakeoffKind::Area => "Ready: click points to draw a new area. Press W to finish and save it.".to_owned(),
-            TakeoffKind::Volume => "Ready: click points to draw a new volume area. Press W to finish and save it.".to_owned(),
-            TakeoffKind::Count => "Count tool ready: click the drawing to add count markers.".to_owned(),
+            TakeoffKind::Linear => {
+                "Ready: click points to draw a new linear path. Press W to finish and save it."
+                    .to_owned()
+            }
+            TakeoffKind::Area => {
+                "Ready: click points to draw a new area. Press W to finish and save it.".to_owned()
+            }
+            TakeoffKind::Volume => {
+                "Ready: click points to draw a new volume area. Press W to finish and save it."
+                    .to_owned()
+            }
+            TakeoffKind::Count => {
+                "Count tool ready: click the drawing to add count markers.".to_owned()
+            }
         };
     }
 
@@ -1846,7 +1852,9 @@ impl PlanCrawlerApp {
             return;
         };
         let Some(cursor) = self.last_cursor_page else {
-            self.status = "Move the cursor onto the drawing, then press W to finish the revision cloud.".to_owned();
+            self.status =
+                "Move the cursor onto the drawing, then press W to finish the revision cloud."
+                    .to_owned();
             return;
         };
         self.pending_points.clear();
@@ -4137,7 +4145,10 @@ impl PlanCrawlerApp {
             let assembly_error = assembly_result.as_ref().err().map(ToString::to_string);
             let assembly_rows = assembly_result.unwrap_or_default();
             if let Some(error) = assembly_error {
-                ui.colored_label(Color32::YELLOW, format!("Assembly calculation error: {error}"));
+                ui.colored_label(
+                    Color32::YELLOW,
+                    format!("Assembly calculation error: {error}"),
+                );
             }
             for row in self.project.schedule() {
                 let selected = self.active_item_id == Some(row.item_id);
@@ -4160,7 +4171,10 @@ impl PlanCrawlerApp {
                             row.unscaled_count
                         ));
                     }
-                    for component in assembly_rows.iter().filter(|component| component.item_id == row.item_id) {
+                    for component in assembly_rows
+                        .iter()
+                        .filter(|component| component.item_id == row.item_id)
+                    {
                         let (component_quantity, component_unit) = display_assembly_quantity(
                             component.quantity,
                             &component.unit,
@@ -4200,7 +4214,9 @@ impl PlanCrawlerApp {
                     ui.selectable_value(&mut self.new_item_kind, NewItemKind::Volume, "Volume");
                 });
             let new_kind = self.new_item_kind.takeoff_kind();
-            let new_assembly_options: Vec<(Uuid, String)> = self.project.assemblies
+            let new_assembly_options: Vec<(Uuid, String)> = self
+                .project
+                .assemblies
                 .iter()
                 .filter(|assembly| assembly.geometry_kind == new_kind)
                 .map(|assembly| (assembly.id, assembly.name.clone()))
@@ -4277,7 +4293,11 @@ impl PlanCrawlerApp {
                     .collect();
                 let selected_assembly_name = item
                     .assembly_id
-                    .and_then(|id| compatible_assemblies.iter().find(|assembly| assembly.id == id))
+                    .and_then(|id| {
+                        compatible_assemblies
+                            .iter()
+                            .find(|assembly| assembly.id == id)
+                    })
                     .map(|assembly| assembly.name.clone())
                     .unwrap_or_else(|| "No assembly".to_owned());
                 let mut selected_assembly_id = item.assembly_id;
@@ -4323,7 +4343,8 @@ impl PlanCrawlerApp {
                                 )
                                 .changed()
                             {
-                                item.assembly_parameters.insert(parameter.key.clone(), value);
+                                item.assembly_parameters
+                                    .insert(parameter.key.clone(), value);
                                 item_changed = true;
                             }
                         });
@@ -5790,11 +5811,7 @@ fn csv_escape_field(value: &str) -> String {
     }
 }
 
-fn display_assembly_quantity(
-    quantity: f64,
-    unit: &str,
-    unit_system: UnitSystem,
-) -> (f64, String) {
+fn display_assembly_quantity(quantity: f64, unit: &str, unit_system: UnitSystem) -> (f64, String) {
     match (unit_system, unit) {
         (UnitSystem::Metric, _) => (quantity, unit.to_owned()),
         (UnitSystem::Imperial, "m") => (quantity * 3.280_839_895, "ft".to_owned()),

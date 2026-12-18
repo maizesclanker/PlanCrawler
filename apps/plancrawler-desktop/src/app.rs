@@ -6417,7 +6417,7 @@ fn paint_dimension_annotation(
         Stroke::NONE,
     ));
 
-    let visuals = painter.ctx().style().visuals.clone();
+    let visuals = painter.ctx().global_style().visuals.clone();
     let text_color = visuals.text_color();
     let galley = painter.layout_no_wrap(
         label.to_owned(),

@@ -7,7 +7,8 @@
 - Labels use the page's independent X/Y calibration and current Metric/Imperial preference. Uncalibrated pages explicitly display page pixels. Dimension annotations do not affect takeoff schedules.
 - Added Dark and Light appearance choices under Preferences. The bottom OSNAP panel uses the active theme's panel fill and border; dimension labels use theme-derived text/background colors.
 - Length, Area, Perimeter, and Count tool activation ensures a compatible active takeoff item. If selection is missing or incompatible, a uniquely named item of the required kind is created and selected. Volume remains valid for Area. Pen, Rev cloud, and Dimension remain annotation-only.
-- Added regression tests for tool compatibility, generated names, perpendicular dimension offsets, hit testing/handles, and translation. Updated manual regression coverage; CI and Windows UI validation remain pending.
+- Added regression tests for tool compatibility, generated names, perpendicular dimension offsets, hit testing/handles, and translation. Updated manual regression coverage.
+- Rust CI run `50369918967` passed formatting but exposed an egui API compile error in the dimension label renderer (`Context::style()` was removed). The call is corrected to `Context::global_style()`; the replacement CI run must pass before this revision is considered verified. Windows UI validation remains pending.
 
 
 ## Latest implementation — visual takeoff assembly editor (2026-12-17)

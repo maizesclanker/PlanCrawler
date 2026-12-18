@@ -434,3 +434,12 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Added Dark/Light theme choices and applies egui visuals from Preferences. Bottom OSNAP panel background/border and dimension label text/background follow the active theme.
 - Added centralized tool-kind mapping and a unique-name generator. Linear/Perimeter use Linear, Area accepts Area/Volume, and Count uses Count. Missing or incompatible selections create/select a compatible item when a tool is activated and are checked again at first click. Pen, Rev cloud, and Dimension remain annotation-only.
 - Added automated tests for tool mappings, unique item names, signed perpendicular offsets, dimension hit-testing/handles, and translation. Updated README, changelog, workflow documentation, manual regression plan, roadmap, current state, backlog, and decisions. Rust CI and Windows UI validation remain pending.
+
+
+## 2026-12-18 — Fix theme-aware dimension label compile error
+
+- User reported that Rust CI failed again after the formatting correction.
+- Inspected Rust CI run [50369918967](https://github.com/maizesclanker/PlanCrawler/actions/runs/50369918967): formatting passed; workspace tests stopped during compilation; Clippy was skipped.
+- Root cause: `painter.ctx().style()` no longer exists in the pinned egui 0.38.1 API. The compiler reports E0599 at `apps/plancrawler-desktop/src/app.rs:6420`.
+- Replaced it with `painter.ctx().global_style().visuals.clone()`, which reads visuals from the currently active style and preserves Light/Dark label contrast.
+- Updated CHANGELOG and CURRENT_STATE. The replacement CI run is the verification gate; no tests or Clippy result is claimed until it completes.

@@ -380,3 +380,14 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Debian 13 x86_64 packaging passed and uploaded `PlanCrawler-Debian13-x86_64-v0.1.0` (run 50176116461; artifact expires 2027-01-16): https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461
 - Windows x64 package run 50176116459 is still running at the time of this note: https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459
 - Manual Windows tests remain outstanding for W repeated finish/start cycles, Pen stroke commit while held, revision-cloud completion, all assembly inputs/component quantities, and save/reopen.
+
+
+### Repository continuation and CI verification — 2026-12-17
+
+- Resumed from the latest `main` branch and reviewed the repository state, roadmap, current-state notes, backlog, arc-preview handoff, and assembly implementation.
+- Confirmed the latest feature source commit `90b1a180c4d027da86f027d1d6fb43888e92add8` passed Rust formatting, Clippy, and all 96 workspace tests (4 AI, 42 core, 50 desktop): [Rust CI 50176116472](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472).
+- Confirmed both native packages completed successfully: [Windows x64 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459) and [Debian 13 x86_64 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461). Both artifacts are versioned `0.1.0` packages and expire 2027-01-16.
+- Updated the regression plan, current-state summary, and backlog so they no longer describe the Windows build as pending.
+- Manual Windows validation remains outstanding: context-aware W behavior, repeated finish/start, Pen and revision-cloud commits, assembly preset calculations/overrides, arc-only preview and committed geometry, OSNAP accuracy, and save/reopen.
+- Next implementation milestone after field validation: a project-owned visual assembly-definition editor (create/copy/rename/delete templates; add/reorder components and parameters; configure safe formula trees, units, defaults, and bounds; validate and preview outputs). Then expand detailed CSV and Excel bid exports.
+- Local source checkout/build was not available in this execution environment because outbound DNS resolution for `github.com` failed. No source-code change or local-build claim is made in this continuation; CI results above are the verified build evidence.

@@ -4,9 +4,9 @@
 - Added optional Dimension shortcut assignment (unbound by default), per-binding capture/reassignment, clear/unbind, and Restore defaults under Preferences → Keyboard shortcuts.
 - Key bindings persist per user in `keyboard-shortcuts.tsv` next to the app's recovery settings, independently of project files. The format stores egui key names and Ctrl/Cmd, Shift, and Alt modifiers.
 - Escape defaults to cancel unfinished geometry/edit state, clear the current selection, and activate `ToolMode::Select` (the Pan/Selection tool). Existing V selection shortcut remains available as a separate binding.
-- The A shortcut intentionally serves Area while idle and arc midpoint while an eligible path is being drawn. Other duplicate combinations are rejected at capture time. Text-input/modal guards remain in place, and active key capture suspends normal app shortcuts.
-- Added automated tests for Escape default, all action IDs, custom-binding persistence including cleared actions, and duplicate/conflict handling. Manual Windows verification remains required for capture UX, modifier behavior, restart persistence, and Escape during drawing.
-- Rust CI is pending for the keyboard-shortcut implementation; do not claim the new code is verified until formatting, workspace tests, and Clippy pass.
+- The A shortcut intentionally serves Area while idle and arc midpoint while an eligible path is being drawn. Other duplicate combinations are rejected at capture time. Text-input/modal guards remain in place, and the entire shortcut editor window suppresses underlying app shortcuts to avoid accidental drawing commands while rebinding.
+- Settings-load failures fall back to defaults and are shown in the startup status message. Added automated tests for Escape default, all action IDs, custom-binding persistence including cleared actions, and duplicate/conflict handling.
+- Rust CI passed on source commit `f9a531c5ff68633bd7cabfe54a2086094637ec63`, run [50385254253](https://github.com/maizesclanker/PlanCrawler/actions/runs/50385254253): formatting passed, 105 workspace tests passed (4 AI, 42 core, 59 desktop), and Clippy passed. Windows UI/package validation is still pending.
 
 # Current project state
 

@@ -3,7 +3,7 @@
 ## Latest implementation — 2026-12-18
 
 - Added Preferences keyboard-shortcut editor, per-user persistence, clear/reassign/reset actions, and optional Dimension binding. Escape now cancels the active command and switches to Pan/Selection by default.
-- Next verification gate: Rust CI for the shortcut implementation, then Windows packaged-app checks for key capture, conflicting bindings, modifier combinations, restart persistence, Escape during in-progress geometry, and focus guards.
+- Rust CI passed on `f9a531c` (105 tests, formatting and Clippy). The next verification gate is the Windows x64 package and manual checks for key capture, conflicting bindings, modifier combinations, restart persistence, Escape during in-progress geometry, and focus guards.
 - Follow-up priorities: persist the other global preferences (theme/units/cursor), add numeric dimension entry and formatting, improve dimensional validation for takeoff formulas, and expand civil/site assemblies and bid-ready exports.
 
 

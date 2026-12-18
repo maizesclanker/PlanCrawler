@@ -454,3 +454,12 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Escape now cancels active pending geometry/editing, clears current selection, and sets the tool to Select/Pan. The previous V Select shortcut remains.
 - Added regression tests for Escape default, stable action IDs, saving/loading custom and cleared bindings, and conflict behavior. Added detailed manual checks for active drawing, input focus, capture/reassignment, collisions, reset, and restart persistence.
 - Implementation commit pending Rust formatting/tests/Clippy and packaged Windows validation.
+
+
+## 2026-12-18 — Keyboard shortcuts CI verification and Windows package
+
+- Final application-source revision for the editable shortcut feature is `f9a531c5ff68633bd7cabfe54a2086094637ec63`. Follow-up safety guard: the keyboard shortcut editor window suppresses all underlying application shortcuts while it is open, so captured keys cannot accidentally invoke canvas commands.
+- Rust CI run [50385254253](https://github.com/maizesclanker/PlanCrawler/actions/runs/50385254253) completed successfully: formatting passed, all 105 workspace tests passed (4 AI, 42 core, 59 desktop), and Clippy passed with warnings denied.
+- The first run of this implementation stopped at formatting only; rustfmt corrections were applied before the final successful run. The intermediate run was cancelled when the focus guard was added.
+- A Windows-only package build has been triggered from the same application source on temporary branch `build/windows-keybindings-2026-12-18`; run [50385746468](https://github.com/maizesclanker/PlanCrawler/actions/runs/50385746468). Only the workflow trigger differs on that branch. It does not modify `main` or start Debian packaging.
+- Windows package build and manual interaction testing remain pending. Use the regression plan to test Escape, key capture, conflicts, modifiers, persistence, reset, and focus guards.

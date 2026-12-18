@@ -26,6 +26,15 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 | Debian 13 x86_64 package | Built and uploaded | [Debian workflow 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461) |
 | Windows x64 package | Built and uploaded | [Windows workflow 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459) |
 
+## Latest automated verification — keyboard shortcuts and Escape-to-Select, source commit `f9a531c5ff68633bd7cabfe54a2086094637ec63`
+
+| Check | Result | Evidence |
+|---|---|---|
+| Rust formatting | Passed | [Rust CI run 50385254253](https://github.com/maizesclanker/PlanCrawler/actions/runs/50385254253) |
+| Workspace tests | Passed: 105 total (4 AI, 42 core, 59 desktop) | Same run |
+| Clippy | Passed | Same run |
+| Windows x64 package | Running; manual UI checks pending | [Windows build run 50385746468](https://github.com/maizesclanker/PlanCrawler/actions/runs/50385746468) |
+
 ## Before testing
 
 - [ ] Download the latest successful Windows x64 artifact from the workflow above.
@@ -51,6 +60,7 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 
 ### Keyboard shortcuts
 - [ ] Open Preferences → Keyboard shortcuts; verify every existing project, edit, page-navigation, and tool shortcut is listed with its current default.
+- [ ] Verify the window itself suppresses all underlying shortcuts while open; typing or pressing Escape during capture must not start, finish, or cancel a drawing command in the canvas.
 - [ ] Press Escape during an active linear/area/perimeter/markup operation; verify pending geometry is cancelled, Pan/Selection is active, and middle-mouse pan still works.
 - [ ] Reassign several bindings, including a Ctrl/Cmd combination, Shift combination, and a tool key; verify each new binding immediately invokes only its assigned action.
 - [ ] Try assigning a key combination already used by another action; verify the conflict is rejected with a useful message. Verify the intentional contextual A bindings still work for Area while idle and arc midpoint while drawing.

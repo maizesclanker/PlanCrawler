@@ -5269,6 +5269,13 @@ impl PlanCrawlerApp {
                                     });
                             });
                             ui.small(format!("Definition ID: {}", draft.id));
+                            ui.checkbox(
+                                &mut draft.validate_dimensions,
+                                "Validate formula dimensions",
+                            );
+                            ui.small(
+                                "Checks recognized length, area, volume, and count units. Unit labels do not convert values; calculations remain SI-based. Unknown custom labels are not dimension-checked.",
+                            );
                             ui.separator();
 
                             ui.collapsing("Inputs / parameters", |ui| {

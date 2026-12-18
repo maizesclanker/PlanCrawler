@@ -391,3 +391,18 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Manual Windows validation remains outstanding: context-aware W behavior, repeated finish/start, Pen and revision-cloud commits, assembly preset calculations/overrides, arc-only preview and committed geometry, OSNAP accuracy, and save/reopen.
 - Next implementation milestone after field validation: a project-owned visual assembly-definition editor (create/copy/rename/delete templates; add/reorder components and parameters; configure safe formula trees, units, defaults, and bounds; validate and preview outputs). Then expand detailed CSV and Excel bid exports.
 - Local source checkout/build was not available in this execution environment because outbound DNS resolution for `github.com` failed. No source-code change or local-build claim is made in this continuation; CI results above are the verified build evidence.
+
+
+### Visual takeoff assembly editor — 2026-12-17
+
+- Continued the PlanCrawler work from the current `main` branch and reviewed the existing assembly model, project persistence, takeoff UI, roadmap, and handoff notes.
+- Added a project-level **Takeoff Assembly Editor**, opened from **Manage assemblies…** in the Takeoff Items panel.
+- Added create actions for Linear, Area, Count, and Volume definitions; duplicate; inline rename; confirmed delete; editable geometry kind; parameter add/remove with label, unit, default, and optional bounds; component add/remove/reorder; component name/output-unit/waste settings; and a recursive formula builder for measured quantity, constants, parameter references, and arithmetic nodes.
+- Assembly edits are staged in a draft and applied only after validation. Formula references and parameter bounds are validated, duplicate names are blocked, and existing per-item overrides are checked before applying. Deleting an assembly clears affected item links/overrides. Changing its measurement kind also unassigns incompatible linked items.
+- The formula model remains the safe serializable AST in `plancrawler-core`; the UI does not execute user scripts. Parameter/output unit strings are labels and SI values remain the calculation basis. Formula preview, full dimensional algebra, unit conversion, and cross-project shared templates remain future work.
+- Code commits: editor implementation `c2459054f49a09aa97de96dcfe6ae87bc4cd89ee`; component reorder boundary correction `d28b3c70bb9b7a338b44b956467436707ccf8185`; rustfmt correction `630bce961d34e686a5b7e5e74b17768179235121`.
+- Initial Rust CI on the implementation commit reported rustfmt differences; tests and Clippy were skipped in that run. The formatter output was applied in the follow-up commit. The latest CI checks for `630bce9` are in progress: Rust 50194623502, Debian 50194623488, Windows 50194623406. Do not treat the editor as CI-verified until all three complete successfully.
+- The local clone/build path remains unavailable in this execution environment because outbound DNS lookup for `github.com` failed previously. No local cargo build is claimed.
+- Manual Windows validation to add: create/duplicate/rename/delete all supported assembly kinds; edit parameters/ranges; build nested formulas; add/remove/reorder components; confirm invalid formula and linked-override errors block Apply; verify delete/type-change detach behavior; save/reopen and verify component schedules/CSV.
+- Next implementation focus after validation: formula sample preview and dimensional/unit-aware validation, then shared template-library exchange. Bid-ready per-measurement CSV and Excel workbook remain after that.
+

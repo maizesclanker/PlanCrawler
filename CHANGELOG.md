@@ -2,7 +2,7 @@
 
 - Added a universal **W** drawing command: commits pending linear/area/perimeter takeoffs and pen/revision-cloud markups; when idle, starts the drawing tool that matches the selected takeoff item.
 - Added reusable takeoff assemblies with validated formula trees, per-item parameter overrides, built-in civil/site templates, component quantity schedules, and component rows in CSV export.
-- Added a project-level visual Takeoff Assembly Editor with create, duplicate, rename, confirmed delete, editable parameter defaults/bounds, component add/remove/reordering, waste settings, and a recursive formula builder. Draft changes are validated before applying; deleting an assembly or changing its measurement kind safely unassigns affected items.
+- Added a project-level visual Takeoff Assembly Editor with create, duplicate, rename, confirmed delete, editable parameter defaults/bounds, component add/remove/reordering, waste settings, and a recursive formula builder with a live sample-quantity preview. Draft changes are validated before applying; deleting an assembly or changing its measurement kind safely unassigns affected items.
 
 - Fixed arc drawing previews so completed arcs render as curves without the two straight midpoint construction legs. An unfinished midpoint is treated as a control point for the live cursor preview, not a path segment.
 

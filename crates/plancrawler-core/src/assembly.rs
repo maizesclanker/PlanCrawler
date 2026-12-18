@@ -104,10 +104,12 @@ impl UnitDimension {
             }
         };
         Ok(Self {
-            length_power: combine(self.length_power, other.length_power)
-                .ok_or_else(|| AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned()))?,
-            count_power: combine(self.count_power, other.count_power)
-                .ok_or_else(|| AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned()))?,
+            length_power: combine(self.length_power, other.length_power).ok_or_else(|| {
+                AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned())
+            })?,
+            count_power: combine(self.count_power, other.count_power).ok_or_else(|| {
+                AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned())
+            })?,
         })
     }
 }

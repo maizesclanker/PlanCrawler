@@ -118,6 +118,14 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Disable dimensional validation and verify a legacy/custom formula can still be saved when its labels are not recognized.
 - [ ] Open a project created before dimensional validation; verify its assemblies default to unchecked and remain loadable. Enable validation on a compatible definition, save, reopen, and confirm the setting persists.
 - [ ] Use an unknown/custom unit label in a parameter or output; verify the expression is not dimension-checked and no conversion is implied.
+- [ ] Verify Convert recognized input/output units is enabled by default on new assemblies and disabled on older serialized assemblies.
+- [ ] Enter 6 inches as an Area assembly thickness and verify a 100 m² takeoff returns the equivalent cubic-foot output; verify defaults, overrides, and parameter bounds are interpreted in inches.
+- [ ] Verify area conversions among m², ft²/SF, yd²/SY, acres, and hectares; verify length conversions among mm, cm, m, inches, feet/LF, and yards.
+- [ ] Verify volume conversions among m³, ft³/CF, yd³/CY, litres, US gallons, and US fluid ounces.
+- [ ] Verify mass conversions among kg, g, lb, oz, metric tonnes, and US short tons. Confirm ton means US short ton and gal means US liquid gallon in the editor/help text.
+- [ ] Verify Volume × lb/ft³ and Count × lb/ea produce the correct short-ton and mass totals. Verify density units such as kg/m³ and g/cm³ are dimensionally recognized.
+- [ ] Disable conversion on a legacy assembly and verify the prior numeric behavior is preserved; enable conversion and verify the same definition uses declared input/output units after save/reopen.
+- [ ] Verify component waste is applied after output conversion and matches a hand calculation.
 
 ### Measurement and scale
 

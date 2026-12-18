@@ -11,12 +11,12 @@ use std::{
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2};
 use pdfium_render::prelude::*;
 use plancrawler_core::{
-    Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
-    PageMarkupGeometry, PageScale, Point2D, Project, RecoverySettings, RecoverySnapshot,
-    AssemblyComponent, AssemblyFormula, AssemblyParameter, TakeoffAssembly, TakeoffItem,
-    TakeoffKind, export_project_bundle, import_project_bundle,
-    list_recovery_snapshots, load_project, load_recovery_settings, load_recovery_snapshot,
-    remove_recovery_snapshot, save_project, save_recovery_settings, save_recovery_snapshot,
+    AssemblyComponent, AssemblyFormula, AssemblyParameter, Drawing, LineType, MarkupBounds,
+    Measurement, MeasurementGeometry, ObjectStyle, PageMarkup, PageMarkupGeometry, PageScale,
+    Point2D, Project, RecoverySettings, RecoverySnapshot, TakeoffAssembly, TakeoffItem,
+    TakeoffKind, export_project_bundle, import_project_bundle, list_recovery_snapshots,
+    load_project, load_recovery_settings, load_recovery_snapshot, remove_recovery_snapshot,
+    save_project, save_recovery_settings, save_recovery_snapshot,
 };
 use uuid::Uuid;
 
@@ -4808,10 +4808,10 @@ impl PlanCrawlerApp {
             });
         });
 
-        if delete_clicked
-            && let Some(assembly_id) = self.assembly_editor_selection
-        {
-            self.project.assemblies.retain(|assembly| assembly.id != assembly_id);
+        if delete_clicked && let Some(assembly_id) = self.assembly_editor_selection {
+            self.project
+                .assemblies
+                .retain(|assembly| assembly.id != assembly_id);
             for item in &mut self.project.takeoff_items {
                 if item.assembly_id == Some(assembly_id) {
                     item.assembly_id = None;
@@ -4828,9 +4828,7 @@ impl PlanCrawlerApp {
             self.status = "Takeoff assembly deleted; linked items were unassigned.".to_owned();
         }
 
-        if apply_clicked
-            && let Some(draft) = self.assembly_editor_draft.clone()
-        {
+        if apply_clicked && let Some(draft) = self.assembly_editor_draft.clone() {
             if let Some(index) = self
                 .project
                 .assemblies
@@ -4961,21 +4959,11 @@ impl PlanCrawlerApp {
                 ui.indent(id.with("formula_children"), |ui| {
                     ui.horizontal(|ui| {
                         ui.label("Left");
-                        Self::show_assembly_formula_editor(
-                            ui,
-                            left,
-                            parameters,
-                            id.with("left"),
-                        );
+                        Self::show_assembly_formula_editor(ui, left, parameters, id.with("left"));
                     });
                     ui.horizontal(|ui| {
                         ui.label("Right");
-                        Self::show_assembly_formula_editor(
-                            ui,
-                            right,
-                            parameters,
-                            id.with("right"),
-                        );
+                        Self::show_assembly_formula_editor(ui, right, parameters, id.with("right"));
                     });
                 });
             }

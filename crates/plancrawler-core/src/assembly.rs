@@ -6,24 +6,33 @@ use uuid::Uuid;
 
 use crate::model::TakeoffKind;
 
-/// Coarse SI dimensions used to validate the unit labels in assembly formulas.
-/// Numeric values remain SI-based; this type checks compatibility and performs
-/// no unit conversion.
+/// SI-base dimensional exponents used by assembly formula validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct UnitDimension {
-    length_power: i8,
-    count_power: i8,
+pub struct UnitDimension {
+    pub length_power: i8,
+    pub mass_power: i8,
+    pub count_power: i8,
 }
 
 impl UnitDimension {
     const DIMENSIONLESS: Self = Self {
         length_power: 0,
+        mass_power: 0,
         count_power: 0,
     };
 
     const fn length(power: i8) -> Self {
         Self {
             length_power: power,
+            mass_power: 0,
+            count_power: 0,
+        }
+    }
+
+    const fn mass(power: i8) -> Self {
+        Self {
+            length_power: 0,
+            mass_power: power,
             count_power: 0,
         }
     }
@@ -31,6 +40,7 @@ impl UnitDimension {
     const fn count() -> Self {
         Self {
             length_power: 0,
+            mass_power: 0,
             count_power: 1,
         }
     }
@@ -44,54 +54,17 @@ impl UnitDimension {
         }
     }
 
-    /// Recognize common metric, imperial, and construction-estimating labels.
-    /// Unknown/custom labels deliberately return None for legacy flexibility.
-    fn from_label(label: &str) -> Option<Self> {
-        let normalized = label
-            .trim()
-            .to_ascii_lowercase()
-            .replace('²', "2")
-            .replace('³', "3")
-            .replace('^', "")
-            .chars()
-            .filter(|character| {
-                !character.is_whitespace() && !matches!(*character, '_' | '-' | '.' | '·')
-            })
-            .collect::<String>();
-
-        match normalized.as_str() {
-            "m" | "meter" | "meters" | "metre" | "metres" | "cm" | "mm" | "km" | "centimeter"
-            | "centimeters" | "centimetre" | "centimetres" | "millimeter" | "millimeters"
-            | "millimetre" | "millimetres" | "kilometer" | "kilometers" | "kilometre"
-            | "kilometres" | "ft" | "foot" | "feet" | "'" | "in" | "inch" | "inches" | "\""
-            | "yd" | "yard" | "yards" | "lf" | "linearft" | "linearfoot" | "linearfeet"
-            | "linealft" | "linealfoot" => Some(Self::length(1)),
-            "m2" | "sqm" | "squaremeter" | "squaremeters" | "squaremetre" | "squaremetres"
-            | "cm2" | "mm2" | "ft2" | "sqft" | "sf" | "squarefoot" | "squarefeet" | "yd2"
-            | "sqyd" | "sy" | "squareyard" | "squareyards" | "in2" | "sqin" | "squareinch"
-            | "squareinches" | "acre" | "acres" | "ha" | "hectare" | "hectares" => {
-                Some(Self::length(2))
-            }
-            "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre" | "cubicmetres" | "cm3"
-            | "mm3" | "ft3" | "cuft" | "cf" | "cubicfoot" | "cubicfeet" | "yd3" | "cuyd" | "cy"
-            | "cubicyard" | "cubicyards" | "in3" | "cuin" | "cubicinch" | "cubicinches" => {
-                Some(Self::length(3))
-            }
-            "ea" | "each" | "count" | "counts" | "unit" | "units" | "pc" | "pcs" | "piece"
-            | "pieces" | "item" | "items" => Some(Self::count()),
-            "1" | "unitless" | "dimensionless" => Some(Self::DIMENSIONLESS),
-            _ => None,
-        }
-    }
-
     fn describe(self) -> String {
-        match (self.length_power, self.count_power) {
-            (0, 0) => "dimensionless".to_owned(),
-            (1, 0) => "length".to_owned(),
-            (2, 0) => "area".to_owned(),
-            (3, 0) => "volume".to_owned(),
-            (0, 1) => "count".to_owned(),
-            (length, count) => format!("length^{length} × count^{count}"),
+        match (self.length_power, self.mass_power, self.count_power) {
+            (0, 0, 0) => "dimensionless".to_owned(),
+            (1, 0, 0) => "length".to_owned(),
+            (2, 0, 0) => "area".to_owned(),
+            (3, 0, 0) => "volume".to_owned(),
+            (0, 1, 0) => "mass".to_owned(),
+            (0, 0, 1) => "count".to_owned(),
+            (length, mass, count) => {
+                format!("length^{length} × mass^{mass} × count^{count}")
+            }
         }
     }
 
@@ -107,10 +80,248 @@ impl UnitDimension {
             length_power: combine(self.length_power, other.length_power).ok_or_else(|| {
                 AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned())
             })?,
+            mass_power: combine(self.mass_power, other.mass_power).ok_or_else(|| {
+                AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned())
+            })?,
             count_power: combine(self.count_power, other.count_power).ok_or_else(|| {
                 AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned())
             })?,
         })
+    }
+}
+
+/// A recognized unit and its multiplier to SI base units.
+///
+/// The dimension catalogue includes common metric and US customary units, civil
+/// estimating abbreviations, count units, and common mass-per-area/volume/count
+/// units. Labels are case-insensitive. "gal" means US liquid gallons; "ton"
+/// means US short tons. Unknown labels are deliberately left unconverted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UnitDefinition {
+    pub dimension: UnitDimension,
+    pub to_si_factor: f64,
+}
+
+impl UnitDefinition {
+    const fn new(dimension: UnitDimension, to_si_factor: f64) -> Self {
+        Self {
+            dimension,
+            to_si_factor,
+        }
+    }
+
+    pub fn from_label(label: &str) -> Option<Self> {
+        let normalized = label
+            .trim()
+            .to_ascii_lowercase()
+            .replace('²', "2")
+            .replace('³', "3")
+            .replace('^', "")
+            .chars()
+            .filter(|character| {
+                !character.is_whitespace() && !matches!(*character, '_' | '-' | '.' | '·')
+            })
+            .collect::<String>();
+
+        let unit = match normalized.as_str() {
+            // Length: SI base is metres.
+            "m" | "meter" | "meters" | "metre" | "metres" => {
+                Self::new(UnitDimension::length(1), 1.0)
+            }
+            "cm" | "centimeter" | "centimeters" | "centimetre" | "centimetres" => {
+                Self::new(UnitDimension::length(1), 0.01)
+            }
+            "mm" | "millimeter" | "millimeters" | "millimetre" | "millimetres" => {
+                Self::new(UnitDimension::length(1), 0.001)
+            }
+            "km" | "kilometer" | "kilometers" | "kilometre" | "kilometres" => {
+                Self::new(UnitDimension::length(1), 1000.0)
+            }
+            "ft" | "foot" | "feet" | "'" | "lf" | "linearft" | "linearfoot"
+            | "linearfeet" | "linealft" | "linealfoot" => {
+                Self::new(UnitDimension::length(1), 0.3048)
+            }
+            "in" | "inch" | "inches" | "\"" => {
+                Self::new(UnitDimension::length(1), 0.0254)
+            }
+            "yd" | "yard" | "yards" => {
+                Self::new(UnitDimension::length(1), 0.9144)
+            }
+
+            // Area: SI base is square metres.
+            "m2" | "sqm" | "squaremeter" | "squaremeters" | "squaremetre"
+            | "squaremetres" => Self::new(UnitDimension::length(2), 1.0),
+            "cm2" | "sqcm" => Self::new(UnitDimension::length(2), 0.0001),
+            "mm2" | "sqmm" => Self::new(UnitDimension::length(2), 0.000001),
+            "km2" | "sqkm" => Self::new(UnitDimension::length(2), 1_000_000.0),
+            "ft2" | "sqft" | "sf" | "squarefoot" | "squarefeet" => {
+                Self::new(UnitDimension::length(2), 0.09290304)
+            }
+            "in2" | "sqin" | "squareinch" | "squareinches" => {
+                Self::new(UnitDimension::length(2), 0.00064516)
+            }
+            "yd2" | "sqyd" | "sy" | "squareyard" | "squareyards" => {
+                Self::new(UnitDimension::length(2), 0.83612736)
+            }
+            "acre" | "acres" => {
+                Self::new(UnitDimension::length(2), 4046.8564224)
+            }
+            "ha" | "hectare" | "hectares" => {
+                Self::new(UnitDimension::length(2), 10_000.0)
+            }
+
+            // Volume: SI base is cubic metres.
+            "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre"
+            | "cubicmetres" => Self::new(UnitDimension::length(3), 1.0),
+            "cm3" | "cu cm" => Self::new(UnitDimension::length(3), 0.000001),
+            "mm3" | "cu mm" => Self::new(UnitDimension::length(3), 0.000000001),
+            "ft3" | "cuft" | "cf" | "cubicfoot" | "cubicfeet" => {
+                Self::new(UnitDimension::length(3), 0.028316846592)
+            }
+            "yd3" | "cuyd" | "cy" | "cubicyard" | "cubicyards" => {
+                Self::new(UnitDimension::length(3), 0.764554857984)
+            }
+            "in3" | "cuin" | "cubicinch" | "cubicinches" => {
+                Self::new(UnitDimension::length(3), 0.000016387064)
+            }
+            "l" | "liter" | "liters" | "litre" | "litres" => {
+                Self::new(UnitDimension::length(3), 0.001)
+            }
+            "gal" | "gallon" | "gallons" | "usgal" | "usgallon" | "usgallons" => {
+                Self::new(UnitDimension::length(3), 0.003785411784)
+            }
+
+            // Mass: SI base is kilograms. "ton" is a US short ton.
+            "kg" | "kilogram" | "kilograms" => {
+                Self::new(UnitDimension::mass(1), 1.0)
+            }
+            "g" | "gram" | "grams" => {
+                Self::new(UnitDimension::mass(1), 0.001)
+            }
+            "mg" | "milligram" | "milligrams" => {
+                Self::new(UnitDimension::mass(1), 0.000001)
+            }
+            "lb" | "lbs" | "pound" | "pounds" => {
+                Self::new(UnitDimension::mass(1), 0.45359237)
+            }
+            "oz" | "ounce" | "ounces" => {
+                Self::new(UnitDimension::mass(1), 0.028349523125)
+            }
+            "t" | "tonne" | "tonnes" | "metricton" | "metrictonne"
+            | "metrictonnes" => Self::new(UnitDimension::mass(1), 1000.0),
+            "ton" | "tons" | "shortton" | "shorttons" | "uston" | "ustons" => {
+                Self::new(UnitDimension::mass(1), 907.18474)
+            }
+
+            // Common derived estimating units.
+            "kg/m2" | "kg/sqm" => Self::new(
+                UnitDimension {
+                    length_power: -2,
+                    mass_power: 1,
+                    count_power: 0,
+                },
+                1.0,
+            ),
+            "lb/ft2" | "lb/sqft" => Self::new(
+                UnitDimension {
+                    length_power: -2,
+                    mass_power: 1,
+                    count_power: 0,
+                },
+                0.45359237 / 0.09290304,
+            ),
+            "kg/m3" | "kg/cum" => Self::new(
+                UnitDimension {
+                    length_power: -3,
+                    mass_power: 1,
+                    count_power: 0,
+                },
+                1.0,
+            ),
+            "g/cm3" => Self::new(
+                UnitDimension {
+                    length_power: -3,
+                    mass_power: 1,
+                    count_power: 0,
+                },
+                1000.0,
+            ),
+            "lb/ft3" | "lb/cuft" => Self::new(
+                UnitDimension {
+                    length_power: -3,
+                    mass_power: 1,
+                    count_power: 0,
+                },
+                0.45359237 / 0.028316846592,
+            ),
+            "lb/yd3" | "lb/cuyd" => Self::new(
+                UnitDimension {
+                    length_power: -3,
+                    mass_power: 1,
+                    count_power: 0,
+                },
+                0.45359237 / 0.764554857984,
+            ),
+            "ton/yd3" | "ton/cuyd" | "ton/cy" => Self::new(
+                UnitDimension {
+                    length_power: -3,
+                    mass_power: 1,
+                    count_power: 0,
+                },
+                907.18474 / 0.764554857984,
+            ),
+            "kg/ea" | "kg/each" => Self::new(
+                UnitDimension {
+                    length_power: 0,
+                    mass_power: 1,
+                    count_power: -1,
+                },
+                1.0,
+            ),
+            "lb/ea" | "lb/each" => Self::new(
+                UnitDimension {
+                    length_power: 0,
+                    mass_power: 1,
+                    count_power: -1,
+                },
+                0.45359237,
+            ),
+            "ton/ea" | "ton/each" => Self::new(
+                UnitDimension {
+                    length_power: 0,
+                    mass_power: 1,
+                    count_power: -1,
+                },
+                907.18474,
+            ),
+
+            // Count and dimensionless values.
+            "ea" | "each" | "count" | "counts" | "unit" | "units" | "pc"
+            | "pcs" | "piece" | "pieces" | "item" | "items" => {
+                Self::new(UnitDimension::count(), 1.0)
+            }
+            "1" | "unitless" | "dimensionless" => {
+                Self::new(UnitDimension::DIMENSIONLESS, 1.0)
+            }
+            _ => return None,
+        };
+        Some(unit)
+    }
+
+    pub fn to_si(self, value: f64) -> Result<f64, AssemblyError> {
+        let converted = value * self.to_si_factor;
+        if !value.is_finite() || !converted.is_finite() {
+            return Err(AssemblyError::NonFiniteResult);
+        }
+        Ok(converted)
+    }
+
+    pub fn from_si(self, value: f64) -> Result<f64, AssemblyError> {
+        let converted = value / self.to_si_factor;
+        if !value.is_finite() || !converted.is_finite() {
+            return Err(AssemblyError::NonFiniteResult);
+        }
+        Ok(converted)
     }
 }
 
@@ -279,6 +490,11 @@ pub struct TakeoffAssembly {
     /// project files, where it defaults to false to preserve their behavior.
     #[serde(default)]
     pub validate_dimensions: bool,
+    /// When enabled, recognized parameter labels are converted to SI before
+    /// formula evaluation and recognized component labels are used for output.
+    /// Missing in older projects to preserve their previous SI-as-entered behavior.
+    #[serde(default)]
+    pub convert_units: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -335,6 +551,7 @@ impl TakeoffAssembly {
             parameters,
             components,
             validate_dimensions: true,
+            convert_units: true,
         }
     }
 
@@ -468,7 +685,7 @@ impl TakeoffAssembly {
             .map(|parameter| {
                 (
                     parameter.key.clone(),
-                    UnitDimension::from_label(&parameter.unit),
+                    UnitDefinition::from_label(&parameter.unit).map(|unit| unit.dimension),
                 )
             })
             .collect::<BTreeMap<_, _>>();
@@ -492,7 +709,7 @@ impl TakeoffAssembly {
                     .formula
                     .infer_dimension(quantity_dimension, &parameter_dimensions)?;
                 if let (Some(expected), Some(actual)) =
-                    (UnitDimension::from_label(&component.unit), actual)
+                    (UnitDefinition::from_label(&component.unit).map(|unit| unit.dimension), actual)
                 {
                     if expected != actual {
                         return Err(AssemblyError::ComponentDimensionMismatch {
@@ -546,19 +763,82 @@ impl TakeoffAssembly {
         if !measured_quantity.is_finite() || measured_quantity < 0.0 {
             return Err(AssemblyError::NonFiniteResult);
         }
-        let parameters = self.resolve_parameters(overrides)?;
+
+        // Parameter bounds are expressed in the units shown in the editor and
+        // therefore checked before conversion. Formula evaluation remains SI.
+        let declared_parameters = self.resolve_parameters(overrides)?;
+        let mut formula_parameters = BTreeMap::new();
+        for parameter in &self.parameters {
+            let declared_value = declared_parameters[&parameter.key];
+            let formula_value = if self.convert_units {
+                match UnitDefinition::from_label(&parameter.unit) {
+                    Some(unit) => unit.to_si(declared_value)?,
+                    None => declared_value,
+                }
+            } else {
+                declared_value
+            };
+            formula_parameters.insert(parameter.key.clone(), formula_value);
+        }
+
+        let parameter_dimensions = self
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.key.clone(),
+                    UnitDefinition::from_label(&parameter.unit).map(|unit| unit.dimension),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let quantity_dimension = UnitDimension::for_takeoff_kind(self.geometry_kind);
+
         self.components
             .iter()
             .map(|component| {
-                let quantity = component.formula.evaluate(measured_quantity, &parameters)?;
-                if quantity < 0.0 {
+                let si_quantity =
+                    component.formula.evaluate(measured_quantity, &formula_parameters)?;
+                if si_quantity < 0.0 {
                     return Err(AssemblyError::NegativeQuantity(component.name.clone()));
                 }
+
+                // A recognized output unit is a presentation unit. If a custom
+                // input label makes the expression untyped, leave the result in
+                // its existing numeric basis rather than guessing a conversion.
+                let quantity = if self.convert_units {
+                    match (
+                        UnitDefinition::from_label(&component.unit),
+                        component
+                            .formula
+                            .infer_dimension(quantity_dimension, &parameter_dimensions)?,
+                    ) {
+                        (Some(unit), Some(actual)) if unit.dimension == actual => {
+                            unit.from_si(si_quantity)?
+                        }
+                        (Some(_), Some(actual)) => {
+                            return Err(AssemblyError::ComponentDimensionMismatch {
+                                component: component.name.clone(),
+                                unit: component.unit.clone(),
+                                actual: actual.describe(),
+                            });
+                        }
+                        _ => si_quantity,
+                    }
+                } else {
+                    si_quantity
+                };
+
+                let waste_adjusted_quantity =
+                    quantity * (1.0 + component.waste_percent / 100.0);
+                if !waste_adjusted_quantity.is_finite() {
+                    return Err(AssemblyError::NonFiniteResult);
+                }
+
                 Ok(AssemblyQuantity {
                     component_name: component.name.clone(),
                     unit: component.unit.clone(),
                     quantity,
-                    waste_adjusted_quantity: quantity * (1.0 + component.waste_percent / 100.0),
+                    waste_adjusted_quantity,
                 })
             })
             .collect()
@@ -744,22 +1024,22 @@ mod tests {
     #[test]
     fn known_construction_unit_aliases_are_classified() {
         assert_eq!(
-            UnitDimension::from_label("LF"),
-            Some(UnitDimension::length(1))
+            UnitDefinition::from_label("LF").unwrap().dimension,
+            UnitDimension::length(1)
         );
         assert_eq!(
-            UnitDimension::from_label("SF"),
-            Some(UnitDimension::length(2))
+            UnitDefinition::from_label("SF").unwrap().dimension,
+            UnitDimension::length(2)
         );
         assert_eq!(
-            UnitDimension::from_label("CY"),
-            Some(UnitDimension::length(3))
+            UnitDefinition::from_label("CY").unwrap().dimension,
+            UnitDimension::length(3)
         );
         assert_eq!(
-            UnitDimension::from_label("ea"),
-            Some(UnitDimension::count())
+            UnitDefinition::from_label("ea").unwrap().dimension,
+            UnitDimension::count()
         );
-        assert_eq!(UnitDimension::from_label("custom load"), None);
+        assert_eq!(UnitDefinition::from_label("custom load"), None);
     }
 
     #[test]
@@ -794,8 +1074,10 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("validate_dimensions");
+        legacy_json.as_object_mut().unwrap().remove("convert_units");
         let mut legacy: TakeoffAssembly = serde_json::from_value(legacy_json).unwrap();
         assert!(!legacy.validate_dimensions);
+        assert!(!legacy.convert_units);
         assert_eq!(legacy.validate(), Ok(()));
 
         legacy.validate_dimensions = true;
@@ -803,6 +1085,121 @@ mod tests {
             legacy.validate(),
             Err(AssemblyError::IncompatibleFormulaDimensions { .. })
         ));
+    }
+
+    #[test]
+    fn unit_definitions_convert_common_construction_units_to_and_from_si() {
+        let inches = UnitDefinition::from_label("in").unwrap();
+        assert!((inches.to_si(6.0).unwrap() - 0.1524).abs() < 1e-12);
+
+        let square_feet = UnitDefinition::from_label("SF").unwrap();
+        assert!((square_feet.to_si(1.0).unwrap() - 0.09290304).abs() < 1e-12);
+        assert!((square_feet.from_si(1.0).unwrap() - 10.7639104167097).abs() < 1e-10);
+
+        let cubic_yards = UnitDefinition::from_label("CY").unwrap();
+        assert!((cubic_yards.to_si(1.0).unwrap() - 0.764554857984).abs() < 1e-12);
+
+        let pounds = UnitDefinition::from_label("lb").unwrap();
+        assert!((pounds.to_si(100.0).unwrap() - 45.359237).abs() < 1e-9);
+
+        let short_tons = UnitDefinition::from_label("ton").unwrap();
+        assert!((short_tons.to_si(1.0).unwrap() - 907.18474).abs() < 1e-9);
+    }
+
+    #[test]
+    fn assembly_converts_parameter_units_and_component_output_units() {
+        let assembly = TakeoffAssembly::new(
+            "Six-inch slab",
+            TakeoffKind::Area,
+            vec![AssemblyParameter {
+                key: "thickness".to_owned(),
+                label: "Thickness".to_owned(),
+                unit: "in".to_owned(),
+                default_value: 6.0,
+                minimum: Some(1.0),
+                maximum: Some(12.0),
+            }],
+            vec![AssemblyComponent {
+                name: "Concrete".to_owned(),
+                unit: "ft³".to_owned(),
+                formula: AssemblyFormula::Multiply {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Parameter {
+                        key: "thickness".to_owned(),
+                    }),
+                },
+                waste_percent: 5.0,
+            }],
+        );
+
+        let result = assembly.evaluate(100.0, &BTreeMap::new()).unwrap();
+        let expected_cubic_feet = (100.0 * 0.1524) / 0.028316846592;
+        assert!((result[0].quantity - expected_cubic_feet).abs() < 1e-9);
+        assert!((result[0].waste_adjusted_quantity - expected_cubic_feet * 1.05).abs() < 1e-8);
+    }
+
+    #[test]
+    fn mass_per_count_parameter_converts_into_short_ton_output() {
+        let assembly = TakeoffAssembly::new(
+            "Weighted count",
+            TakeoffKind::Count,
+            vec![AssemblyParameter {
+                key: "unit_weight".to_owned(),
+                label: "Unit weight".to_owned(),
+                unit: "lb/ea".to_owned(),
+                default_value: 120.0,
+                minimum: Some(0.0),
+                maximum: Some(500.0),
+            }],
+            vec![AssemblyComponent {
+                name: "Total weight".to_owned(),
+                unit: "ton".to_owned(),
+                formula: AssemblyFormula::Multiply {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Parameter {
+                        key: "unit_weight".to_owned(),
+                    }),
+                },
+                waste_percent: 0.0,
+            }],
+        );
+
+        let result = assembly.evaluate(10.0, &BTreeMap::new()).unwrap();
+        assert!((result[0].quantity - 0.6).abs() < 1e-12);
+    }
+
+    #[test]
+    fn legacy_unit_labels_remain_unconverted_until_enabled() {
+        let mut assembly = TakeoffAssembly::new(
+            "Legacy six-inch slab",
+            TakeoffKind::Area,
+            vec![AssemblyParameter {
+                key: "thickness".to_owned(),
+                label: "Thickness".to_owned(),
+                unit: "in".to_owned(),
+                default_value: 6.0,
+                minimum: None,
+                maximum: None,
+            }],
+            vec![AssemblyComponent {
+                name: "Concrete".to_owned(),
+                unit: "ft³".to_owned(),
+                formula: AssemblyFormula::Multiply {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Parameter {
+                        key: "thickness".to_owned(),
+                    }),
+                },
+                waste_percent: 0.0,
+            }],
+        );
+        assembly.convert_units = false;
+        let legacy_result = assembly.evaluate(100.0, &BTreeMap::new()).unwrap();
+        assert!((legacy_result[0].quantity - 600.0).abs() < 1e-12);
+
+        assembly.convert_units = true;
+        let converted_result = assembly.evaluate(100.0, &BTreeMap::new()).unwrap();
+        assert!((converted_result[0].quantity - (15.24 / 0.028316846592)).abs() < 1e-9);
     }
 
     #[test]

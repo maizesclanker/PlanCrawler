@@ -60,25 +60,25 @@ impl UnitDimension {
             .collect::<String>();
 
         match normalized.as_str() {
-            "m" | "meter" | "meters" | "metre" | "metres" | "cm" | "mm" | "km"
-            | "centimeter" | "centimeters" | "centimetre" | "centimetres"
-            | "millimeter" | "millimeters" | "millimetre" | "millimetres"
-            | "kilometer" | "kilometers" | "kilometre" | "kilometres" | "ft" | "foot"
-            | "feet" | "'" | "in" | "inch" | "inches" | "\"" | "yd" | "yard" | "yards"
-            | "lf" | "linearft" | "linearfoot" | "linearfeet" | "linealft" | "linealfoot" => {
-                Some(Self::length(1))
+            "m" | "meter" | "meters" | "metre" | "metres" | "cm" | "mm" | "km" | "centimeter"
+            | "centimeters" | "centimetre" | "centimetres" | "millimeter" | "millimeters"
+            | "millimetre" | "millimetres" | "kilometer" | "kilometers" | "kilometre"
+            | "kilometres" | "ft" | "foot" | "feet" | "'" | "in" | "inch" | "inches" | "\""
+            | "yd" | "yard" | "yards" | "lf" | "linearft" | "linearfoot" | "linearfeet"
+            | "linealft" | "linealfoot" => Some(Self::length(1)),
+            "m2" | "sqm" | "squaremeter" | "squaremeters" | "squaremetre" | "squaremetres"
+            | "cm2" | "mm2" | "ft2" | "sqft" | "sf" | "squarefoot" | "squarefeet" | "yd2"
+            | "sqyd" | "sy" | "squareyard" | "squareyards" | "in2" | "sqin" | "squareinch"
+            | "squareinches" | "acre" | "acres" | "ha" | "hectare" | "hectares" => {
+                Some(Self::length(2))
             }
-            "m2" | "sqm" | "squaremeter" | "squaremeters" | "squaremetre"
-            | "squaremetres" | "cm2" | "mm2" | "ft2" | "sqft" | "sf" | "squarefoot"
-            | "squarefeet" | "yd2" | "sqyd" | "sy" | "squareyard" | "squareyards"
-            | "in2" | "sqin" | "squareinch" | "squareinches" | "acre" | "acres"
-            | "ha" | "hectare" | "hectares" => Some(Self::length(2)),
-            "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre" | "cubicmetres"
-            | "cm3" | "mm3" | "ft3" | "cuft" | "cf" | "cubicfoot" | "cubicfeet"
-            | "yd3" | "cuyd" | "cy" | "cubicyard" | "cubicyards" | "in3" | "cuin"
-            | "cubicinch" | "cubicinches" => Some(Self::length(3)),
-            "ea" | "each" | "count" | "counts" | "unit" | "units" | "pc" | "pcs"
-            | "piece" | "pieces" | "item" | "items" => Some(Self::count()),
+            "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre" | "cubicmetres" | "cm3"
+            | "mm3" | "ft3" | "cuft" | "cf" | "cubicfoot" | "cubicfeet" | "yd3" | "cuyd" | "cy"
+            | "cubicyard" | "cubicyards" | "in3" | "cuin" | "cubicinch" | "cubicinches" => {
+                Some(Self::length(3))
+            }
+            "ea" | "each" | "count" | "counts" | "unit" | "units" | "pc" | "pcs" | "piece"
+            | "pieces" | "item" | "items" => Some(Self::count()),
             "1" | "unitless" | "dimensionless" => Some(Self::DIMENSIONLESS),
             _ => None,
         }
@@ -104,16 +104,10 @@ impl UnitDimension {
             }
         };
         Ok(Self {
-            length_power: combine(self.length_power, other.length_power).ok_or_else(|| {
-                AssemblyError::InvalidDefinition(
-                    "formula dimensional exponent overflow".to_owned(),
-                )
-            })?,
-            count_power: combine(self.count_power, other.count_power).ok_or_else(|| {
-                AssemblyError::InvalidDefinition(
-                    "formula dimensional exponent overflow".to_owned(),
-                )
-            })?,
+            length_power: combine(self.length_power, other.length_power)
+                .ok_or_else(|| AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned()))?,
+            count_power: combine(self.count_power, other.count_power)
+                .ok_or_else(|| AssemblyError::InvalidDefinition("formula dimensional exponent overflow".to_owned()))?,
         })
     }
 }
@@ -208,10 +202,9 @@ impl AssemblyFormula {
                 let right_dimension =
                     right.infer_dimension(quantity_dimension, parameter_dimensions)?;
                 match (left_dimension, right_dimension) {
-                    (Some(left), Some(right)) => Ok(Some(left.multiply(
-                        right,
-                        matches!(self, Self::Divide { .. }),
-                    )?)),
+                    (Some(left), Some(right)) => Ok(Some(
+                        left.multiply(right, matches!(self, Self::Divide { .. }))?,
+                    )),
                     _ => Ok(None),
                 }
             }
@@ -316,7 +309,9 @@ pub enum AssemblyError {
         left: String,
         right: String,
     },
-    #[error("assembly component '{component}' declares unit '{unit}', but its formula produces {actual}")]
+    #[error(
+        "assembly component '{component}' declares unit '{unit}', but its formula produces {actual}"
+    )]
     ComponentDimensionMismatch {
         component: String,
         unit: String,
@@ -746,10 +741,22 @@ mod tests {
 
     #[test]
     fn known_construction_unit_aliases_are_classified() {
-        assert_eq!(UnitDimension::from_label("LF"), Some(UnitDimension::length(1)));
-        assert_eq!(UnitDimension::from_label("SF"), Some(UnitDimension::length(2)));
-        assert_eq!(UnitDimension::from_label("CY"), Some(UnitDimension::length(3)));
-        assert_eq!(UnitDimension::from_label("ea"), Some(UnitDimension::count()));
+        assert_eq!(
+            UnitDimension::from_label("LF"),
+            Some(UnitDimension::length(1))
+        );
+        assert_eq!(
+            UnitDimension::from_label("SF"),
+            Some(UnitDimension::length(2))
+        );
+        assert_eq!(
+            UnitDimension::from_label("CY"),
+            Some(UnitDimension::length(3))
+        );
+        assert_eq!(
+            UnitDimension::from_label("ea"),
+            Some(UnitDimension::count())
+        );
         assert_eq!(UnitDimension::from_label("custom load"), None);
     }
 

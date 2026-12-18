@@ -6,6 +6,118 @@ use uuid::Uuid;
 
 use crate::model::TakeoffKind;
 
+/// Coarse SI dimensions used to validate the unit labels in assembly formulas.
+/// Numeric values remain SI-based; this type checks compatibility and performs
+/// no unit conversion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct UnitDimension {
+    length_power: i8,
+    count_power: i8,
+}
+
+impl UnitDimension {
+    const DIMENSIONLESS: Self = Self {
+        length_power: 0,
+        count_power: 0,
+    };
+
+    const fn length(power: i8) -> Self {
+        Self {
+            length_power: power,
+            count_power: 0,
+        }
+    }
+
+    const fn count() -> Self {
+        Self {
+            length_power: 0,
+            count_power: 1,
+        }
+    }
+
+    const fn for_takeoff_kind(kind: TakeoffKind) -> Self {
+        match kind {
+            TakeoffKind::Linear => Self::length(1),
+            TakeoffKind::Area => Self::length(2),
+            TakeoffKind::Count => Self::count(),
+            TakeoffKind::Volume => Self::length(3),
+        }
+    }
+
+    /// Recognize common metric, imperial, and construction-estimating labels.
+    /// Unknown/custom labels deliberately return None for legacy flexibility.
+    fn from_label(label: &str) -> Option<Self> {
+        let normalized = label
+            .trim()
+            .to_ascii_lowercase()
+            .replace('²', "2")
+            .replace('³', "3")
+            .replace('^', "")
+            .chars()
+            .filter(|character| {
+                !character.is_whitespace() && !matches!(character, '_' | '-' | '.' | '·')
+            })
+            .collect::<String>();
+
+        match normalized.as_str() {
+            "m" | "meter" | "meters" | "metre" | "metres" | "cm" | "mm" | "km"
+            | "centimeter" | "centimeters" | "centimetre" | "centimetres"
+            | "millimeter" | "millimeters" | "millimetre" | "millimetres"
+            | "kilometer" | "kilometers" | "kilometre" | "kilometres" | "ft" | "foot"
+            | "feet" | "'" | "in" | "inch" | "inches" | "\"" | "yd" | "yard" | "yards"
+            | "lf" | "linearft" | "linearfoot" | "linearfeet" | "linealft" | "linealfoot" => {
+                Some(Self::length(1))
+            }
+            "m2" | "sqm" | "squaremeter" | "squaremeters" | "squaremetre"
+            | "squaremetres" | "cm2" | "mm2" | "ft2" | "sqft" | "sf" | "squarefoot"
+            | "squarefeet" | "yd2" | "sqyd" | "sy" | "squareyard" | "squareyards"
+            | "in2" | "sqin" | "squareinch" | "squareinches" | "acre" | "acres"
+            | "ha" | "hectare" | "hectares" => Some(Self::length(2)),
+            "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre" | "cubicmetres"
+            | "cm3" | "mm3" | "ft3" | "cuft" | "cf" | "cubicfoot" | "cubicfeet"
+            | "yd3" | "cuyd" | "cy" | "cubicyard" | "cubicyards" | "in3" | "cuin"
+            | "cubicinch" | "cubicinches" => Some(Self::length(3)),
+            "ea" | "each" | "count" | "counts" | "unit" | "units" | "pc" | "pcs"
+            | "piece" | "pieces" | "item" | "items" => Some(Self::count()),
+            "1" | "unitless" | "dimensionless" => Some(Self::DIMENSIONLESS),
+            _ => None,
+        }
+    }
+
+    fn describe(self) -> String {
+        match (self.length_power, self.count_power) {
+            (0, 0) => "dimensionless".to_owned(),
+            (1, 0) => "length".to_owned(),
+            (2, 0) => "area".to_owned(),
+            (3, 0) => "volume".to_owned(),
+            (0, 1) => "count".to_owned(),
+            (length, count) => format!("length^{length} × count^{count}"),
+        }
+    }
+
+    fn multiply(self, other: Self, divide: bool) -> Result<Self, AssemblyError> {
+        let combine = |left: i8, right: i8| {
+            if divide {
+                left.checked_sub(right)
+            } else {
+                left.checked_add(right)
+            }
+        };
+        Ok(Self {
+            length_power: combine(self.length_power, other.length_power).ok_or_else(|| {
+                AssemblyError::InvalidDefinition(
+                    "formula dimensional exponent overflow".to_owned(),
+                )
+            })?,
+            count_power: combine(self.count_power, other.count_power).ok_or_else(|| {
+                AssemblyError::InvalidDefinition(
+                    "formula dimensional exponent overflow".to_owned(),
+                )
+            })?,
+        })
+    }
+}
+
 /// A serializable, safe-to-evaluate formula tree. Quantity is the measured takeoff
 /// quantity in the source kind's SI unit (m, m², or ea); parameters carry explicit
 /// unit labels in their definitions.
@@ -51,6 +163,57 @@ impl AssemblyFormula {
             | Self::Divide { left, right } => {
                 left.validate(parameter_keys)?;
                 right.validate(parameter_keys)
+            }
+        }
+    }
+
+    fn infer_dimension(
+        &self,
+        quantity_dimension: UnitDimension,
+        parameter_dimensions: &BTreeMap<String, Option<UnitDimension>>,
+    ) -> Result<Option<UnitDimension>, AssemblyError> {
+        match self {
+            Self::Quantity => Ok(Some(quantity_dimension)),
+            Self::Constant { .. } => Ok(Some(UnitDimension::DIMENSIONLESS)),
+            Self::Parameter { key } => parameter_dimensions
+                .get(key)
+                .copied()
+                .ok_or_else(|| AssemblyError::UnknownParameter(key.clone())),
+            Self::Add { left, right } | Self::Subtract { left, right } => {
+                let left_dimension =
+                    left.infer_dimension(quantity_dimension, parameter_dimensions)?;
+                let right_dimension =
+                    right.infer_dimension(quantity_dimension, parameter_dimensions)?;
+                if let (Some(left), Some(right)) = (left_dimension, right_dimension) {
+                    if left != right {
+                        return Err(AssemblyError::IncompatibleFormulaDimensions {
+                            operation: if matches!(self, Self::Add { .. }) {
+                                "addition"
+                            } else {
+                                "subtraction"
+                            },
+                            left: left.describe(),
+                            right: right.describe(),
+                        });
+                    }
+                    Ok(Some(left))
+                } else {
+                    // An unknown/custom label makes this expression untyped.
+                    Ok(None)
+                }
+            }
+            Self::Multiply { left, right } | Self::Divide { left, right } => {
+                let left_dimension =
+                    left.infer_dimension(quantity_dimension, parameter_dimensions)?;
+                let right_dimension =
+                    right.infer_dimension(quantity_dimension, parameter_dimensions)?;
+                match (left_dimension, right_dimension) {
+                    (Some(left), Some(right)) => Ok(Some(left.multiply(
+                        right,
+                        matches!(self, Self::Divide { .. }),
+                    )?)),
+                    _ => Ok(None),
+                }
             }
         }
     }
@@ -117,6 +280,10 @@ pub struct TakeoffAssembly {
     pub geometry_kind: TakeoffKind,
     pub parameters: Vec<AssemblyParameter>,
     pub components: Vec<AssemblyComponent>,
+    /// Enables dimensional checks for recognized unit labels. Missing in older
+    /// project files, where it defaults to false to preserve their behavior.
+    #[serde(default)]
+    pub validate_dimensions: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -143,6 +310,18 @@ pub enum AssemblyError {
     NonFiniteResult,
     #[error("assembly component '{0}' produced a negative quantity")]
     NegativeQuantity(String),
+    #[error("assembly formula {operation} combines incompatible dimensions: {left} and {right}")]
+    IncompatibleFormulaDimensions {
+        operation: &'static str,
+        left: String,
+        right: String,
+    },
+    #[error("assembly component '{component}' declares unit '{unit}', but its formula produces {actual}")]
+    ComponentDimensionMismatch {
+        component: String,
+        unit: String,
+        actual: String,
+    },
 }
 
 impl TakeoffAssembly {
@@ -158,6 +337,7 @@ impl TakeoffAssembly {
             geometry_kind,
             parameters,
             components,
+            validate_dimensions: true,
         }
     }
 
@@ -285,6 +465,18 @@ impl TakeoffAssembly {
                 "at least one output component is required".to_owned(),
             ));
         }
+        let parameter_dimensions = self
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.key.clone(),
+                    UnitDimension::from_label(&parameter.unit),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let quantity_dimension = UnitDimension::for_takeoff_kind(self.geometry_kind);
+
         let mut component_names = BTreeSet::new();
         for component in &self.components {
             if component.name.trim().is_empty()
@@ -298,6 +490,22 @@ impl TakeoffAssembly {
                 ));
             }
             component.formula.validate(&parameter_keys)?;
+            if self.validate_dimensions {
+                let actual = component
+                    .formula
+                    .infer_dimension(quantity_dimension, &parameter_dimensions)?;
+                if let (Some(expected), Some(actual)) =
+                    (UnitDimension::from_label(&component.unit), actual)
+                {
+                    if expected != actual {
+                        return Err(AssemblyError::ComponentDimensionMismatch {
+                            component: component.name.clone(),
+                            unit: component.unit.clone(),
+                            actual: actual.describe(),
+                        });
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -464,6 +672,127 @@ mod tests {
         assert!(matches!(
             assembly.validate(),
             Err(AssemblyError::UnknownParameter(_))
+        ));
+    }
+
+    #[test]
+    fn built_in_templates_use_compatible_dimensions() {
+        for assembly in TakeoffAssembly::built_in_templates() {
+            assert!(assembly.validate_dimensions);
+            assembly.validate().unwrap_or_else(|error| {
+                panic!("{} should be dimensionally valid: {error}", assembly.name)
+            });
+        }
+    }
+
+    #[test]
+    fn formula_addition_rejects_incompatible_known_units() {
+        let assembly = TakeoffAssembly::new(
+            "Invalid area formula",
+            TakeoffKind::Area,
+            vec![AssemblyParameter {
+                key: "thickness".to_owned(),
+                label: "Thickness".to_owned(),
+                unit: "m".to_owned(),
+                default_value: 0.15,
+                minimum: Some(0.0),
+                maximum: None,
+            }],
+            vec![AssemblyComponent {
+                name: "Area output".to_owned(),
+                unit: "m²".to_owned(),
+                formula: AssemblyFormula::Add {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Parameter {
+                        key: "thickness".to_owned(),
+                    }),
+                },
+                waste_percent: 0.0,
+            }],
+        );
+
+        assert!(matches!(
+            assembly.validate(),
+            Err(AssemblyError::IncompatibleFormulaDimensions {
+                operation: "addition",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn formula_output_unit_must_match_the_inferred_dimension() {
+        let assembly = TakeoffAssembly::new(
+            "Incorrect output unit",
+            TakeoffKind::Area,
+            Vec::new(),
+            vec![AssemblyComponent {
+                name: "Concrete".to_owned(),
+                unit: "m³".to_owned(),
+                formula: AssemblyFormula::Quantity,
+                waste_percent: 0.0,
+            }],
+        );
+
+        assert!(matches!(
+            assembly.validate(),
+            Err(AssemblyError::ComponentDimensionMismatch {
+                component,
+                actual,
+                ..
+            }) if component == "Concrete" && actual == "area"
+        ));
+    }
+
+    #[test]
+    fn known_construction_unit_aliases_are_classified() {
+        assert_eq!(UnitDimension::from_label("LF"), Some(UnitDimension::length(1)));
+        assert_eq!(UnitDimension::from_label("SF"), Some(UnitDimension::length(2)));
+        assert_eq!(UnitDimension::from_label("CY"), Some(UnitDimension::length(3)));
+        assert_eq!(UnitDimension::from_label("ea"), Some(UnitDimension::count()));
+        assert_eq!(UnitDimension::from_label("custom load"), None);
+    }
+
+    #[test]
+    fn legacy_assemblies_without_dimension_flag_remain_compatible() {
+        let assembly = TakeoffAssembly::new(
+            "Legacy formula",
+            TakeoffKind::Area,
+            vec![AssemblyParameter {
+                key: "thickness".to_owned(),
+                label: "Thickness".to_owned(),
+                unit: "m".to_owned(),
+                default_value: 0.15,
+                minimum: None,
+                maximum: None,
+            }],
+            vec![AssemblyComponent {
+                name: "Output".to_owned(),
+                unit: "m²".to_owned(),
+                formula: AssemblyFormula::Add {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Parameter {
+                        key: "thickness".to_owned(),
+                    }),
+                },
+                waste_percent: 0.0,
+            }],
+        );
+        assert!(assembly.validate().is_err());
+
+        let mut legacy_json = serde_json::to_value(assembly).unwrap();
+        legacy_json
+            .as_object_mut()
+            .unwrap()
+            .remove("validate_dimensions");
+        let mut legacy: TakeoffAssembly = serde_json::from_value(legacy_json).unwrap();
+        assert!(!legacy.validate_dimensions);
+        assert_eq!(legacy.validate(), Ok(()));
+
+        legacy.validate_dimensions = true;
+        assert!(matches!(
+            legacy.validate(),
+            Err(AssemblyError::IncompatibleFormulaDimensions { .. })
         ));
     }
 

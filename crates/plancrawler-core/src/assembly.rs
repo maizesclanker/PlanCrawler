@@ -652,7 +652,7 @@ mod tests {
             Vec::new(),
             vec![AssemblyComponent {
                 name: "Output".to_owned(),
-                unit: "m³".to_owned(),
+                unit: "m²".to_owned(),
                 formula: AssemblyFormula::Divide {
                     left: Box::new(AssemblyFormula::Quantity),
                     right: Box::new(AssemblyFormula::Constant { value: 0.0 }),

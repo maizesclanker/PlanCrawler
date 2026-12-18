@@ -36,7 +36,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 
 ## Current limitations
 
-This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: broader dimensional coverage (including mass-based units), explicit unit conversion, dimensional checking for custom unit labels, a shared assembly template library across projects, a broader construction formula/input library, bid-ready Excel workbook export and richer detailed CSV options, numeric/dimension-aware precision input, multiple calibration zones and scale carryover, drawing layers and advanced annotation tools, OCR and symbol libraries, automatic legend recognition, revision comparison, and a built-in local vision-model runtime. Initial vector path snapping and orthogonal/45-degree constraints are implemented; embedded image bounds/content are not currently indexed.
+This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: broader unit coverage, custom unit definitions and conversions, shared assembly template libraries across projects, a broader construction formula/input library, bid-ready Excel workbook export and richer detailed CSV options, numeric/dimension-aware precision input, multiple calibration zones and scale carryover, drawing layers and advanced annotation tools, OCR and symbol libraries, automatic legend recognition, revision comparison, and a built-in local vision-model runtime. Initial vector path snapping and orthogonal/45-degree constraints are implemented; embedded image bounds/content are not currently indexed.
 
 ## Quick start
 

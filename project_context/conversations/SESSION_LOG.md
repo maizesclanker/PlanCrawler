@@ -414,3 +414,13 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Rust CI on the previous formatted editor revision `630bce961d34e686a5b7e5e74b17768179235121` passed rustfmt and the workspace test suite; Clippy then identified deprecated egui Id constructors, a collapsible conditional, and a needless indexed range loop. These were corrected in `8c780cca33da581b5bc0ecb6dc930f383efda5d9`.
 - Latest commit workflows are running: Rust `50195264071`, Debian `50195264045`, Windows `50195263986`. The newest source revision is not yet marked fully verified.
 - The formula preview uses default parameter values. Formula unit strings remain labels rather than conversion metadata; comprehensive dimensional validation and unit conversion are still planned.
+
+
+## 2026-12-18 — Reduce GitHub Actions usage
+
+- User asked to reduce the high Actions usage caused by the three workflows running on every push to `main`, including documentation-only commits.
+- Updated Rust CI so pushes to `main` run formatting, workspace tests, and Clippy only when source/build/packaging/workflow paths change. Pull-request checks remain enabled without path filtering to avoid leaving required checks pending on documentation-only PRs. Added manual dispatch for Rust CI.
+- Changed Windows x64 and Debian 13 package workflows from every-`main`-push triggers to manual dispatch plus pushed version tags matching `v*`.
+- Added per-workflow/per-ref concurrency cancellation to all three workflows so superseded runs do not continue consuming runner time.
+- Updated durable engineering decisions and current-state handoff notes. The three workflows and documentation were committed together atomically to avoid creating extra push-triggered workflow runs.
+- Expected ongoing behavior: zero automatic runs for docs-only pushes; one Rust CI workflow for qualifying source/build pushes; platform packages only on demand or version tags. No application code changed.

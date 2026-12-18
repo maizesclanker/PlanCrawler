@@ -3,8 +3,25 @@ name: Rust CI
 on:
   push:
     branches: [main]
+    paths:
+      - 'apps/**'
+      - 'crates/**'
+      - '**/*.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - 'build.rs'
+      - 'packaging/**'
+      - '.github/workflows/**'
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

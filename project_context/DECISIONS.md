@@ -1,6 +1,6 @@
 # Durable product and engineering decisions
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-18_
 
 These are user-approved requirements or established architecture decisions. Change them only when the user asks or when a necessary technical constraint is explained and approved.
 
@@ -177,3 +177,8 @@ These are user-approved requirements or established architecture decisions. Chan
 - Definition changes are staged as a draft and affect schedules only after the user presses Apply changes. Invalid formula trees, duplicate names, invalid parameter ranges, or linked-item overrides that no longer fit the definition prevent applying the draft.
 - Deleting an assembly or changing its measurement kind clears affected takeoff-item links and per-item overrides rather than leaving invalid project references.
 - Formula editing exposes only the serializable safe AST operations (measured quantity, constants, parameters, add, subtract, multiply, divide). The editor previews evaluated component quantities from a user-selected sample quantity and default parameter values. Unit strings are descriptive labels at this stage; full dimensional analysis, conversions, and cross-project template sharing remain future work.
+
+
+## GitHub Actions usage policy — 2026-12-18
+
+30. Rust CI runs automatically on `main` only when application/source, Cargo/toolchain, packaging, or workflow inputs change. Pull requests targeting `main` still receive the full Rust CI check, and Rust CI can also be run manually. Windows and Debian package workflows run only when manually dispatched or when a `v*` version tag is pushed. Each workflow cancels superseded runs for the same ref.

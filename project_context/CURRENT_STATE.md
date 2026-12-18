@@ -338,3 +338,12 @@ This mitigation is committed for CI verification; Windows runtime import regress
 - Source commits: `4c2d37b` initial snap index, `0911353` full-width bottom strip, `29762be` current egui `Panel` API, `aa045dc` exact bottom-panel sizing and unused import cleanup, `d328f5c` closed-edge midpoints, and `bcab51c` realistic circle-fit regression tolerance.
 - Rust CI `49688841222` passed formatting, 82 workspace tests, and Clippy; Debian package `49688841045` passed; Windows package `49688841192` is still running.
 - Manual Windows test plan: exercise each mode individually and together; snap to paths, rectangles, arcs, and circles; compare cursor markers and committed points; switch zoom levels; test Shift constraints; check dense hatches and rapid page changes.
+
+
+## GitHub Actions and build policy — 2026-12-18
+
+- Rust CI (formatting, workspace tests, and Clippy) runs on pushes to `main` only when Rust source, Cargo/toolchain configuration, packaging inputs, or workflow files change. Pull requests targeting `main` continue to run the full check; Rust CI is also manually dispatchable.
+- Windows x64 and Debian 13 package workflows no longer run on every `main` commit. They are available by manual dispatch and run automatically for pushed tags matching `v*` (for example, `v0.1.0`).
+- All three workflows use per-workflow/per-ref concurrency with cancellation, so a newer run supersedes stale work on that same ref.
+- Documentation-only pushes to `main` therefore start no automatic workflow runs. A change to a workflow file itself is included in the Rust CI path filter.
+- These are workflow-policy changes only; no application source was changed. Manual platform packaging remains available for test builds.

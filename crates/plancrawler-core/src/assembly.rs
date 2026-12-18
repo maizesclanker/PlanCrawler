@@ -1107,6 +1107,48 @@ mod tests {
 
         let short_tons = UnitDefinition::from_label("ton").unwrap();
         assert!((short_tons.to_si(1.0).unwrap() - 907.18474).abs() < 1e-9);
+
+        let gallons = UnitDefinition::from_label("US gal").unwrap();
+        assert!((gallons.to_si(1.0).unwrap() - 0.003785411784).abs() < 1e-12);
+
+        let fluid_ounces = UnitDefinition::from_label("fl oz").unwrap();
+        assert!((fluid_ounces.to_si(1.0).unwrap() - 0.0000295735295625).abs() < 1e-15);
+
+        let density = UnitDefinition::from_label("lb/ft³").unwrap();
+        assert_eq!(density.dimension.length_power, -3);
+        assert_eq!(density.dimension.mass_power, 1);
+    }
+
+    #[test]
+    fn volume_times_density_converts_to_mass_output() {
+        let assembly = TakeoffAssembly::new(
+            "Concrete mass",
+            TakeoffKind::Volume,
+            vec![AssemblyParameter {
+                key: "density".to_owned(),
+                label: "Bulk density".to_owned(),
+                unit: "lb/ft³".to_owned(),
+                default_value: 150.0,
+                minimum: Some(1.0),
+                maximum: Some(300.0),
+            }],
+            vec![AssemblyComponent {
+                name: "Mass".to_owned(),
+                unit: "ton".to_owned(),
+                formula: AssemblyFormula::Multiply {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Parameter {
+                        key: "density".to_owned(),
+                    }),
+                },
+                waste_percent: 0.0,
+            }],
+        );
+
+        let result = assembly.evaluate(1.0, &BTreeMap::new()).unwrap();
+        let expected_short_tons =
+            (150.0 * 0.45359237 / 0.028316846592) / 907.18474;
+        assert!((result[0].quantity - expected_short_tons).abs() < 1e-10);
     }
 
     #[test]

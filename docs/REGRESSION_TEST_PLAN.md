@@ -50,6 +50,18 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Attempt to relink to a PDF with a different page count; verify the app rejects the change and leaves the original reference untouched.
 
 ### W start/finish command
+### Dimension tool, theme, and automatic takeoff items
+
+- [ ] Select Dimension; place two endpoints and a third offset point. Verify live preview, extension lines, arrowheads, and a readable length label.
+- [ ] Verify calibrated dimensions report correct Metric and Imperial values, including pages with independent X/Y scale factors.
+- [ ] On an uncalibrated page, verify the dimension reports page pixels and clearly indicates it is uncalibrated.
+- [ ] Verify dimensions persist through save/reopen, page-markup copy/paste, undo/redo, and whole-object dragging.
+- [ ] Select a dimension; drag each endpoint handle and the middle offset handle. Verify the label updates and the offset handle repositions the dimension line.
+- [ ] Switch between Dark and Light in Preferences. Verify panels, menus, bottom OSNAP bar, button states, and dimension labels remain legible and use the selected theme.
+- [ ] With no selected takeoff item, activate Linear path, Area, Perimeter, and Count. Verify a compatible item is created and selected before geometry is committed.
+- [ ] Select an incompatible takeoff item, activate another takeoff tool, and verify a new compatible item with a unique name is created. Verify compatible items are reused, including Volume for Area.
+- [ ] Verify Pen, Rev cloud, and Dimension remain annotation-only and do not create takeoff items.
+
 
 - [ ] Select a Linear takeoff item and press W with no pending action; verify Linear path mode starts and is ready to accept clicks.
 - [ ] Draw a multi-segment linear path, press W, and verify it is committed once; press W again and verify a new empty path starts in the same item.

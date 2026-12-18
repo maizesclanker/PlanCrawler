@@ -424,3 +424,13 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Added per-workflow/per-ref concurrency cancellation to all three workflows so superseded runs do not continue consuming runner time.
 - Updated durable engineering decisions and current-state handoff notes. The three workflows and documentation were committed together atomically to avoid creating extra push-triggered workflow runs.
 - Expected ongoing behavior: zero automatic runs for docs-only pushes; one Rust CI workflow for qualifying source/build pushes; platform packages only on demand or version tags. No application code changed.
+
+
+## 2026-12-18 — Dimension tool, appearance themes, and automatic takeoff items
+
+- User requested a Dimension tool, Dark/Light appearance switch under Preferences, matching bottom OSNAP colors, and automatic creation of a compatible takeoff item when a takeoff drawing tool is used without a valid active selection.
+- Added persistent `PageMarkupGeometry::Dimension` with two page-space endpoints and an offset vector. The three-click tool captures first endpoint, second endpoint, then dimension-line position; it has a live preview, extension lines, arrowheads, and a calibrated value label. Independent X/Y calibration and Metric/Imperial display settings are honored. Uncalibrated pages clearly show page pixels.
+- Dimensions have endpoint/offset edit handles and support selection, whole-object movement, translation, copy/paste, undo/redo, and project persistence. Core validation rejects non-finite or degenerate dimension geometry; old markup types remain compatible.
+- Added Dark/Light theme choices and applies egui visuals from Preferences. Bottom OSNAP panel background/border and dimension label text/background follow the active theme.
+- Added centralized tool-kind mapping and a unique-name generator. Linear/Perimeter use Linear, Area accepts Area/Volume, and Count uses Count. Missing or incompatible selections create/select a compatible item when a tool is activated and are checked again at first click. Pen, Rev cloud, and Dimension remain annotation-only.
+- Added automated tests for tool mappings, unique item names, signed perpendicular offsets, dimension hit-testing/handles, and translation. Updated README, changelog, workflow documentation, manual regression plan, roadmap, current state, backlog, and decisions. Rust CI and Windows UI validation remain pending.

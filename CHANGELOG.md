@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Added a three-click **Dimension** markup tool with calibrated metric/imperial length labels, extension lines, arrowheads, live preview, selection, endpoint/offset handles, copy/paste, and project persistence. Uncalibrated pages show page-pixel lengths.
+- Added Dark and Light appearance choices under Preferences. The bottom OSNAP bar now uses the active theme's panel surface, border, button, and text styling.
+- Takeoff drawing tools (Linear, Area/Volume, Perimeter, and Count) now automatically create and select a uniquely named compatible takeoff item when the active selection is missing or the wrong kind. Annotation-only tools do not create quantity items.
+
 - Added a universal **W** drawing command: commits pending linear/area/perimeter takeoffs and pen/revision-cloud markups; when idle, starts the drawing tool that matches the selected takeoff item.
 - Added reusable takeoff assemblies with validated formula trees, per-item parameter overrides, built-in civil/site templates, component quantity schedules, and component rows in CSV export.
 - Added a project-level visual Takeoff Assembly Editor with create, duplicate, rename, confirmed delete, editable parameter defaults/bounds, component add/remove/reordering, waste settings, and a recursive formula builder with a live sample-quantity preview. Draft changes are validated before applying; deleting an assembly or changing its measurement kind safely unassigns affected items.

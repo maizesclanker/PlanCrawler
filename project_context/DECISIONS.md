@@ -182,3 +182,11 @@ These are user-approved requirements or established architecture decisions. Chan
 ## GitHub Actions usage policy — 2026-12-18
 
 30. Rust CI runs automatically on `main` only when application/source, Cargo/toolchain, packaging, or workflow inputs change. Pull requests targeting `main` still receive the full Rust CI check, and Rust CI can also be run manually. Windows and Debian package workflows run only when manually dispatched or when a `v*` version tag is pushed. Each workflow cancels superseded runs for the same ref.
+
+
+## Dimension annotation and theme behavior — 2026-12-18
+
+- Dimension is a persistent page markup, not a takeoff measurement. Use two page-space endpoints and a third point for dimension-line offset. Store the offset relative to the baseline so the annotation moves and edits predictably.
+- Dimension labels use the page's calibrated X/Y factors and Metric/Imperial display preference. An uncalibrated page must clearly display page pixels rather than imply a real-world measurement.
+- Dark is the default application theme; Preferences exposes Dark and Light. All app chrome, including the bottom OSNAP footer and dimension labels, follows active egui visuals.
+- Linear, Area, Perimeter, and Count drawing tools automatically create and select a uniquely named compatible takeoff item when the current selection is absent or incompatible. Area accepts Area and Volume items. Pen, revision cloud, and Dimension remain annotation-only and do not create takeoff items.

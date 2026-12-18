@@ -39,6 +39,10 @@ Horizontal and vertical scale factors are applied independently to linear, perim
 Use a clear dimension or graphic scale with a known value. Avoid measurements from symbols or approximate graphics. Scales are stored per page; multiple calibration zones and scale carryover are planned.
 
 ## Add drawing markups
+## Add calibrated dimensions
+
+Choose **Dimension** from the drawing tools. Click the first measurement endpoint, click the second endpoint, then move the cursor to preview the offset dimension line and click to place it. The label uses the active page calibration and current Metric/Imperial preference. If the page is uncalibrated, the label explicitly reports page pixels. Click either endpoint or the middle offset handle to adjust the annotation; drag the whole annotation to move it. Dimensions are page markups and do not add quantities to a takeoff item.
+
 
 - **Pen** creates a freehand stroke by holding the left mouse button and drawing on the page.
 - **Rev cloud** creates a revision cloud by clicking its first corner, then moving the cursor to preview the changing cloud size; click the opposite corner to commit it.
@@ -46,7 +50,7 @@ Use a clear dimension or graphic scale with a known value. Avoid measurements fr
 - Drawing markups are annotations only; they do not contribute to takeoff quantities.
 - Page-level Copy, Paste, and Clear actions include both takeoff measurements and drawing annotations. Undo and Redo track markup creation and clearing within the current session.
 
-Use the **View** menu to choose which toolbar groups are visible, including drawing tools, finish controls, point-edit controls, scale controls, markup controls, and page navigation. Preferences also lets you choose cursor type and orthogonal crosshair color and line weight.
+Use the **View** menu to choose which toolbar groups are visible, including drawing tools, finish controls, point-edit controls, scale controls, markup controls, and page navigation. Preferences also lets you choose cursor type and orthogonal crosshair color and line weight. The **Appearance** setting in Preferences switches between Dark and Light; the bottom OSNAP toolbar and its controls follow the selected theme.
 
 ## Keyboard shortcuts
 
@@ -94,6 +98,8 @@ The editor lets you add, remove, and reorder output components; edit component n
 Formula definitions are stored as validated expression trees in the core crate and use SI quantities; arbitrary scripts are never evaluated. Parameter and output unit strings are labels at this stage, not conversion instructions. Comprehensive dimensional compatibility checking and unit conversion remain planned. Existing project files without assembly fields continue to load with no assigned assembly.
 
 ## Add a takeoff item
+Choose a measurement tool even when no compatible takeoff item is selected. Linear path and Perimeter create a Linear item as needed; Area creates an Area item; Count creates a Count item. If the current item is a different kind, PlanCrawler creates and selects a new compatible item with a unique default name. Existing compatible items—including Volume items when using Area—are reused. Pen, Rev cloud, and Dimension are annotation tools and remain separate from takeoff quantities.
+
 
 Create a named item in the right-hand panel and select its takeoff kind:
 

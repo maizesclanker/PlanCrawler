@@ -1,5 +1,15 @@
 # Current project state
 
+## Latest implementation — Dimension tool, themes, and automatic takeoff items (2026-12-18)
+
+- Added persistent `PageMarkupGeometry::Dimension`, storing two page-space endpoints and an offset vector. The tool uses three clicks: first endpoint, second endpoint, and dimension-line placement, with a live preview.
+- Dimensions render with extension lines, arrowheads, and a theme-contrasting value label. Three handles edit both endpoints and the offset. Dimensions support selection, movement, copy/paste, undo/redo, and project persistence. Project validation rejects non-finite or zero-length dimension geometry; old markup formats remain unchanged.
+- Labels use the page's independent X/Y calibration and current Metric/Imperial preference. Uncalibrated pages explicitly display page pixels. Dimension annotations do not affect takeoff schedules.
+- Added Dark and Light appearance choices under Preferences. The bottom OSNAP panel uses the active theme's panel fill and border; dimension labels use theme-derived text/background colors.
+- Length, Area, Perimeter, and Count tool activation ensures a compatible active takeoff item. If selection is missing or incompatible, a uniquely named item of the required kind is created and selected. Volume remains valid for Area. Pen, Rev cloud, and Dimension remain annotation-only.
+- Added regression tests for tool compatibility, generated names, perpendicular dimension offsets, hit testing/handles, and translation. Updated manual regression coverage; CI and Windows UI validation remain pending.
+
+
 ## Latest implementation — visual takeoff assembly editor (2026-12-17)
 
 - Latest editor source commit: `8c780cca33da581b5bc0ecb6dc930f383efda5d9`; implementation: `c2459054f49a09aa97de96dcfe6ae87bc4cd89ee`. Follow-up commits corrected the component-reorder boundary, applied rustfmt output, added a live sample-quantity formula preview, and resolved Clippy findings.

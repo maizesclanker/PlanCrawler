@@ -14,13 +14,14 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - Multi-page PDF import and rendering through PDFium.
 - Per-page engineering and architectural scale presets, plus custom drawn-length calibration with independent X/Y axis selection.
 - Basic drawing review markups: freehand pen and revision clouds with selectable colors.
+- Calibrated **Dimension** annotations: select two endpoints, place an offset dimension line, and show the measured length in the active metric/imperial units (or page pixels when uncalibrated).
 - Fit-to-page, zoom controls, and drag-to-pan drawing navigation.
 - On-page straight-line and multi-segment linear paths, closed perimeters, area, count, and depth-based volume takeoff.
 - Selectable takeoff and drawing-markup overlays, with whole-element dragging, draggable vector points, double-click insertion, right-click point removal, deletion, undo, and redo.
 - Live drawing previews for revision clouds, custom scale calibration, and takeoff geometry, with Shift angle snapping for calibrated 0°, 45°, and 90° directions; press **A** before placing a point to make it the midpoint of an arc through the previous and next points.
-- Press **W** to commit the current takeoff linework or drawing markup; when no action is in progress, **W** starts the drawing tool matching the selected takeoff item (Linear, Area/Volume, or Count).
+- Press **W** to commit the current takeoff linework or drawing markup; when no action is in progress, **W** starts the drawing tool matching the selected takeoff item (Linear, Area/Volume, or Count). Length, Area, Perimeter, and Count tools automatically create and select a compatible item when the current selection is missing or incompatible.
 - Initial vector-based PDF object snapping through the compact bottom OSNAP bar: endpoints, midpoints, intersections, nearest points, circle/arc centers, and quadrant points. Arc previews show the curved segment without straight midpoint construction legs.
-- File, Edit, and View menus for project operations, editing, and choosing visible toolbar groups; Preferences includes cursor type and crosshair appearance settings.
+- File, Edit, and View menus for project operations, editing, and choosing visible toolbar groups; Preferences includes a Dark/Light appearance switch, quantity units, cursor type, and crosshair appearance settings. The bottom OSNAP toolbar follows the active theme.
 - Imperial quantity display by default, with metric available in Preferences (SI values remain the stored calculation basis).
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
 - Reusable takeoff assemblies with safe formula trees, parameter defaults and per-item overrides, starting templates for concrete slabs, sidewalks, curb/gutter, aggregate base, excavation, and backfill; component quantities and waste-adjusted values appear in the takeoff panel and CSV export.

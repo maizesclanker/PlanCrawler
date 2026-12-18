@@ -230,6 +230,12 @@ pub enum PageMarkupGeometry {
     RevisionCloud {
         bounds: MarkupBounds,
     },
+    Dimension {
+        start: crate::geometry::Point2D,
+        end: crate::geometry::Point2D,
+        /// Page-space offset from the measured baseline to the dimension line.
+        offset: crate::geometry::Point2D,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -536,6 +542,14 @@ impl Project {
                         || bounds.min.y > bounds.max.y =>
                 {
                     return Err(format!("markup {} has invalid revision-cloud bounds", m.id));
+                }
+                PageMarkupGeometry::Dimension { start, end, offset }
+                    if !start.is_finite()
+                        || !end.is_finite()
+                        || !offset.is_finite()
+                        || (end.x - start.x).hypot(end.y - start.y) <= f64::EPSILON =>
+                {
+                    return Err(format!("markup {} has invalid dimension geometry", m.id));
                 }
                 _ => {}
             }

@@ -33,6 +33,7 @@ enum ToolMode {
     Area,
     Perimeter,
     Count,
+    Dimension,
     Pen,
     RevisionCloud,
 }
@@ -45,6 +46,7 @@ enum WShortcutAction {
     FinishPenMarkup,
     FinishRevisionCloud,
     AwaitCalibrationEndpoint,
+    AwaitDimensionPlacement,
     StartSelectedTakeoff,
 }
 
@@ -54,6 +56,70 @@ fn drawing_tool_for_takeoff_kind(kind: TakeoffKind) -> ToolMode {
         TakeoffKind::Area | TakeoffKind::Volume => ToolMode::Area,
         TakeoffKind::Count => ToolMode::Count,
     }
+}
+
+fn takeoff_kind_for_tool(mode: ToolMode) -> Option<TakeoffKind> {
+    match mode {
+        ToolMode::Length | ToolMode::Perimeter => Some(TakeoffKind::Linear),
+        ToolMode::Area => Some(TakeoffKind::Area),
+        ToolMode::Count => Some(TakeoffKind::Count),
+        ToolMode::Select | ToolMode::Calibrate | ToolMode::Dimension | ToolMode::Pen | ToolMode::RevisionCloud => None,
+    }
+}
+
+fn takeoff_kind_matches_tool(mode: ToolMode, kind: TakeoffKind) -> bool {
+    match mode {
+        ToolMode::Length | ToolMode::Perimeter => kind == TakeoffKind::Linear,
+        ToolMode::Area => matches!(kind, TakeoffKind::Area | TakeoffKind::Volume),
+        ToolMode::Count => kind == TakeoffKind::Count,
+        ToolMode::Select | ToolMode::Calibrate | ToolMode::Dimension | ToolMode::Pen | ToolMode::RevisionCloud => true,
+    }
+}
+
+fn next_automatic_takeoff_name(project: &Project, kind: TakeoffKind) -> String {
+    let base = match kind {
+        TakeoffKind::Linear => "Linear takeoff",
+        TakeoffKind::Area => "Area takeoff",
+        TakeoffKind::Count => "Count takeoff",
+        TakeoffKind::Volume => "Volume takeoff",
+    };
+    if !project.takeoff_items.iter().any(|item| item.name.eq_ignore_ascii_case(base)) {
+        return base.to_owned();
+    }
+    let mut suffix = 2_u32;
+    loop {
+        let candidate = format!("{base} {suffix}");
+        if !project.takeoff_items.iter().any(|item| item.name.eq_ignore_ascii_case(&candidate)) {
+            return candidate;
+        }
+        suffix += 1;
+    }
+}
+
+fn dimension_offset(start: Point2D, end: Point2D, position: Point2D) -> Option<Point2D> {
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    let length = dx.hypot(dy);
+    if !length.is_finite() || length <= f64::EPSILON {
+        return None;
+    }
+    let normal_x = -dy / length;
+    let normal_y = dx / length;
+    let midpoint_x = (start.x + end.x) * 0.5;
+    let midpoint_y = (start.y + end.y) * 0.5;
+    let distance = (position.x - midpoint_x) * normal_x + (position.y - midpoint_y) * normal_y;
+    if !distance.is_finite() || distance.abs() <= 1.0e-6 {
+        return None;
+    }
+    Some(Point2D::new(normal_x * distance, normal_y * distance))
+}
+
+fn dimension_handles(start: Point2D, end: Point2D, offset: Point2D) -> [Point2D; 3] {
+    [
+        start,
+        end,
+        Point2D::new((start.x + end.x) * 0.5 + offset.x, (start.y + end.y) * 0.5 + offset.y),
+    ]
 }
 
 fn w_shortcut_action(
@@ -70,6 +136,7 @@ fn w_shortcut_action(
         }
         ToolMode::RevisionCloud if has_pending_points => WShortcutAction::FinishRevisionCloud,
         ToolMode::Calibrate if has_pending_points => WShortcutAction::AwaitCalibrationEndpoint,
+        ToolMode::Dimension if has_pending_points => WShortcutAction::AwaitDimensionPlacement,
         _ => WShortcutAction::StartSelectedTakeoff,
     }
 }
@@ -219,6 +286,22 @@ impl NewItemKind {
 enum UnitSystem {
     Metric,
     Imperial,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum ThemeMode {
+    #[default]
+    Dark,
+    Light,
+}
+
+impl ThemeMode {
+    fn visuals(self) -> egui::Visuals {
+        match self {
+            Self::Dark => egui::Visuals::dark(),
+            Self::Light => egui::Visuals::light(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -872,6 +955,7 @@ pub struct PlanCrawlerApp {
     assembly_preview_quantity: f64,
     confirm_delete_assembly: bool,
     unit_system: UnitSystem,
+    theme_mode: ThemeMode,
     show_orthogonal_crosshairs: bool,
     crosshair_color: [u8; 3],
     crosshair_line_weight: f32,
@@ -939,9 +1023,10 @@ fn resolve_project_drawing_paths(project: &mut Project, project_path: Option<&Pa
 impl PlanCrawlerApp {
     fn snap_drawing_point(&self, point: Point2D, shift_held: bool) -> Point2D {
         if !shift_held
+            || (self.mode == ToolMode::Dimension && self.pending_points.len() >= 2)
             || !matches!(
                 self.mode,
-                ToolMode::Calibrate | ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
+                ToolMode::Calibrate | ToolMode::Length | ToolMode::Area | ToolMode::Perimeter | ToolMode::Dimension
             )
         {
             return point;
@@ -958,7 +1043,8 @@ impl PlanCrawlerApp {
         snap_point_to_45_degrees(origin, point, meters_per_pixel_x, meters_per_pixel_y)
     }
 
-    pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        cc.egui_ctx.set_visuals(ThemeMode::Dark.visuals());
         let pdfium = init_pdfium().ok();
         let recovery_directory = recovery_directory();
         let (recovery_settings, recovery_settings_error) = recovery_directory
@@ -1005,6 +1091,7 @@ impl PlanCrawlerApp {
             assembly_preview_quantity: 100.0,
             confirm_delete_assembly: false,
             unit_system: UnitSystem::Imperial,
+            theme_mode: ThemeMode::Dark,
             show_orthogonal_crosshairs: false,
             crosshair_color: [255, 255, 255],
             crosshair_line_weight: 1.0,
@@ -1736,6 +1823,42 @@ impl PlanCrawlerApp {
             .map(|item| item.kind)
     }
 
+    fn ensure_takeoff_item_for_tool(&mut self, tool: ToolMode) -> bool {
+        let Some(kind) = takeoff_kind_for_tool(tool) else {
+            return true;
+        };
+        if self.active_item_kind().is_some_and(|active_kind| takeoff_kind_matches_tool(tool, active_kind)) {
+            return true;
+        }
+        if self.active_drawing_id.is_none() {
+            return false;
+        }
+        let name = next_automatic_takeoff_name(&self.project, kind);
+        let id = self.project.add_takeoff_item(TakeoffItem::new(&name, kind));
+        self.active_item_id = Some(id);
+        self.selected_measurement_id = None;
+        self.selected_markup_id = None;
+        self.selected_vertex = None;
+        self.status = format!("Created \"{name}\" to match the selected drawing tool.");
+        true
+    }
+
+    fn dimension_label(&self, start: Point2D, end: Point2D) -> String {
+        let dx = end.x - start.x;
+        let dy = end.y - start.y;
+        let Some(scale) = self.active_drawing()
+            .and_then(|drawing| drawing.page(self.active_page))
+            .and_then(|page| page.scale)
+        else {
+            return format!("{:.1} px (uncalibrated)", start.distance_to(end));
+        };
+        let distance_m = (dx * scale.meters_per_pixel_x()).hypot(dy * scale.meters_per_pixel_y());
+        match self.unit_system {
+            UnitSystem::Metric => format!("{distance_m:.3} m"),
+            UnitSystem::Imperial => format!("{:.2} ft", self.unit_system.distance_from_meters(distance_m)),
+        }
+    }
+
     fn add_item(&mut self) {
         let name = self.new_item_name.trim();
         if name.is_empty() {
@@ -1832,8 +1955,18 @@ impl PlanCrawlerApp {
             self.status = "Select a drawing before starting takeoff linework.".to_owned();
             return;
         }
-        let Some(kind) = self.active_item_kind() else {
-            self.status = "Select a takeoff item, then press W to start its drawing.".to_owned();
+        let selected_kind = self.active_item_kind();
+        let kind = if let Some(expected_kind) = takeoff_kind_for_tool(self.mode) {
+            if selected_kind.is_some_and(|active_kind| takeoff_kind_matches_tool(self.mode, active_kind)) {
+                selected_kind.expect("checked selected takeoff kind")
+            } else {
+                let _ = self.ensure_takeoff_item_for_tool(self.mode);
+                expected_kind
+            }
+        } else if let Some(selected_kind) = selected_kind {
+            selected_kind
+        } else {
+            self.status = "Select a takeoff item or choose a takeoff drawing tool first.".to_owned();
             return;
         };
         self.mode = drawing_tool_for_takeoff_kind(kind);
@@ -1898,6 +2031,9 @@ impl PlanCrawlerApp {
             WShortcutAction::FinishRevisionCloud => self.finish_revision_cloud_at_cursor(),
             WShortcutAction::AwaitCalibrationEndpoint => {
                 self.status = "Calibration is still in progress; click its second endpoint or press Escape to cancel.".to_owned();
+            }
+            WShortcutAction::AwaitDimensionPlacement => {
+                self.status = "Dimension is not complete; click to position its dimension line or press Escape to cancel.".to_owned();
             }
             WShortcutAction::StartSelectedTakeoff => self.start_drawing_for_selected_item(),
         }
@@ -2395,7 +2531,8 @@ impl PlanCrawlerApp {
                 .find(|markup| markup.id == id)
                 .is_some_and(|markup| match &markup.geometry {
                     PageMarkupGeometry::Pen { points } => points.len() > 2 && index < points.len(),
-                    PageMarkupGeometry::RevisionCloud { .. } => false,
+                    PageMarkupGeometry::RevisionCloud { .. }
+                    | PageMarkupGeometry::Dimension { .. } => false,
                 });
         }
         false
@@ -2718,6 +2855,10 @@ impl PlanCrawlerApp {
                 );
             }
             ToolMode::Length => {
+                if !self.ensure_takeoff_item_for_tool(ToolMode::Length) {
+                    self.status = "Open a PDF drawing before measuring a linear takeoff.".to_owned();
+                    return;
+                }
                 if self.active_item_kind() != Some(TakeoffKind::Linear) {
                     self.status =
                         "Select a Linear takeoff item before measuring a path.".to_owned();
@@ -2730,6 +2871,10 @@ impl PlanCrawlerApp {
                 );
             }
             ToolMode::Area => {
+                if !self.ensure_takeoff_item_for_tool(ToolMode::Area) {
+                    self.status = "Open a PDF drawing before measuring an area takeoff.".to_owned();
+                    return;
+                }
                 if !matches!(
                     self.active_item_kind(),
                     Some(TakeoffKind::Area | TakeoffKind::Volume)
@@ -2745,6 +2890,10 @@ impl PlanCrawlerApp {
                 );
             }
             ToolMode::Perimeter => {
+                if !self.ensure_takeoff_item_for_tool(ToolMode::Perimeter) {
+                    self.status = "Open a PDF drawing before measuring a perimeter takeoff.".to_owned();
+                    return;
+                }
                 if self.active_item_kind() != Some(TakeoffKind::Linear) {
                     self.status =
                         "Select a Linear takeoff item before measuring a perimeter.".to_owned();
@@ -2755,6 +2904,33 @@ impl PlanCrawlerApp {
                     "Perimeter: {} point(s). Press W or choose Finish perimeter when complete.",
                     self.pending_points.len()
                 );
+            }
+            ToolMode::Dimension => {
+                match self.pending_points.len() {
+                    0 => {
+                        self.pending_points.push(point);
+                        self.status = "Dimension: select the second measurement endpoint.".to_owned();
+                    }
+                    1 => {
+                        let start = self.pending_points[0];
+                        if start.distance_to(point) <= f64::EPSILON {
+                            self.status = "Choose a second endpoint away from the first.".to_owned();
+                            return;
+                        }
+                        self.pending_points.push(point);
+                        self.status = "Dimension: move the cursor and click to place the dimension line.".to_owned();
+                    }
+                    _ => {
+                        let start = self.pending_points[0];
+                        let end = self.pending_points[1];
+                        let Some(offset) = dimension_offset(start, end, point) else {
+                            self.status = "Place the dimension line to either side of the measured points.".to_owned();
+                            return;
+                        };
+                        self.pending_points.clear();
+                        self.add_markup(PageMarkupGeometry::Dimension { start, end, offset });
+                    }
+                }
             }
             ToolMode::RevisionCloud => {
                 if self.pending_points.is_empty() {
@@ -2773,6 +2949,10 @@ impl PlanCrawlerApp {
             }
             ToolMode::Pen => {}
             ToolMode::Count => {
+                if !self.ensure_takeoff_item_for_tool(ToolMode::Count) {
+                    self.status = "Open a PDF drawing before placing count markers.".to_owned();
+                    return;
+                }
                 if self.active_item_kind() != Some(TakeoffKind::Count) {
                     self.status =
                         "Select a Count takeoff item before placing count markers.".to_owned();
@@ -3667,6 +3847,13 @@ impl PlanCrawlerApp {
                             "Recovery folder unavailable on this system.",
                         );
                     }
+                    ui.separator();
+                    ui.label("Appearance");
+                    ui.horizontal(|ui| {
+                        ui.radio_value(&mut self.theme_mode, ThemeMode::Dark, "Dark");
+                        ui.radio_value(&mut self.theme_mode, ThemeMode::Light, "Light");
+                    });
+                    ui.ctx().set_visuals(self.theme_mode.visuals());
                     ui.separator();
                     ui.label("Quantity display units");
                     ui.separator();
@@ -5023,11 +5210,13 @@ impl PlanCrawlerApp {
             .is_some_and(|cache| cache.snap_index.is_some());
         let has_active_page = self.active_drawing_id.is_some();
 
+        let visuals = ui.visuals();
         egui::Panel::bottom("object_snap_toolbar")
             .exact_size(30.0)
             .frame(
                 egui::Frame::new()
-                    .fill(Color32::from_rgb(32, 36, 40))
+                    .fill(visuals.panel_fill)
+                    .stroke(visuals.widgets.noninteractive.bg_stroke)
                     .inner_margin(egui::Margin::symmetric(8, 2)),
             )
             .show(ui, |ui| {
@@ -5084,6 +5273,7 @@ impl PlanCrawlerApp {
                     ui.selectable_value(&mut self.mode, ToolMode::Area, "Area / Volume");
                     ui.selectable_value(&mut self.mode, ToolMode::Perimeter, "Perimeter");
                     ui.selectable_value(&mut self.mode, ToolMode::Count, "Count");
+                    ui.selectable_value(&mut self.mode, ToolMode::Dimension, "Dimension");
                     ui.selectable_value(&mut self.mode, ToolMode::Pen, "Pen");
                     ui.selectable_value(&mut self.mode, ToolMode::RevisionCloud, "Rev cloud");
                 }
@@ -5098,6 +5288,7 @@ impl PlanCrawlerApp {
                     if self.mode == ToolMode::Calibrate {
                         self.scale_preset = ScalePreset::Custom;
                     }
+                    let _ = self.ensure_takeoff_item_for_tool(self.mode);
                 }
 
                 if self.show_finish_buttons {
@@ -5840,6 +6031,44 @@ impl PlanCrawlerApp {
                     painter.circle_filled(cursor_screen, 4.0, Color32::YELLOW);
                 }
             }
+            ToolMode::Dimension => {
+                let (start, end, offset) = match self.pending_points.as_slice() {
+                    [start] => {
+                        let dx = cursor.x - start.x;
+                        let dy = cursor.y - start.y;
+                        let length = dx.hypot(dy);
+                        if length <= f64::EPSILON {
+                            return;
+                        }
+                        let normal = Point2D::new(-dy / length, dx / length);
+                        let amount = 18.0 / screen_scale.max(0.01) as f64;
+                        (*start, cursor, Point2D::new(normal.x * amount, normal.y * amount))
+                    }
+                    [start, end, ..] => {
+                        let offset = dimension_offset(*start, *end, cursor).unwrap_or_else(|| {
+                            let dx = end.x - start.x;
+                            let dy = end.y - start.y;
+                            let length = dx.hypot(dy).max(f64::EPSILON);
+                            let amount = 18.0 / screen_scale.max(0.01) as f64;
+                            Point2D::new(-dy / length * amount, dx / length * amount)
+                        });
+                        (*start, *end, offset)
+                    }
+                    [] => return,
+                };
+                let label = self.dimension_label(start, end);
+                paint_dimension_annotation(
+                    painter,
+                    to_screen(start),
+                    to_screen(end),
+                    to_screen(Point2D::new(start.x + offset.x, start.y + offset.y)) - to_screen(start),
+                    &label,
+                    Stroke::new(2.0 * screen_scale, Color32::YELLOW),
+                );
+                if self.pending_points.len() == 1 {
+                    painter.circle_filled(to_screen(start), 4.0, Color32::YELLOW);
+                }
+            }
             ToolMode::Select if self.add_vector_point_mode => {
                 painter.circle_stroke(cursor_screen, 6.0, Stroke::new(1.5, Color32::YELLOW));
             }
@@ -5914,11 +6143,25 @@ impl PlanCrawlerApp {
                         screen_scale,
                     );
                 }
+                PageMarkupGeometry::Dimension { start, end, offset } => {
+                    let dimension_start = Point2D::new(start.x + offset.x, start.y + offset.y);
+                    let label = self.dimension_label(*start, *end);
+                    paint_dimension_annotation(
+                        painter,
+                        to_screen(*start),
+                        to_screen(*end),
+                        to_screen(dimension_start) - to_screen(*start),
+                        &label,
+                        stroke,
+                    );
+                }
             }
             if selected {
                 let handles = match &markup.geometry {
                     PageMarkupGeometry::Pen { points } => points.clone(),
                     PageMarkupGeometry::RevisionCloud { bounds } => cloud_corners(*bounds),
+                    PageMarkupGeometry::Dimension { start, end, offset } =>
+                        dimension_handles(*start, *end, *offset).to_vec(),
                 };
                 for (index, point) in handles.iter().enumerate() {
                     let handle_color = if self.selected_vertex == Some(index) {
@@ -6085,6 +6328,74 @@ fn snap_mode_button(ui: &mut egui::Ui, enabled: &mut bool, label: &str, help: &s
         *enabled = !*enabled;
     }
     response.on_hover_text(format!("{help} object snap"));
+}
+
+fn paint_dimension_annotation(
+    painter: &egui::Painter,
+    start: Pos2,
+    end: Pos2,
+    offset: Vec2,
+    label: &str,
+    stroke: Stroke,
+) {
+    let dimension_start = start + offset;
+    let dimension_end = end + offset;
+    let direction = dimension_end - dimension_start;
+    let length = direction.length();
+    if !length.is_finite() || length <= 1.0 {
+        return;
+    }
+    let unit = direction / length;
+    let normal = Vec2::new(-unit.y, unit.x);
+    let extension_overshoot = offset.normalized() * 4.0;
+    painter.line_segment([start, dimension_start + extension_overshoot], stroke);
+    painter.line_segment([end, dimension_end + extension_overshoot], stroke);
+
+    let arrow_length = 7.0;
+    let arrow_half_width = 3.0;
+    let start_base = dimension_start + unit * arrow_length;
+    let end_base = dimension_end - unit * arrow_length;
+    painter.add(egui::Shape::convex_polygon(
+        vec![
+            dimension_start,
+            start_base + normal * arrow_half_width,
+            start_base - normal * arrow_half_width,
+        ],
+        stroke.color,
+        Stroke::NONE,
+    ));
+    painter.add(egui::Shape::convex_polygon(
+        vec![
+            dimension_end,
+            end_base + normal * arrow_half_width,
+            end_base - normal * arrow_half_width,
+        ],
+        stroke.color,
+        Stroke::NONE,
+    ));
+
+    let visuals = painter.ctx().style().visuals.clone();
+    let text_color = visuals.text_color();
+    let galley = painter.layout_no_wrap(
+        label.to_owned(),
+        egui::FontId::proportional(13.0),
+        text_color,
+    );
+    let midpoint = dimension_start.lerp(dimension_end, 0.5);
+    let label_half_gap = galley.size().x * 0.5 + 5.0;
+    let left_inner = dimension_start + unit * arrow_length;
+    let right_inner = dimension_end - unit * arrow_length;
+    let left_label_edge = midpoint - unit * label_half_gap;
+    let right_label_edge = midpoint + unit * label_half_gap;
+    if left_label_edge.distance(left_inner) > 0.5 {
+        painter.line_segment([left_inner, left_label_edge], stroke);
+    }
+    if right_inner.distance(right_label_edge) > 0.5 {
+        painter.line_segment([right_label_edge, right_inner], stroke);
+    }
+    let label_rect = Rect::from_center_size(midpoint, galley.size() + Vec2::new(8.0, 4.0));
+    painter.rect_filled(label_rect, 2.0, visuals.panel_fill);
+    painter.galley(label_rect.min + Vec2::new(4.0, 2.0), galley, text_color);
 }
 
 fn paint_snap_marker(painter: &egui::Painter, center: Pos2, kind: SnapKind) {
@@ -6674,6 +6985,11 @@ fn nearest_markup_vertex(
         PageMarkupGeometry::RevisionCloud { bounds } => {
             nearest_point_index(&cloud_corners(*bounds), point, tolerance_pixels)
         }
+        PageMarkupGeometry::Dimension { start, end, offset } => nearest_point_index(
+            &dimension_handles(*start, *end, *offset),
+            point,
+            tolerance_pixels,
+        ),
     }
 }
 
@@ -6744,7 +7060,7 @@ fn insert_markup_vertex(
         PageMarkupGeometry::Pen { points } => {
             insert_point_into_path(points, point, tolerance_pixels, false)
         }
-        PageMarkupGeometry::RevisionCloud { .. } => None,
+        PageMarkupGeometry::RevisionCloud { .. } | PageMarkupGeometry::Dimension { .. } => None,
     }
 }
 
@@ -6769,7 +7085,9 @@ fn remove_markup_vertex(geometry: &mut PageMarkupGeometry, index: usize) -> bool
             points.remove(index);
             true
         }
-        PageMarkupGeometry::Pen { .. } | PageMarkupGeometry::RevisionCloud { .. } => false,
+        PageMarkupGeometry::Pen { .. }
+        | PageMarkupGeometry::RevisionCloud { .. }
+        | PageMarkupGeometry::Dimension { .. } => false,
     }
 }
 
@@ -6808,6 +7126,17 @@ fn set_markup_vertex(geometry: &mut PageMarkupGeometry, index: usize, point: Poi
             bounds.min = Point2D::new(point.x.min(opposite.x), point.y.min(opposite.y));
             bounds.max = Point2D::new(point.x.max(opposite.x), point.y.max(opposite.y));
         }
+        PageMarkupGeometry::Dimension { start, end, offset } => match index {
+            0 => *start = point,
+            1 => *end = point,
+            2 => {
+                *offset = Point2D::new(
+                    point.x - (start.x + end.x) * 0.5,
+                    point.y - (start.y + end.y) * 0.5,
+                );
+            }
+            _ => {}
+        },
     }
 }
 
@@ -6837,6 +7166,10 @@ fn translate_markup_geometry(geometry: &mut PageMarkupGeometry, delta: Point2D) 
             translate_point(&mut bounds.min, delta);
             translate_point(&mut bounds.max, delta);
         }
+        PageMarkupGeometry::Dimension { start, end, .. } => {
+            translate_point(start, delta);
+            translate_point(end, delta);
+        }
     }
 }
 
@@ -6854,6 +7187,17 @@ fn markup_distance_pixels(geometry: &PageMarkupGeometry, point: Point2D) -> f64 
             } else {
                 path_distance(point, &cloud_corners(*bounds), true)
             }
+        }
+        PageMarkupGeometry::Dimension { start, end, offset } => {
+            let dimension_start = Point2D::new(start.x + offset.x, start.y + offset.y);
+            let dimension_end = Point2D::new(end.x + offset.x, end.y + offset.y);
+            [
+                distance_to_segment(point, *start, dimension_start),
+                distance_to_segment(point, dimension_start, dimension_end),
+                distance_to_segment(point, dimension_end, *end),
+            ]
+            .into_iter()
+            .fold(f64::INFINITY, f64::min)
         }
     }
 }
@@ -7014,6 +7358,71 @@ fn render_pdf_page_at_size(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn takeoff_drawing_tools_map_to_compatible_item_kinds() {
+        assert_eq!(takeoff_kind_for_tool(ToolMode::Length), Some(TakeoffKind::Linear));
+        assert_eq!(takeoff_kind_for_tool(ToolMode::Perimeter), Some(TakeoffKind::Linear));
+        assert_eq!(takeoff_kind_for_tool(ToolMode::Area), Some(TakeoffKind::Area));
+        assert_eq!(takeoff_kind_for_tool(ToolMode::Count), Some(TakeoffKind::Count));
+        assert_eq!(takeoff_kind_for_tool(ToolMode::Dimension), None);
+        assert!(takeoff_kind_matches_tool(ToolMode::Area, TakeoffKind::Volume));
+        assert!(!takeoff_kind_matches_tool(ToolMode::Length, TakeoffKind::Area));
+    }
+
+    #[test]
+    fn automatic_takeoff_names_avoid_existing_item_names() {
+        let mut project = Project::new("Test");
+        assert_eq!(next_automatic_takeoff_name(&project, TakeoffKind::Linear), "Linear takeoff");
+        project.add_takeoff_item(TakeoffItem::new("Linear takeoff", TakeoffKind::Linear));
+        assert_eq!(next_automatic_takeoff_name(&project, TakeoffKind::Linear), "Linear takeoff 2");
+    }
+
+    #[test]
+    fn dimension_offset_is_perpendicular_and_tracks_both_sides() {
+        let start = Point2D::new(10.0, 10.0);
+        let end = Point2D::new(110.0, 10.0);
+        let above = dimension_offset(start, end, Point2D::new(50.0, 30.0)).unwrap();
+        let below = dimension_offset(start, end, Point2D::new(50.0, -10.0)).unwrap();
+        assert!(above.x.abs() < 1e-9);
+        assert!((above.y - 20.0).abs() < 1e-9);
+        assert!(below.x.abs() < 1e-9);
+        assert!((below.y + 20.0).abs() < 1e-9);
+        assert!(dimension_offset(start, start, Point2D::new(20.0, 20.0)).is_none());
+        assert!(dimension_offset(start, end, Point2D::new(50.0, 10.0)).is_none());
+    }
+
+    #[test]
+    fn dimension_markup_is_selectable_and_has_three_edit_handles() {
+        let geometry = PageMarkupGeometry::Dimension {
+            start: Point2D::new(10.0, 10.0),
+            end: Point2D::new(110.0, 10.0),
+            offset: Point2D::new(0.0, 20.0),
+        };
+        assert_eq!(markup_distance_pixels(&geometry, Point2D::new(60.0, 30.0)), 0.0);
+        assert_eq!(
+            nearest_markup_vertex(&geometry, Point2D::new(60.0, 30.0), 0.01).map(|hit| hit.0),
+            Some(2)
+        );
+    }
+
+    #[test]
+    fn dimension_markup_translation_moves_endpoints_but_preserves_offset() {
+        let mut geometry = PageMarkupGeometry::Dimension {
+            start: Point2D::new(10.0, 10.0),
+            end: Point2D::new(110.0, 10.0),
+            offset: Point2D::new(0.0, 20.0),
+        };
+        translate_markup_geometry(&mut geometry, Point2D::new(5.0, -3.0));
+        match geometry {
+            PageMarkupGeometry::Dimension { start, end, offset } => {
+                assert_eq!(start, Point2D::new(15.0, 7.0));
+                assert_eq!(end, Point2D::new(115.0, 7.0));
+                assert_eq!(offset, Point2D::new(0.0, 20.0));
+            }
+            _ => panic!("expected dimension markup"),
+        }
+    }
 
     #[test]
     fn vector_tile_scale_buckets_reuse_tiles_across_small_zoom_changes() {
@@ -7547,7 +7956,9 @@ mod tests {
                 assert_eq!(bounds.min, Point2D::new(5.0, 15.0));
                 assert_eq!(bounds.max, Point2D::new(110.0, 120.0));
             }
-            PageMarkupGeometry::Pen { .. } => panic!("expected revision cloud"),
+            PageMarkupGeometry::Pen { .. } | PageMarkupGeometry::Dimension { .. } => {
+                panic!("expected revision cloud")
+            }
         }
     }
 
@@ -7561,7 +7972,9 @@ mod tests {
             PageMarkupGeometry::Pen { points } => {
                 assert_eq!(points[1], Point2D::new(30.0, 20.0));
             }
-            PageMarkupGeometry::RevisionCloud { .. } => panic!("expected pen geometry"),
+            PageMarkupGeometry::RevisionCloud { .. } | PageMarkupGeometry::Dimension { .. } => {
+                panic!("expected pen geometry")
+            }
         }
     }
 }

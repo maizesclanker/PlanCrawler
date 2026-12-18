@@ -32,6 +32,9 @@ The roadmap is directional; milestones will change as users test the application
 - [x] Custom scale calibration from a user-drawn reference length, with X-axis, Y-axis, or both-axis selection (both enabled by default).
 - [x] Independent X/Y scale factors in geometry calculations, including line, perimeter, area, and volume measurements.
 - [x] Basic freehand pen and rectangular revision-cloud markups with selectable colors.
+- [x] Calibrated Dimension annotation tool with metric/imperial labels, live placement preview, editable endpoints/offset, and persistence.
+- [x] Dark/Light appearance preference; bottom OSNAP toolbar follows the active theme.
+- [x] Linear, Area/Volume, Perimeter, and Count tools automatically create a compatible takeoff item when selection is missing or incompatible.
 - [x] Drawing annotations persist separately from quantity takeoff geometry and are included in page markup copy/paste, clear, undo, and redo.
 - [x] Per-object line and fill styling with persisted appearance settings and undo/redo.
 - [ ] Multiple calibration zones per page, named scale regions, and scale carryover controls.

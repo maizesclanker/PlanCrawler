@@ -1,6 +1,13 @@
 # Project backlog and next steps
 
-_Last reviewed: 2026-12-17 (post arc-preview CI verification)_
+## Latest implementation — 2026-12-18
+
+- Implemented the three-click calibrated Dimension markup tool, Dark/Light Preferences switch, theme-aware OSNAP footer, and automatic compatible-item creation for Linear, Area, Perimeter, and Count tools.
+- Next verification gate: Rust CI, followed by manual Windows checks of dimension placement, selection/editing, unit labels, theme contrast, and automatic item creation for missing/wrong-kind selections.
+- After field validation, continue dimensional formula validation, detailed CSV/Excel exports, and expanded civil/site assemblies.
+
+
+_Last reviewed: 2026-12-18 (Dimension/theme/automatic takeoff item implementation)_
 
 This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.md](../docs/ROADMAP.md); update both when priorities or status change.
 

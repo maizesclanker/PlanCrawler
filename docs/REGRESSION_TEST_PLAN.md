@@ -1,6 +1,6 @@
 # PlanCrawler manual regression test plan
 
-_Latest automated verification: 2026-12-17, source commit `90b1a180c4d027da86f027d1d6fb43888e92add8`._
+_Latest fully verified baseline: 2026-12-17, source commit `90b1a180c4d027da86f027d1d6fb43888e92add8`. The assembly editor is in `630bce961d34e686a5b7e5e74b17768179235121`; its Rust, Windows, and Debian CI workflows are being checked separately.
 
 This checklist supplements CI and should be run against the latest Windows x64 package on the user's target machine. A Debian 13 package is also produced in CI, but the user currently tests primarily on Windows. CI cannot prove visual fidelity on real PDFs, native window-manager behavior, or every live egui interaction.
 
@@ -70,6 +70,14 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Assign an assembly to multiple takeoff items; change one item's parameters and verify the other item's overrides remain independent.
 - [ ] Verify invalid parameter ranges, unknown parameter references, division by zero, non-finite formulas, and assembly/measurement-kind mismatches are rejected with a clear error.
 - [ ] Save/reopen the project and verify assembly definitions, item links, parameter overrides, and component quantities are preserved.
+- [ ] Open Manage assemblies; create one definition for each measurement kind, rename it, duplicate it, and verify the duplicate receives a new ID and remains independent.
+- [ ] Add an input parameter; edit its label, unit, default, minimum, and maximum; verify invalid bounds/default combinations block Apply.
+- [ ] Add multiple output components; edit names, units, waste, and formulas; move components up/down; remove a component; verify order and settings persist after Apply and save/reopen.
+- [ ] Build formulas using measured quantity, constants, input parameters, and nested arithmetic; verify unknown parameter references, division by zero, negative outputs, and non-finite values cannot be applied.
+- [ ] Narrow a parameter's range below an already-linked takeoff item's override; verify Apply is blocked and the existing project definition is unchanged.
+- [ ] Delete a saved assembly and verify the confirmation explains linked items will be unassigned; confirm deletion and verify item overrides are cleared and the project still validates.
+- [ ] Change a linked assembly's measurement kind and Apply; verify incompatible takeoff items are detached rather than left referencing an invalid definition.
+- [ ] Close and reopen the editor with unsaved draft changes; verify only changes explicitly applied to the project are persisted.
 
 ### Measurement and scale
 

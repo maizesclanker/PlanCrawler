@@ -7,7 +7,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 ## Active priorities — 2026-12-17
 
 1. **CI and manual Windows validation (highest priority).** Confirm the assembly-editor source commit builds and passes Rust CI, then exercise W start/finish, arcs, OSNAP, editor CRUD/formulas, existing presets, CSV, and save/reopen on a representative plan.
-2. **Improve formula confidence.** Add an in-editor sample quantity/output preview, dimensional compatibility checks, and explicit unit semantics/conversions; reject incompatible formulas before they affect schedules.
+2. **Improve formula confidence.** Add dimensional compatibility checks and explicit unit semantics/conversions; reject dimensionally incompatible formulas before they affect schedules. A live sample formula preview is implemented.
 3. **Reusable template exchange.** Add import/export or a shared project-independent library while keeping each project's copied definitions independently editable.
 4. **Expand construction assemblies.** Add footing/curb variants and relevant site items including erosion control and traffic control; keep formula evaluation deterministic, SI-based, and tested.
 5. **Bid-ready exports.** Add per-measurement CSV and Excel summary/detail sheets with drawing/page references, units, waste-adjusted totals, and uncalibrated warnings.
@@ -24,8 +24,9 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - Assembly editor implementation: `c2459054f49a09aa97de96dcfe6ae87bc4cd89ee`.
 - Component reorder boundary correction: `d28b3c70bb9b7a338b44b956467436707ccf8185`.
 - Rustfmt correction: `630bce961d34e686a5b7e5e74b17768179235121`.
-- Rust CI on the latest editor commit is running as run 50194623502. Debian and Windows package workflows are running as 50194623488 and 50194623406 respectively. The prior verified baseline remains 96 passing workspace tests and successful Windows/Debian packaging on `90b1a18`.
-- The editor provides project-level CRUD, parameter defaults/bounds, component add/edit/remove/reordering, waste settings, recursive formula editing, and apply-time validation. Formula preview, dimensional analysis, and shared template exchange remain open.
+- Live formula preview and Clippy corrections: `364e8670f2836869331f5ac03a4673dfedece874` and `8c780cca33da581b5bc0ecb6dc930f383efda5d9`.
+- Latest Rust, Debian, and Windows CI runs for `8c780cc` are 50195264071, 50195264045, and 50195263986. The prior verified baseline remains 96 passing workspace tests and successful Windows/Debian packaging on `90b1a18`; the `630bce9` pass on formatting/tests did not pass Clippy.
+- The editor provides project-level CRUD, parameter defaults/bounds, component add/edit/remove/reordering, waste settings, recursive formula editing, an interactive sample-quantity preview, and apply-time validation. Dimensional analysis and shared template exchange remain open.
 
 ## Immediate follow-up / verification
 

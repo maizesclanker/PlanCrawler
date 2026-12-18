@@ -2,12 +2,10 @@
 
 ## Latest implementation — 2026-12-18
 
-- Implemented the three-click calibrated Dimension markup tool, Dark/Light Preferences switch, theme-aware OSNAP footer, and automatic compatible-item creation for Linear, Area, Perimeter, and Count tools.
-- Next verification gate: Rust CI, followed by manual Windows checks of dimension placement, selection/editing, unit labels, theme contrast, and automatic item creation for missing/wrong-kind selections.
-- After field validation, continue dimensional formula validation, detailed CSV/Excel exports, and expanded civil/site assemblies.
+- Added Preferences keyboard-shortcut editor, per-user persistence, clear/reassign/reset actions, and optional Dimension binding. Escape now cancels the active command and switches to Pan/Selection by default.
+- Next verification gate: Rust CI for the shortcut implementation, then Windows packaged-app checks for key capture, conflicting bindings, modifier combinations, restart persistence, Escape during in-progress geometry, and focus guards.
+- Follow-up priorities: persist the other global preferences (theme/units/cursor), add numeric dimension entry and formatting, improve dimensional validation for takeoff formulas, and expand civil/site assemblies and bid-ready exports.
 
-
-_Last reviewed: 2026-12-18 (Dimension/theme/automatic takeoff item implementation)_
 
 This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.md](../docs/ROADMAP.md); update both when priorities or status change.
 

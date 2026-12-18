@@ -190,3 +190,12 @@ These are user-approved requirements or established architecture decisions. Chan
 - Dimension labels use the page's calibrated X/Y factors and Metric/Imperial display preference. An uncalibrated page must clearly display page pixels rather than imply a real-world measurement.
 - Dark is the default application theme; Preferences exposes Dark and Light. All app chrome, including the bottom OSNAP footer and dimension labels, follows active egui visuals.
 - Linear, Area, Perimeter, and Count drawing tools automatically create and select a uniquely named compatible takeoff item when the current selection is absent or incompatible. Area accepts Area and Volume items. Pen, revision cloud, and Dimension remain annotation-only and do not create takeoff items.
+
+
+## Keyboard shortcut management — 2026-12-18
+
+- All currently implemented application shortcuts are represented as named actions with per-user key bindings. Users can reassign, clear, or restore the bindings from Preferences; these settings are stored outside project files and do not travel with a .plan project.
+- Shortcut combinations include the platform command key (Ctrl on Windows/Linux, Command on macOS), Shift, and Alt. Captured egui key names are persisted as text so the complete egui key set can be used without maintaining a partial conversion table.
+- Escape defaults to cancel current pending command/edit state and switch to the Pan/Selection tool. V remains a separate shortcut for switching to that tool without invoking the Escape cancellation behavior.
+- A is intentionally context-sensitive: Area activates when idle; arc midpoint activates during eligible line/area/perimeter drawing. This pair may share its default key; other duplicate bindings are rejected.
+- Dimension is exposed as an assignable action but has no default shortcut to avoid changing existing tool muscle memory.

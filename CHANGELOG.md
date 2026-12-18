@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Added a Preferences keyboard-shortcut editor covering project, editing, navigation, takeoff, markup, and tool commands. Users can capture new keys/modifier combinations, clear bindings, and restore defaults; changes persist in the per-user application data folder. Escape now cancels pending work and activates the Pan/Selection tool by default. Dimension can be assigned a shortcut; the existing context-sensitive A behavior is retained.
 - Fixed theme-aware dimension labels to read the active egui style through `Context::global_style()` (compatible with the pinned egui 0.38 API).
 - Added a three-click **Dimension** markup tool with calibrated metric/imperial length labels, extension lines, arrowheads, live preview, selection, endpoint/offset handles, copy/paste, and project persistence. Uncalibrated pages show page-pixel lengths.
 - Added Dark and Light appearance choices under Preferences. The bottom OSNAP bar now uses the active theme's panel surface, border, button, and text styling.

@@ -1,3 +1,13 @@
+## Latest implementation — editable keyboard shortcuts and Escape behavior (2026-12-18)
+
+- Replaced the fixed keyboard shortcut tuple with a centralized action/binding table covering all previously handled commands: project operations, undo/redo (including Ctrl/Cmd+Shift+Z), delete/copy/cut/paste, page navigation, fit page, Select/Pan, calibration, linear/area/perimeter/count, Pen, revision cloud, W finish/start, and A arc midpoint.
+- Added optional Dimension shortcut assignment (unbound by default), per-binding capture/reassignment, clear/unbind, and Restore defaults under Preferences → Keyboard shortcuts.
+- Key bindings persist per user in `keyboard-shortcuts.tsv` next to the app's recovery settings, independently of project files. The format stores egui key names and Ctrl/Cmd, Shift, and Alt modifiers.
+- Escape defaults to cancel unfinished geometry/edit state, clear the current selection, and activate `ToolMode::Select` (the Pan/Selection tool). Existing V selection shortcut remains available as a separate binding.
+- The A shortcut intentionally serves Area while idle and arc midpoint while an eligible path is being drawn. Other duplicate combinations are rejected at capture time. Text-input/modal guards remain in place, and active key capture suspends normal app shortcuts.
+- Added automated tests for Escape default, all action IDs, custom-binding persistence including cleared actions, and duplicate/conflict handling. Manual Windows verification remains required for capture UX, modifier behavior, restart persistence, and Escape during drawing.
+- Rust CI is pending for the keyboard-shortcut implementation; do not claim the new code is verified until formatting, workspace tests, and Clippy pass.
+
 # Current project state
 
 ## Latest implementation — Dimension tool, themes, and automatic takeoff items (2026-12-18)
@@ -8,7 +18,7 @@
 - Added Dark and Light appearance choices under Preferences. The bottom OSNAP panel uses the active theme's panel fill and border; dimension labels use theme-derived text/background colors.
 - Length, Area, Perimeter, and Count tool activation ensures a compatible active takeoff item. If selection is missing or incompatible, a uniquely named item of the required kind is created and selected. Volume remains valid for Area. Pen, Rev cloud, and Dimension remain annotation-only.
 - Added regression tests for tool compatibility, generated names, perpendicular dimension offsets, hit testing/handles, and translation. Updated manual regression coverage.
-- Rust CI run `50369918967` passed formatting but exposed an egui API compile error in the dimension label renderer (`Context::style()` was removed). The call is corrected to `Context::global_style()`; the replacement CI run must pass before this revision is considered verified. Windows UI validation remains pending.
+- The dimension-label egui API mismatch was corrected with `Context::global_style()`; Rust CI passed on commit `659885c065e21543f5ae9370466c0d005cd6727b` (formatting, workspace tests, and Clippy).
 
 
 ## Latest implementation — visual takeoff assembly editor (2026-12-17)

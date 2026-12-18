@@ -49,6 +49,15 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Relink to a PDF with the same page count; verify measurements/calibration remain mapped to the same pages and the repaired path persists after save/reopen.
 - [ ] Attempt to relink to a PDF with a different page count; verify the app rejects the change and leaves the original reference untouched.
 
+### Keyboard shortcuts
+- [ ] Open Preferences → Keyboard shortcuts; verify every existing project, edit, page-navigation, and tool shortcut is listed with its current default.
+- [ ] Press Escape during an active linear/area/perimeter/markup operation; verify pending geometry is cancelled, Pan/Selection is active, and middle-mouse pan still works.
+- [ ] Reassign several bindings, including a Ctrl/Cmd combination, Shift combination, and a tool key; verify each new binding immediately invokes only its assigned action.
+- [ ] Try assigning a key combination already used by another action; verify the conflict is rejected with a useful message. Verify the intentional contextual A bindings still work for Area while idle and arc midpoint while drawing.
+- [ ] Clear a binding and verify the command no longer responds to that key. Bind Dimension and verify it activates the annotation tool.
+- [ ] Close/reopen PlanCrawler; verify custom bindings and cleared actions persist. Restore defaults and verify the original bindings return, including Escape.
+- [ ] While a text field, rename editor, modal prompt, or key-capture window has focus, verify normal shortcuts do not fire unexpectedly; captured keys must only update the selected binding.
+
 ### W start/finish command
 ### Dimension tool, theme, and automatic takeoff items
 

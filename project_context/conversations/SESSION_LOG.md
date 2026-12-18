@@ -443,3 +443,14 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Root cause: `painter.ctx().style()` no longer exists in the pinned egui 0.38.1 API. The compiler reports E0599 at `apps/plancrawler-desktop/src/app.rs:6420`.
 - Replaced it with `painter.ctx().global_style().visuals.clone()`, which reads visuals from the currently active style and preserves Light/Dark label contrast.
 - Updated CHANGELOG and CURRENT_STATE. The replacement CI run is the verification gate; no tests or Clippy result is claimed until it completes.
+
+
+## 2026-12-18 — Editable keyboard shortcuts and Escape-to-Select behavior
+
+- User requested Escape default to Pan/Selection, plus a Preferences key-binding editor allowing any existing binding to be redefined; asked for regression review and next-step recommendations.
+- Replaced hard-coded keyboard checks with a centralized `ShortcutAction` and per-user `KeyBinding` registry. Included project, edit, page-navigation, fit-page, tool, W, and A actions; added Dimension as optionally bindable.
+- Added Preferences → Keyboard shortcuts window. Each action can capture a new key/modifier combination, be cleared/unbound, or restored to defaults. Ctrl/Cmd, Shift, and Alt are supported; capture suspends normal shortcuts. Conflicting bindings are rejected, except Area and arc midpoint which deliberately share A with mutually exclusive context rules.
+- Bindings persist to `keyboard-shortcuts.tsv` in the per-user PlanCrawler application-data folder. Existing projects and recovery snapshots are unaffected.
+- Escape now cancels active pending geometry/editing, clears current selection, and sets the tool to Select/Pan. The previous V Select shortcut remains.
+- Added regression tests for Escape default, stable action IDs, saving/loading custom and cleared bindings, and conflict behavior. Added detailed manual checks for active drawing, input focus, capture/reassignment, collisions, reset, and restart persistence.
+- Implementation commit pending Rust formatting/tests/Clippy and packaged Windows validation.

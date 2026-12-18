@@ -26,7 +26,7 @@ The roadmap is directional; milestones will change as users test the application
 - [x] New-project confirmation dialog.
 - [x] Windows release builds use the GUI subsystem (no blank console window).
 - [x] Page thumbnails in the drawing page list.
-- [x] Keyboard shortcuts for project commands, measurement editing, page navigation, and tool selection.
+- [x] Keyboard shortcuts for project commands, measurement editing, page navigation, and tool selection; Preferences now supports per-user rebinding, clearing, reset-to-defaults, and optional Dimension assignment, with Escape returning to Pan/Selection.
 - [x] Context-aware **W** command: commit pending takeoff/markup actions; when idle, start the drawing tool matching the selected takeoff item.
 - [x] Standard engineering and architectural page-scale presets (engineering 1" = 5' through 200'; architectural 1/16" through 3") calculated from the PDF page dimensions.
 - [x] Custom scale calibration from a user-drawn reference length, with X-axis, Y-axis, or both-axis selection (both enabled by default).

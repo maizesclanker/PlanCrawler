@@ -38,6 +38,332 @@ enum ToolMode {
     RevisionCloud,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum ShortcutAction {
+    NewProject,
+    OpenProject,
+    SaveProject,
+    Undo,
+    Redo,
+    RedoAlternate,
+    Delete,
+    Copy,
+    Cut,
+    Paste,
+    EscapeToSelect,
+    PreviousPage,
+    NextPage,
+    FitPage,
+    SelectTool,
+    CalibrateTool,
+    LinearTool,
+    AreaTool,
+    PerimeterTool,
+    CountTool,
+    PenTool,
+    RevisionCloudTool,
+    FinishOrStart,
+    ArcPoint,
+    DimensionTool,
+}
+
+impl ShortcutAction {
+    const ALL: [Self; 25] = [
+        Self::NewProject,
+        Self::OpenProject,
+        Self::SaveProject,
+        Self::Undo,
+        Self::Redo,
+        Self::RedoAlternate,
+        Self::Delete,
+        Self::Copy,
+        Self::Cut,
+        Self::Paste,
+        Self::EscapeToSelect,
+        Self::PreviousPage,
+        Self::NextPage,
+        Self::FitPage,
+        Self::SelectTool,
+        Self::CalibrateTool,
+        Self::LinearTool,
+        Self::AreaTool,
+        Self::PerimeterTool,
+        Self::CountTool,
+        Self::PenTool,
+        Self::RevisionCloudTool,
+        Self::FinishOrStart,
+        Self::ArcPoint,
+        Self::DimensionTool,
+    ];
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::NewProject => "new_project",
+            Self::OpenProject => "open_project",
+            Self::SaveProject => "save_project",
+            Self::Undo => "undo",
+            Self::Redo => "redo",
+            Self::RedoAlternate => "redo_alternate",
+            Self::Delete => "delete",
+            Self::Copy => "copy",
+            Self::Cut => "cut",
+            Self::Paste => "paste",
+            Self::EscapeToSelect => "escape_to_select",
+            Self::PreviousPage => "previous_page",
+            Self::NextPage => "next_page",
+            Self::FitPage => "fit_page",
+            Self::SelectTool => "select_tool",
+            Self::CalibrateTool => "calibrate_tool",
+            Self::LinearTool => "linear_tool",
+            Self::AreaTool => "area_tool",
+            Self::PerimeterTool => "perimeter_tool",
+            Self::CountTool => "count_tool",
+            Self::PenTool => "pen_tool",
+            Self::RevisionCloudTool => "revision_cloud_tool",
+            Self::FinishOrStart => "finish_or_start",
+            Self::ArcPoint => "arc_point",
+            Self::DimensionTool => "dimension_tool",
+        }
+    }
+
+    fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|action| action.id() == id)
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::NewProject => "New Project",
+            Self::OpenProject => "Open Project",
+            Self::SaveProject => "Save Project",
+            Self::Undo => "Undo",
+            Self::Redo => "Redo",
+            Self::RedoAlternate => "Redo (alternate)",
+            Self::Delete => "Delete Selection",
+            Self::Copy => "Copy",
+            Self::Cut => "Cut",
+            Self::Paste => "Paste",
+            Self::EscapeToSelect => "Cancel / activate Pan-Selection tool",
+            Self::PreviousPage => "Previous PDF Page",
+            Self::NextPage => "Next PDF Page",
+            Self::FitPage => "Fit Page",
+            Self::SelectTool => "Pan / Selection tool",
+            Self::CalibrateTool => "Calibrate tool",
+            Self::LinearTool => "Linear takeoff tool",
+            Self::AreaTool => "Area / Volume takeoff tool (when idle)",
+            Self::PerimeterTool => "Perimeter takeoff tool",
+            Self::CountTool => "Count takeoff tool",
+            Self::PenTool => "Pen markup tool",
+            Self::RevisionCloudTool => "Revision cloud tool",
+            Self::FinishOrStart => "Finish / start drawing (W behavior)",
+            Self::ArcPoint => "Insert arc midpoint (while drawing)",
+            Self::DimensionTool => "Dimension annotation tool",
+        }
+    }
+
+    fn default_binding(self) -> Option<KeyBinding> {
+        let (key, command, shift, alt) = match self {
+            Self::NewProject => ("N", true, false, false),
+            Self::OpenProject => ("O", true, false, false),
+            Self::SaveProject => ("S", true, false, false),
+            Self::Undo => ("Z", true, false, false),
+            Self::Redo => ("Y", true, false, false),
+            Self::RedoAlternate => ("Z", true, true, false),
+            Self::Delete => ("Delete", false, false, false),
+            Self::Copy => ("C", true, false, false),
+            Self::Cut => ("X", true, false, false),
+            Self::Paste => ("V", true, false, false),
+            Self::EscapeToSelect => ("Escape", false, false, false),
+            Self::PreviousPage => ("PageUp", false, false, false),
+            Self::NextPage => ("PageDown", false, false, false),
+            Self::FitPage => ("F", false, false, false),
+            Self::SelectTool => ("V", false, false, false),
+            Self::CalibrateTool => ("K", false, false, false),
+            Self::LinearTool => ("L", false, false, false),
+            Self::AreaTool => ("A", false, false, false),
+            Self::PerimeterTool => ("P", false, false, false),
+            Self::CountTool => ("T", false, false, false),
+            Self::PenTool => ("B", false, false, false),
+            Self::RevisionCloudTool => ("R", false, false, false),
+            Self::FinishOrStart => ("W", false, false, false),
+            Self::ArcPoint => ("A", false, false, false),
+            Self::DimensionTool => return None,
+        };
+        Some(KeyBinding::new(key, command, shift, alt))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct KeyBinding {
+    /// egui Key's Debug name, allowing all egui keyboard keys without a
+    /// hand-maintained enum conversion table in the settings file.
+    key: String,
+    command: bool,
+    shift: bool,
+    alt: bool,
+}
+
+impl KeyBinding {
+    fn new(key: &str, command: bool, shift: bool, alt: bool) -> Self {
+        Self {
+            key: key.to_owned(),
+            command,
+            shift,
+            alt,
+        }
+    }
+
+    fn from_event(event: &egui::Event) -> Option<Self> {
+        match event {
+            egui::Event::Key {
+                key,
+                pressed: true,
+                repeat: false,
+                modifiers,
+                ..
+            } => Some(Self {
+                key: format!("{key:?}"),
+                command: modifiers.command,
+                shift: modifiers.shift,
+                alt: modifiers.alt,
+            }),
+            _ => None,
+        }
+    }
+
+    fn matches_event(&self, event: &egui::Event) -> bool {
+        Self::from_event(event).is_some_and(|pressed| pressed == *self)
+    }
+
+    fn matches_input(&self, input: &egui::InputState) -> bool {
+        input.events.iter().any(|event| self.matches_event(event))
+    }
+
+    fn label(&self) -> String {
+        let mut pieces = Vec::new();
+        if self.command {
+            pieces.push("Ctrl/Cmd".to_owned());
+        }
+        if self.shift {
+            pieces.push("Shift".to_owned());
+        }
+        if self.alt {
+            pieces.push("Alt".to_owned());
+        }
+        pieces.push(self.key.clone());
+        pieces.join("+")
+    }
+}
+
+fn default_key_bindings() -> HashMap<ShortcutAction, Option<KeyBinding>> {
+    ShortcutAction::ALL
+        .into_iter()
+        .map(|action| (action, action.default_binding()))
+        .collect()
+}
+
+fn contextual_shortcut_pair(left: ShortcutAction, right: ShortcutAction) -> bool {
+    matches!(
+        (left, right),
+        (ShortcutAction::AreaTool, ShortcutAction::ArcPoint)
+            | (ShortcutAction::ArcPoint, ShortcutAction::AreaTool)
+    )
+}
+
+fn shortcut_binding_conflict(
+    action: ShortcutAction,
+    binding: &KeyBinding,
+    bindings: &HashMap<ShortcutAction, Option<KeyBinding>>,
+) -> Option<ShortcutAction> {
+    ShortcutAction::ALL.into_iter().find(|other| {
+        *other != action
+            && !contextual_shortcut_pair(action, *other)
+            && bindings.get(other).and_then(Option::as_ref) == Some(binding)
+    })
+}
+
+fn key_bindings_path(recovery_directory: &Path) -> PathBuf {
+    recovery_directory
+        .parent()
+        .unwrap_or(recovery_directory)
+        .join("keyboard-shortcuts.tsv")
+}
+
+fn load_key_bindings(path: &Path) -> std::io::Result<HashMap<ShortcutAction, Option<KeyBinding>>> {
+    let mut bindings = default_key_bindings();
+    let contents = match std::fs::read_to_string(path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(bindings),
+        Err(error) => return Err(error),
+    };
+
+    for line in contents.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
+        let fields = line.split('\t').collect::<Vec<_>>();
+        if fields.len() != 5 {
+            continue;
+        }
+        let Some(action) = ShortcutAction::from_id(fields[0]) else {
+            continue;
+        };
+        let (Ok(command), Ok(shift), Ok(alt)) = (
+            fields[2].parse::<bool>(),
+            fields[3].parse::<bool>(),
+            fields[4].parse::<bool>(),
+        ) else {
+            continue;
+        };
+        let binding = if fields[1].is_empty() {
+            None
+        } else {
+            Some(KeyBinding::new(fields[1], command, shift, alt))
+        };
+        bindings.insert(action, binding);
+    }
+    Ok(bindings)
+}
+
+fn save_key_bindings(
+    bindings: &HashMap<ShortcutAction, Option<KeyBinding>>,
+    path: &Path,
+) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    let mut contents = String::from("# PlanCrawler keyboard shortcuts v1\n");
+    for action in ShortcutAction::ALL {
+        let binding = bindings.get(&action).and_then(Option::as_ref);
+        let (key, command, shift, alt) = binding
+            .map(|binding| {
+                (
+                    binding.key.as_str(),
+                    binding.command,
+                    binding.shift,
+                    binding.alt,
+                )
+            })
+            .unwrap_or(("", false, false, false));
+        contents.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\n",
+            action.id(),
+            key,
+            command,
+            shift,
+            alt
+        ));
+    }
+
+    let temporary_path = path.with_extension("tmp");
+    std::fs::write(&temporary_path, contents)?;
+    if path.exists() {
+        std::fs::remove_file(path)?;
+    }
+    if let Err(error) = std::fs::rename(&temporary_path, path) {
+        let _ = std::fs::remove_file(&temporary_path);
+        return Err(error);
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WShortcutAction {
     FinishLength,
@@ -975,6 +1301,9 @@ pub struct PlanCrawlerApp {
     confirm_delete_assembly: bool,
     unit_system: UnitSystem,
     theme_mode: ThemeMode,
+    key_bindings: HashMap<ShortcutAction, Option<KeyBinding>>,
+    key_binding_capture: Option<ShortcutAction>,
+    show_key_bindings_window: bool,
     show_orthogonal_crosshairs: bool,
     crosshair_color: [u8; 3],
     crosshair_line_weight: f32,
@@ -1079,6 +1408,13 @@ impl PlanCrawlerApp {
                 },
             )
             .unwrap_or((RecoverySettings::default(), None));
+        let (key_bindings, key_bindings_error) = recovery_directory
+            .as_ref()
+            .map(|directory| match load_key_bindings(&key_bindings_path(directory)) {
+                Ok(bindings) => (bindings, None),
+                Err(error) => (default_key_bindings(), Some(error.to_string())),
+            })
+            .unwrap_or((default_key_bindings(), None));
         let mut app = Self {
             project: Project::new("Untitled Project"),
             project_path: None,
@@ -1115,6 +1451,9 @@ impl PlanCrawlerApp {
             confirm_delete_assembly: false,
             unit_system: UnitSystem::Imperial,
             theme_mode: ThemeMode::Dark,
+            key_bindings,
+            key_binding_capture: None,
+            show_key_bindings_window: false,
             show_orthogonal_crosshairs: false,
             crosshair_color: [255, 255, 255],
             crosshair_line_weight: 1.0,
@@ -1173,6 +1512,10 @@ impl PlanCrawlerApp {
         if let Some(error) = recovery_settings_error {
             app.status =
                 format!("Recovery settings could not be loaded; defaults are active: {error}");
+        }
+        if let Some(error) = key_bindings_error {
+            app.status =
+                format!("Keyboard shortcuts could not be loaded; defaults are active: {error}");
         }
         app
     }
@@ -1609,6 +1952,122 @@ impl PlanCrawlerApp {
         match save_recovery_settings(&self.recovery_settings, recovery_settings_path(directory)) {
             Ok(()) => self.status = "Recovery preferences saved.".to_owned(),
             Err(error) => self.status = format!("Could not save recovery preferences: {error}"),
+        }
+    }
+
+    fn persist_key_bindings(&mut self) {
+        let Some(directory) = self.recovery_directory.as_ref() else {
+            self.status =
+                "Keyboard shortcuts cannot be saved: application data directory is unavailable."
+                    .to_owned();
+            return;
+        };
+        match save_key_bindings(&self.key_bindings, &key_bindings_path(directory)) {
+            Ok(()) => self.status = "Keyboard shortcuts saved.".to_owned(),
+            Err(error) => self.status = format!("Could not save keyboard shortcuts: {error}"),
+        }
+    }
+
+    fn show_key_bindings_window(&mut self, ctx: &egui::Context) {
+        if !self.show_key_bindings_window {
+            return;
+        }
+
+        let mut open = self.show_key_bindings_window;
+        egui::Window::new("Keyboard Shortcuts")
+            .open(&mut open)
+            .resizable(true)
+            .default_width(560.0)
+            .show(ctx, |ui| {
+                ui.label("Select Change, then press the new key or key combination.");
+                ui.label("Ctrl/Cmd means the platform's primary Control or Command key.");
+                ui.label("A is context-sensitive: Area while idle, arc midpoint while drawing.");
+                ui.separator();
+
+                if let Some(action) = self.key_binding_capture
+                    && let Some(binding) =
+                        ui.input(|input| input.events.iter().find_map(KeyBinding::from_event))
+                {
+                    if let Some(conflict) =
+                        shortcut_binding_conflict(action, &binding, &self.key_bindings)
+                    {
+                        self.status = format!(
+                            "{} is already assigned to {}.",
+                            binding.label(),
+                            conflict.label()
+                        );
+                    } else {
+                        self.key_bindings.insert(action, Some(binding));
+                        self.persist_key_bindings();
+                    }
+                    self.key_binding_capture = None;
+                }
+
+                egui::ScrollArea::vertical()
+                    .max_height(480.0)
+                    .show(ui, |ui| {
+                        egui::Grid::new("keyboard_shortcuts_grid")
+                            .num_columns(4)
+                            .striped(true)
+                            .show(ui, |ui| {
+                                ui.strong("Action");
+                                ui.strong("Current binding");
+                                ui.strong("Change");
+                                ui.strong("Clear");
+                                ui.end_row();
+
+                                for action in ShortcutAction::ALL {
+                                    let binding = self
+                                        .key_bindings
+                                        .get(&action)
+                                        .and_then(Option::as_ref)
+                                        .map(KeyBinding::label)
+                                        .unwrap_or_else(|| "Unassigned".to_owned());
+                                    ui.label(action.label());
+                                    ui.label(binding);
+
+                                    if self.key_binding_capture == Some(action) {
+                                        ui.strong("Press a key...");
+                                        if ui.small_button("Cancel").clicked() {
+                                            self.key_binding_capture = None;
+                                        }
+                                    } else if ui.small_button("Change").clicked() {
+                                        self.key_binding_capture = Some(action);
+                                    }
+
+                                    let assigned = self
+                                        .key_bindings
+                                        .get(&action)
+                                        .is_some_and(Option::is_some);
+                                    if assigned
+                                        && self.key_binding_capture != Some(action)
+                                        && ui.small_button("Clear").clicked()
+                                    {
+                                        self.key_bindings.insert(action, None);
+                                        self.persist_key_bindings();
+                                    } else if !assigned {
+                                        ui.label("—");
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                    });
+
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Restore defaults").clicked() {
+                        self.key_bindings = default_key_bindings();
+                        self.key_binding_capture = None;
+                        self.persist_key_bindings();
+                    }
+                    if self.key_binding_capture.is_some() {
+                        ui.label("Waiting for a key press. Use Cancel to stop.");
+                    }
+                });
+            });
+        self.show_key_bindings_window = open;
+        if !open {
+            self.key_binding_capture = None;
         }
     }
 
@@ -3262,7 +3721,10 @@ impl PlanCrawlerApp {
     }
 
     fn handle_keyboard_shortcuts(&mut self, ctx: &egui::Context) {
-        if ctx.egui_wants_keyboard_input()
+        // During key capture the selected key must not trigger an application
+        // action in the same frame.
+        if self.key_binding_capture.is_some()
+            || ctx.egui_wants_keyboard_input()
             || self.confirm_new_project
             || self.show_recovery_prompt
             || self.rename_page.is_some()
@@ -3271,72 +3733,51 @@ impl PlanCrawlerApp {
         }
 
         let shortcuts = ctx.input(|input| {
-            let command = input.modifiers.command;
-            (
-                command && input.key_pressed(egui::Key::N),
-                command && input.key_pressed(egui::Key::O),
-                command && input.key_pressed(egui::Key::S),
-                command && input.key_pressed(egui::Key::Z) && !input.modifiers.shift,
-                command
-                    && (input.key_pressed(egui::Key::Y)
-                        || (input.key_pressed(egui::Key::Z) && input.modifiers.shift)),
-                input.key_pressed(egui::Key::Delete),
-                command && input.key_pressed(egui::Key::C),
-                command && input.key_pressed(egui::Key::X),
-                command && input.key_pressed(egui::Key::V),
-                input.key_pressed(egui::Key::Escape),
-                input.key_pressed(egui::Key::PageUp),
-                input.key_pressed(egui::Key::PageDown),
-                input.key_pressed(egui::Key::F) && !command,
-                input.key_pressed(egui::Key::V) && !command,
-                input.key_pressed(egui::Key::K) && !command,
-                input.key_pressed(egui::Key::L) && !command,
-                input.key_pressed(egui::Key::A)
-                    && !command
-                    && (!matches!(
-                        self.mode,
-                        ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
-                    ) || self.pending_points.is_empty()),
-                input.key_pressed(egui::Key::P) && !command,
-                input.key_pressed(egui::Key::T) && !command,
-                input.key_pressed(egui::Key::B) && !command,
-                input.key_pressed(egui::Key::R) && !command,
-                input.key_pressed(egui::Key::W) && !command,
-                input.key_pressed(egui::Key::A)
-                    && !command
-                    && matches!(
-                        self.mode,
-                        ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
-                    )
-                    && !self.pending_points.is_empty(),
-            )
+            self.key_bindings
+                .iter()
+                .filter_map(|(action, binding)| {
+                    binding
+                        .as_ref()
+                        .filter(|binding| binding.matches_input(input))
+                        .map(|_| *action)
+                })
+                .collect::<HashSet<_>>()
         });
+        let pressed = |action| shortcuts.contains(&action);
 
-        let (
-            new_project,
-            open_project,
-            save_project,
-            undo,
-            redo,
-            delete,
-            copy,
-            cut,
-            paste,
-            escape,
-            previous_page,
-            next_page,
-            fit_page,
-            select_tool,
-            calibrate_tool,
-            linear_tool,
-            area_tool,
-            perimeter_tool,
-            count_tool,
-            pen_tool,
-            cloud_tool,
-            finish_or_start_shortcut,
-            arc_point_shortcut,
-        ) = shortcuts;
+        let new_project = pressed(ShortcutAction::NewProject);
+        let open_project = pressed(ShortcutAction::OpenProject);
+        let save_project = pressed(ShortcutAction::SaveProject);
+        let undo = pressed(ShortcutAction::Undo);
+        let redo = pressed(ShortcutAction::Redo) || pressed(ShortcutAction::RedoAlternate);
+        let delete = pressed(ShortcutAction::Delete);
+        let copy = pressed(ShortcutAction::Copy);
+        let cut = pressed(ShortcutAction::Cut);
+        let paste = pressed(ShortcutAction::Paste);
+        let escape = pressed(ShortcutAction::EscapeToSelect);
+        let previous_page = pressed(ShortcutAction::PreviousPage);
+        let next_page = pressed(ShortcutAction::NextPage);
+        let fit_page = pressed(ShortcutAction::FitPage);
+        let select_tool = pressed(ShortcutAction::SelectTool);
+        let calibrate_tool = pressed(ShortcutAction::CalibrateTool);
+        let linear_tool = pressed(ShortcutAction::LinearTool);
+        let area_tool = pressed(ShortcutAction::AreaTool)
+            && (!matches!(
+                self.mode,
+                ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
+            ) || self.pending_points.is_empty());
+        let perimeter_tool = pressed(ShortcutAction::PerimeterTool);
+        let count_tool = pressed(ShortcutAction::CountTool);
+        let pen_tool = pressed(ShortcutAction::PenTool);
+        let cloud_tool = pressed(ShortcutAction::RevisionCloudTool);
+        let finish_or_start_shortcut = pressed(ShortcutAction::FinishOrStart);
+        let arc_point_shortcut = pressed(ShortcutAction::ArcPoint)
+            && matches!(
+                self.mode,
+                ToolMode::Length | ToolMode::Area | ToolMode::Perimeter
+            )
+            && !self.pending_points.is_empty();
+        let dimension_tool = pressed(ShortcutAction::DimensionTool);
 
         if new_project {
             self.confirm_new_project = true;
@@ -3382,8 +3823,10 @@ impl PlanCrawlerApp {
             self.selected_vertex = None;
             self.add_vector_point_mode = false;
             self.active_drag = None;
+            self.pen_ignore_until_release = false;
             self.rename_page = None;
-            self.status = "Selection cleared.".to_owned();
+            self.mode = ToolMode::Select;
+            self.status = "Command cancelled; Pan/Selection tool active.".to_owned();
         }
         if previous_page
             && let Some(drawing_id) = self.active_drawing_id
@@ -3419,6 +3862,8 @@ impl PlanCrawlerApp {
             Some(ToolMode::Pen)
         } else if cloud_tool {
             Some(ToolMode::RevisionCloud)
+        } else if dimension_tool {
+            Some(ToolMode::Dimension)
         } else {
             None
         };
@@ -3883,6 +4328,10 @@ impl PlanCrawlerApp {
                             Color32::YELLOW,
                             "Recovery folder unavailable on this system.",
                         );
+                    }
+                    if ui.button("Keyboard shortcuts...").clicked() {
+                        self.show_key_bindings_window = true;
+                        ui.close();
                     }
                     ui.separator();
                     ui.label("Appearance");
@@ -6538,6 +6987,7 @@ impl eframe::App for PlanCrawlerApp {
         self.autosave_recovery_if_needed(&ctx);
         self.handle_keyboard_shortcuts(&ctx);
         self.show_top_bar(ui);
+        self.show_key_bindings_window(&ctx);
         self.show_snap_toolbar(ui);
         self.show_drawings_panel(ui);
         self.show_right_dock(ui);
@@ -8047,4 +8497,63 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn escape_defaults_to_cancel_and_pan_selection_tool() {
+        let bindings = default_key_bindings();
+        let escape = bindings
+            .get(&ShortcutAction::EscapeToSelect)
+            .and_then(Option::as_ref)
+            .expect("Escape should have a default binding");
+        assert_eq!(escape.key, "Escape");
+        assert!(escape.label().contains("Escape"));
+    }
+
+    #[test]
+    fn keyboard_shortcuts_persist_custom_bindings_and_unassigned_actions() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("keyboard-shortcuts.tsv");
+        let mut bindings = default_key_bindings();
+        bindings.insert(
+            ShortcutAction::SelectTool,
+            Some(KeyBinding::new("Q", false, true, false)),
+        );
+        bindings.insert(
+            ShortcutAction::DimensionTool,
+            Some(KeyBinding::new("D", false, false, true)),
+        );
+        bindings.insert(ShortcutAction::PenTool, None);
+
+        save_key_bindings(&bindings, &path).unwrap();
+        let loaded = load_key_bindings(&path).unwrap();
+        assert_eq!(loaded, bindings);
+    }
+
+    #[test]
+    fn shortcut_conflicts_are_rejected_except_contextual_area_arc_pair() {
+        let bindings = default_key_bindings();
+        let area_binding = bindings
+            .get(&ShortcutAction::AreaTool)
+            .and_then(Option::as_ref)
+            .unwrap()
+            .clone();
+
+        assert_eq!(
+            shortcut_binding_conflict(ShortcutAction::ArcPoint, &area_binding, &bindings),
+            None
+        );
+        assert_eq!(
+            shortcut_binding_conflict(ShortcutAction::PenTool, &area_binding, &bindings),
+            Some(ShortcutAction::AreaTool)
+        );
+    }
+
+    #[test]
+    fn every_shortcut_action_has_a_stable_settings_identifier() {
+        for action in ShortcutAction::ALL {
+            assert_eq!(ShortcutAction::from_id(action.id()), Some(action));
+        }
+        assert_eq!(ShortcutAction::ALL.len(), 25);
+    }
+
 }

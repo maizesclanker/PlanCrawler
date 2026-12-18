@@ -3727,6 +3727,7 @@ impl PlanCrawlerApp {
         // During key capture the selected key must not trigger an application
         // action in the same frame.
         if self.key_binding_capture.is_some()
+            || self.show_key_bindings_window
             || ctx.egui_wants_keyboard_input()
             || self.confirm_new_project
             || self.show_recovery_prompt

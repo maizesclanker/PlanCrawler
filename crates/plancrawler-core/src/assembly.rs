@@ -693,14 +693,13 @@ impl TakeoffAssembly {
                 if let (Some(expected), Some(actual)) = (
                     UnitDefinition::from_label(&component.unit).map(|unit| unit.dimension),
                     actual,
-                ) {
-                    if expected != actual {
-                        return Err(AssemblyError::ComponentDimensionMismatch {
-                            component: component.name.clone(),
-                            unit: component.unit.clone(),
-                            actual: actual.describe(),
-                        });
-                    }
+                ) && expected != actual
+                {
+                    return Err(AssemblyError::ComponentDimensionMismatch {
+                        component: component.name.clone(),
+                        unit: component.unit.clone(),
+                        actual: actual.describe(),
+                    });
                 }
             }
         }

@@ -1,3 +1,13 @@
+## Latest implementation — SI-backed assembly unit conversion (2026-12-18)
+
+- Added public `UnitDefinition` and `UnitDimension` types to `plancrawler-core`, with conversion factors to SI base units and reverse conversion for outputs.
+- Recognized units cover common metric/US customary length, area, volume, and mass; count labels; civil aliases LF/SF/SY/CY; US gallons/fluid ounces; metric tonnes/short tons; and derived units for mass per area, volume, and count.
+- New definitions and built-in templates enable `convert_units` by default. Parameter defaults/overrides/minimums/maximums are expressed in the declared parameter unit and converted to SI before formula evaluation; recognized component outputs are converted from SI to their selected unit before waste-adjusted output.
+- Formula dimensions now include mass. This supports Area × thickness → volume, Volume × lb/ft³ → mass, and Count × lb/ea → mass. `gal` means US liquid gallon and `ton` means US short ton.
+- `convert_units` uses `serde(default)` false, preserving legacy projects that predate conversion. Unknown/custom unit labels remain unconverted; conversion is never guessed from arbitrary text.
+- Added tests for unit round-trips, slab thickness in inches to cubic feet, count × unit-weight to short tons, volume × bulk density to short tons, fluid units, and legacy conversion-off behavior.
+- The user confirmed the preceding Windows build was tested and working. That confirmation predates the unit-conversion change and does not substitute for testing this new revision. Latest source commit: `2d3a42f286497c30d411943f6257eefc512f36a0`; exact-revision Rust CI and Windows package remain pending.
+
 ## Latest implementation — dimension-aware takeoff assembly formulas (2026-12-18)
 
 - Added formula dimension inference in the core crate for length, area, volume, count, and dimensionless values. Addition/subtraction reject mismatched known dimensions; multiplication/division propagate exponents; recognized component output labels are checked against the inferred result.

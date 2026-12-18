@@ -22,7 +22,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - Assembly compatibility, schedule and backward-compatible project tests: `cf9f38a`.
 - Desktop assembly selection, parameter editing, preview and CSV export: `c16fa44`.
 - Follow-up: remove unused assembly template parameter `92d4b4a`; surface assembly calculation errors in UI/CSV `9d92b54`.
-- Latest source: `90b1a180c4d027da86f027d1d6fb43888e92add8`. Rust formatting, Clippy, and 96 workspace tests passed [run 50176116472](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472). Debian 13 package passed [run 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461); Windows x64 packaging is still running [run 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459).
+- Latest source: `90b1a180c4d027da86f027d1d6fb43888e92add8`. Rust formatting, Clippy, and 96 workspace tests passed [run 50176116472](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472). Debian 13 package passed [run 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461); Windows x64 packaging also passed [run 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459). Both versioned artifacts are available until 2027-01-16.
 - This is the initial assembly milestone, not a complete formula editor or bid workbook. Keep the remaining work above open.
 
 ## Immediate follow-up / verification

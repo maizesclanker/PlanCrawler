@@ -1,24 +1,26 @@
 # Current project state
 
-## Latest implementation — W command and initial takeoff assemblies (2026-12-17)
+## Latest implementation — visual takeoff assembly editor (2026-12-17)
 
-- Latest feature source commit: `90b1a180c4d027da86f027d1d6fb43888e92add8`. The universal **W** command commits pending Linear, Area/Volume, Perimeter, Pen, and revision-cloud actions. When idle, W starts the drawing tool matching the selected takeoff item's kind (Linear, Area/Volume, or Count).
-- W does not terminate calibration before its second point. Pen markup committed by W ignores the remainder of the same mouse drag until release, avoiding an accidental second stroke.
-- Added a reusable assembly/formula subsystem in `plancrawler-core`: validated expression trees (quantity, constants, parameters, arithmetic), parameter defaults and bounds, per-item overrides, component waste, and component-level schedule rows.
-- New projects include initial templates for Concrete slab, Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter. Older project files default to an empty assembly library and remain loadable; the Takeoff panel offers to install the standard presets.
-- The desktop Takeoff panel can select an assembly for new/existing items, edit per-item parameter values, and view component base/waste-adjusted quantities. CSV export includes assembly component rows.
-- Assembly formula definitions are stored in each project; the core evaluator uses SI values and does not execute arbitrary scripts. The UI does not yet provide a full create/edit/copy/rename formula-definition editor.
-- Existing project schema version remains 1. New project/measurement fields are serde-defaulted for backward compatibility; tests cover loading a pre-assembly project.
-- Current source verification for `90b1a180c4d027da86f027d1d6fb43888e92add8`: Rust formatting, Clippy, and all 96 workspace tests (4 AI, 42 core, 50 desktop) passed [run 50176116472](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472). Debian 13 x86_64 packaging passed [run 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461); artifact `PlanCrawler-Debian13-x86_64-v0.1.0` expires 2027-01-16. Windows x64 packaging also passed [run 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459); artifact `PlanCrawler-Windows-x64-v0.1.0` is available until 2027-01-16.
-- Manual Windows validation remains required for W behavior across every drawing/markup tool, repeated W finish/start cycles, assembly calculations/parameter overrides, legacy project loading, and save/reopen.
+- Latest editor source commit: `630bce961d34e686a5b7e5e74b17768179235121`; implementation: `c2459054f49a09aa97de96dcfe6ae87bc4cd89ee`. Follow-up commits corrected the component-reorder boundary and applied rustfmt output.
+- Added a project-level **Takeoff Assembly Editor** opened from the Takeoff Items panel. Users can create Linear, Area, Count, and Volume definitions; duplicate, rename, and delete definitions; edit component settings/order; and manage parameter labels, unit labels, defaults, and optional bounds.
+- Component formulas are edited with a recursive safe formula builder supporting measured quantity, numeric constants, parameter references, addition, subtraction, multiplication, and division. Formula AST definitions stay in `plancrawler-core`; no arbitrary scripts are executed.
+- Edits are staged in a draft and require **Apply changes**. Validation checks the formula tree, component/parameter invariants, duplicate names, and existing linked-item overrides. Deleting a definition unassigns linked items and clears their parameter overrides. Applying a measurement-kind change likewise detaches incompatible items.
+- Parameter/output unit strings are editable labels; full dimensional algebra, unit conversion, and visual formula preview are not yet implemented. The library is project-owned; sharing or importing templates across projects remains planned.
+- The W command behavior remains: commit pending Linear, Area/Volume, Perimeter, Pen, and revision-cloud actions; when idle, start the tool mapped to the selected item's kind. It does not prematurely end calibration.
+- Initial civil/site assemblies remain available: Concrete slab, Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter. Older project files without assembly fields remain compatible; users can install presets from the Takeoff panel if the project library is empty.
+- Previous verified baseline: `90b1a180c4d027da86f027d1d6fb43888e92add8` passed formatting, Clippy, and 96 workspace tests (4 AI, 42 core, 50 desktop); Windows and Debian package workflows also passed.
+- Editor CI is being run on `630bce961d34e686a5b7e5e74b17768179235121`: Rust run [50194623502](https://github.com/maizesclanker/PlanCrawler/actions/runs/50194623502), Debian run [50194623488](https://github.com/maizesclanker/PlanCrawler/actions/runs/50194623488), and Windows run [50194623406](https://github.com/maizesclanker/PlanCrawler/actions/runs/50194623406). Do not mark this revision verified until all finish successfully.
+- Manual Windows validation remains required for W start/finish cycles, Pen/revision-cloud commits, arc-only preview and committed geometry, OSNAP accuracy, assembly editor CRUD/formulas/validation, representative preset quantities, CSV output, and project save/reopen.
+- A local Rust build was not run: the previous local clone attempt could not resolve `github.com` in the execution environment.
 
 ## Recommended next steps
 
-1. Complete CI and manually validate the W command and assembly presets on a representative civil/site plan.
-2. Build the full visual assembly-definition editor: add/edit/reorder components, configure formulas and units, manage project templates, and support user-defined assemblies.
-3. Expand construction formulas and assembly coverage (footings, curb variants, subbase/excavation/backfill factors, erosion control, traffic control) based on actual estimating workflows.
+1. Verify the three CI workflows for the assembly editor and manually exercise the latest Windows package on a representative plan set.
+2. Add formula preview and robust dimensional/unit-aware validation; decide how to share/import reusable assembly libraries across projects.
+3. Expand site/concrete coverage (footings, curb variants, excavation/backfill factors, erosion control, and traffic control) based on actual estimating workflows.
 4. Add detailed per-measurement CSV and a bid-ready Excel workbook with summary/detail sheets, drawing/page references, waste-adjusted quantities, and scale warnings.
-5. Refine geometry precision (analytic arcs if measured error justifies it), numeric input, and multi-zone calibration.
+5. Refine geometry precision (analytic arcs if measurement tests justify it), numeric length/angle entry, and multiple calibration zones.
 6. Continue advanced plan review, revision comparison, AI proposal review, and release hardening.
 
 ## PDF renderer progress (2026-12-09)
@@ -149,7 +151,7 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 ## Known limitations / cautions
 
 - MVP status; see `docs/ROADMAP.md`.
-- Takeoff assemblies and formula-driven rollups are not yet implemented.
+- Initial project-owned takeoff assemblies and formula-driven rollups are implemented, including an editor for definitions, parameters, components, and safe formula trees. Formula preview, comprehensive dimensional/unit-aware validation, and cross-project template sharing remain planned.
 - Bid-ready Excel export is not implemented; CSV export exists but roadmap still includes more detailed/summary export work.
 - Multiple calibration zones, OCR/symbol recognition, revision comparison, advanced layers/markups, and a built-in local vision model are planned.
 - Project references external PDF files; moving a .plan file without its PDFs can break source references.

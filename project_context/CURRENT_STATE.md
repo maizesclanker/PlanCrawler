@@ -17,7 +17,7 @@
 ## Recommended next steps
 
 1. Verify the three CI workflows for the assembly editor and manually exercise the latest Windows package on a representative plan set.
-2. Add formula preview and robust dimensional/unit-aware validation; decide how to share/import reusable assembly libraries across projects.
+2. Add robust dimensional/unit-aware validation and unit semantics; decide how to share/import reusable assembly libraries across projects. Sample formula preview is implemented.
 3. Expand site/concrete coverage (footings, curb variants, excavation/backfill factors, erosion control, and traffic control) based on actual estimating workflows.
 4. Add detailed per-measurement CSV and a bid-ready Excel workbook with summary/detail sheets, drawing/page references, waste-adjusted quantities, and scale warnings.
 5. Refine geometry precision (analytic arcs if measurement tests justify it), numeric length/angle entry, and multiple calibration zones.
@@ -151,7 +151,7 @@ The Rust CI log also contains two non-fatal Cargo manifest warnings: unused work
 ## Known limitations / cautions
 
 - MVP status; see `docs/ROADMAP.md`.
-- Initial project-owned takeoff assemblies and formula-driven rollups are implemented, including an editor for definitions, parameters, components, and safe formula trees. Formula preview, comprehensive dimensional/unit-aware validation, and cross-project template sharing remain planned.
+- Initial project-owned takeoff assemblies and formula-driven rollups are implemented, including a visual editor for definitions, parameters, components, safe formula trees, and live sample-quantity output preview. Comprehensive dimensional/unit-aware validation and cross-project template sharing remain planned.
 - Bid-ready Excel export is not implemented; CSV export exists but roadmap still includes more detailed/summary export work.
 - Multiple calibration zones, OCR/symbol recognition, revision comparison, advanced layers/markups, and a built-in local vision model are planned.
 - Project references external PDF files; moving a .plan file without its PDFs can break source references.

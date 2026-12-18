@@ -5270,17 +5270,24 @@ impl PlanCrawlerApp {
                             });
                             ui.small(format!("Definition ID: {}", draft.id));
                             ui.checkbox(
+                                &mut draft.convert_units,
+                                "Convert recognized input/output units",
+                            );
+                            ui.small(
+                                "Parameter values and limits use each input's declared unit, then convert to SI for formulas. Recognized component units convert SI results for display and export. Unknown custom labels stay unconverted.",
+                            );
+                            ui.checkbox(
                                 &mut draft.validate_dimensions,
                                 "Validate formula dimensions",
                             );
                             ui.small(
-                                "Checks recognized length, area, volume, and count units. Unit labels do not convert values; calculations remain SI-based. Unknown custom labels are not dimension-checked.",
+                                "Checks known length, area, volume, mass, count, and derived units. Add/subtract require matching dimensions; multiply/divide combine them. Conversion also requires compatible recognized units.",
                             );
                             ui.separator();
 
                             ui.collapsing("Inputs / parameters", |ui| {
                                 ui.small(
-                                    "Parameters are independently overrideable on each takeoff item.",
+                                    "Parameters are independently overrideable per item. When unit conversion is enabled, defaults, overrides, and limits are entered in the unit shown here.",
                                 );
                                 let mut remove_parameter = None;
                                 for index in 0..draft.parameters.len() {

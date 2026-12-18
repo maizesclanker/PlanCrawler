@@ -406,3 +406,11 @@ The pixel-equivalence fixture passes in CI, but this is not a benchmark on the u
 - Manual Windows validation to add: create/duplicate/rename/delete all supported assembly kinds; edit parameters/ranges; build nested formulas; add/remove/reorder components; confirm invalid formula and linked-override errors block Apply; verify delete/type-change detach behavior; save/reopen and verify component schedules/CSV.
 - Next implementation focus after validation: formula sample preview and dimensional/unit-aware validation, then shared template-library exchange. Bid-ready per-measurement CSV and Excel workbook remain after that.
 
+
+
+### Assembly formula preview and CI lint follow-up — 2026-12-17
+
+- Added a live sample-quantity control to the Takeoff Assembly Editor. The preview evaluates every component formula using the sample measured quantity and assembly parameter defaults, and displays both base and waste-adjusted component quantities.
+- Rust CI on the previous formatted editor revision `630bce961d34e686a5b7e5e74b17768179235121` passed rustfmt and the workspace test suite; Clippy then identified deprecated egui Id constructors, a collapsible conditional, and a needless indexed range loop. These were corrected in `8c780cca33da581b5bc0ecb6dc930f383efda5d9`.
+- Latest commit workflows are running: Rust `50195264071`, Debian `50195264045`, Windows `50195263986`. The newest source revision is not yet marked fully verified.
+- The formula preview uses default parameter values. Formula unit strings remain labels rather than conversion metadata; comprehensive dimensional validation and unit conversion are still planned.

@@ -1,6 +1,6 @@
 # PlanCrawler manual regression test plan
 
-_Latest automated verification: 2026-12-17, source commit `037a2d08a6292901433633897e89176da7131786`._
+_Latest automated verification: 2026-12-17, source commit `90b1a180c4d027da86f027d1d6fb43888e92add8`._
 
 This checklist supplements CI and should be run against the latest Windows x64 package on the user's target machine. A Debian 13 package is also produced in CI, but the user currently tests primarily on Windows. CI cannot prove visual fidelity on real PDFs, native window-manager behavior, or every live egui interaction.
 
@@ -24,11 +24,11 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 | Workspace tests | Passed: 96 total (4 AI, 42 core, 50 desktop) | Same run; includes W shortcut, assembly formula and backwards-compatibility tests |
 | Clippy | Passed | Same run |
 | Debian 13 x86_64 package | Built and uploaded | [Debian workflow 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461) |
-| Windows x64 package | Still building | [Windows workflow 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459) |
+| Windows x64 package | Built and uploaded | [Windows workflow 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459) |
 
 ## Before testing
 
-- [ ] Download the latest successful Debian artifact from the workflow above.
+- [ ] Download the latest successful Windows x64 artifact from the workflow above.
 - [ ] Extract it to a clean directory; do not overwrite an older test installation.
 - [ ] Launch PlanCrawler and confirm the main window opens without a missing-PDFium-library error.
 - [ ] Use a non-confidential sample PDF with at least one dimension that can be calibrated.

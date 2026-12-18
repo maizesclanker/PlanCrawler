@@ -137,20 +137,15 @@ impl UnitDefinition {
             "km" | "kilometer" | "kilometers" | "kilometre" | "kilometres" => {
                 Self::new(UnitDimension::length(1), 1000.0)
             }
-            "ft" | "foot" | "feet" | "'" | "lf" | "linearft" | "linearfoot"
-            | "linearfeet" | "linealft" | "linealfoot" => {
-                Self::new(UnitDimension::length(1), 0.3048)
-            }
-            "in" | "inch" | "inches" | "\"" => {
-                Self::new(UnitDimension::length(1), 0.0254)
-            }
-            "yd" | "yard" | "yards" => {
-                Self::new(UnitDimension::length(1), 0.9144)
-            }
+            "ft" | "foot" | "feet" | "'" | "lf" | "linearft" | "linearfoot" | "linearfeet"
+            | "linealft" | "linealfoot" => Self::new(UnitDimension::length(1), 0.3048),
+            "in" | "inch" | "inches" | "\" " => Self::new(UnitDimension::length(1), 0.0254),
+            "yd" | "yard" | "yards" => Self::new(UnitDimension::length(1), 0.9144),
 
             // Area: SI base is square metres.
-            "m2" | "sqm" | "squaremeter" | "squaremeters" | "squaremetre"
-            | "squaremetres" => Self::new(UnitDimension::length(2), 1.0),
+            "m2" | "sqm" | "squaremeter" | "squaremeters" | "squaremetre" | "squaremetres" => {
+                Self::new(UnitDimension::length(2), 1.0)
+            }
             "cm2" | "sqcm" => Self::new(UnitDimension::length(2), 0.0001),
             "mm2" | "sqmm" => Self::new(UnitDimension::length(2), 0.000001),
             "km2" | "sqkm" => Self::new(UnitDimension::length(2), 1_000_000.0),
@@ -163,16 +158,13 @@ impl UnitDefinition {
             "yd2" | "sqyd" | "sy" | "squareyard" | "squareyards" => {
                 Self::new(UnitDimension::length(2), 0.83612736)
             }
-            "acre" | "acres" => {
-                Self::new(UnitDimension::length(2), 4046.8564224)
-            }
-            "ha" | "hectare" | "hectares" => {
-                Self::new(UnitDimension::length(2), 10_000.0)
-            }
+            "acre" | "acres" => Self::new(UnitDimension::length(2), 4046.8564224),
+            "ha" | "hectare" | "hectares" => Self::new(UnitDimension::length(2), 10_000.0),
 
             // Volume: SI base is cubic metres.
-            "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre"
-            | "cubicmetres" => Self::new(UnitDimension::length(3), 1.0),
+            "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre" | "cubicmetres" => {
+                Self::new(UnitDimension::length(3), 1.0)
+            }
             "cm3" | "cucm" => Self::new(UnitDimension::length(3), 0.000001),
             "mm3" | "cumm" => Self::new(UnitDimension::length(3), 0.000000001),
             "ft3" | "cuft" | "cf" | "cubicfoot" | "cubicfeet" => {
@@ -195,23 +187,14 @@ impl UnitDefinition {
             }
 
             // Mass: SI base is kilograms. "ton" is a US short ton.
-            "kg" | "kilogram" | "kilograms" => {
-                Self::new(UnitDimension::mass(1), 1.0)
+            "kg" | "kilogram" | "kilograms" => Self::new(UnitDimension::mass(1), 1.0),
+            "g" | "gram" | "grams" => Self::new(UnitDimension::mass(1), 0.001),
+            "mg" | "milligram" | "milligrams" => Self::new(UnitDimension::mass(1), 0.000001),
+            "lb" | "lbs" | "pound" | "pounds" => Self::new(UnitDimension::mass(1), 0.45359237),
+            "oz" | "ounce" | "ounces" => Self::new(UnitDimension::mass(1), 0.028349523125),
+            "t" | "tonne" | "tonnes" | "metricton" | "metrictonne" | "metrictonnes" => {
+                Self::new(UnitDimension::mass(1), 1000.0)
             }
-            "g" | "gram" | "grams" => {
-                Self::new(UnitDimension::mass(1), 0.001)
-            }
-            "mg" | "milligram" | "milligrams" => {
-                Self::new(UnitDimension::mass(1), 0.000001)
-            }
-            "lb" | "lbs" | "pound" | "pounds" => {
-                Self::new(UnitDimension::mass(1), 0.45359237)
-            }
-            "oz" | "ounce" | "ounces" => {
-                Self::new(UnitDimension::mass(1), 0.028349523125)
-            }
-            "t" | "tonne" | "tonnes" | "metricton" | "metrictonne"
-            | "metrictonnes" => Self::new(UnitDimension::mass(1), 1000.0),
             "ton" | "tons" | "shortton" | "shorttons" | "uston" | "ustons" => {
                 Self::new(UnitDimension::mass(1), 907.18474)
             }
@@ -299,13 +282,9 @@ impl UnitDefinition {
             ),
 
             // Count and dimensionless values.
-            "ea" | "each" | "count" | "counts" | "unit" | "units" | "pc"
-            | "pcs" | "piece" | "pieces" | "item" | "items" => {
-                Self::new(UnitDimension::count(), 1.0)
-            }
-            "1" | "unitless" | "dimensionless" => {
-                Self::new(UnitDimension::DIMENSIONLESS, 1.0)
-            }
+            "ea" | "each" | "count" | "counts" | "unit" | "units" | "pc" | "pcs" | "piece"
+            | "pieces" | "item" | "items" => Self::new(UnitDimension::count(), 1.0),
+            "1" | "unitless" | "dimensionless" => Self::new(UnitDimension::DIMENSIONLESS, 1.0),
             _ => return None,
         };
         Some(unit)
@@ -711,9 +690,10 @@ impl TakeoffAssembly {
                 let actual = component
                     .formula
                     .infer_dimension(quantity_dimension, &parameter_dimensions)?;
-                if let (Some(expected), Some(actual)) =
-                    (UnitDefinition::from_label(&component.unit).map(|unit| unit.dimension), actual)
-                {
+                if let (Some(expected), Some(actual)) = (
+                    UnitDefinition::from_label(&component.unit).map(|unit| unit.dimension),
+                    actual,
+                ) {
                     if expected != actual {
                         return Err(AssemblyError::ComponentDimensionMismatch {
                             component: component.name.clone(),
@@ -799,8 +779,9 @@ impl TakeoffAssembly {
         self.components
             .iter()
             .map(|component| {
-                let si_quantity =
-                    component.formula.evaluate(measured_quantity, &formula_parameters)?;
+                let si_quantity = component
+                    .formula
+                    .evaluate(measured_quantity, &formula_parameters)?;
                 if si_quantity < 0.0 {
                     return Err(AssemblyError::NegativeQuantity(component.name.clone()));
                 }
@@ -831,8 +812,7 @@ impl TakeoffAssembly {
                     si_quantity
                 };
 
-                let waste_adjusted_quantity =
-                    quantity * (1.0 + component.waste_percent / 100.0);
+                let waste_adjusted_quantity = quantity * (1.0 + component.waste_percent / 100.0);
                 if !waste_adjusted_quantity.is_finite() {
                     return Err(AssemblyError::NonFiniteResult);
                 }
@@ -1146,8 +1126,7 @@ mod tests {
         );
 
         let result = assembly.evaluate(1.0, &BTreeMap::new()).unwrap();
-        let expected_short_tons =
-            (150.0 * 0.45359237 / 0.028316846592) / 907.18474;
+        let expected_short_tons = (150.0 * 0.45359237 / 0.028316846592) / 907.18474;
         assert!((result[0].quantity - expected_short_tons).abs() < 1e-10);
     }
 

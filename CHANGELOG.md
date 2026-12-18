@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added opt-in dimensional validation for takeoff assembly formulas. Recognized metric, imperial, and common construction labels are assigned length, area, volume, count, or dimensionless types; addition/subtraction require matching types, multiplication/division propagate dimensions, and recognized component output units are checked. New definitions and built-in templates enable validation by default. Older saved assemblies default to the previous permissive behavior and can be upgraded in the editor. Unit labels classify dimensions only; numeric values remain SI-based and are not converted.
+
 - Added a Preferences keyboard-shortcut editor covering project, editing, navigation, takeoff, markup, and tool commands. Users can capture new keys/modifier combinations, clear bindings, and restore defaults; changes persist in the per-user application data folder. Escape now cancels pending work and activates the Pan/Selection tool by default. Dimension can be assigned a shortcut; the existing context-sensitive A behavior is retained.
 - Fixed theme-aware dimension labels to read the active egui style through `Context::global_style()` (compatible with the pinned egui 0.38 API).
 - Added a three-click **Dimension** markup tool with calibrated metric/imperial length labels, extension lines, arrowheads, live preview, selection, endpoint/offset handles, copy/paste, and project persistence. Uncalibrated pages show page-pixel lengths.

@@ -26,6 +26,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 - Takeoff item definitions, color-coded overlays, waste factors, and quantity rollups.
 - Reusable takeoff assemblies with safe formula trees, parameter defaults and per-item overrides, starting templates for concrete slabs, sidewalks, curb/gutter, aggregate base, excavation, and backfill; component quantities and waste-adjusted values appear in the takeoff panel and CSV export.
 - Project-level Takeoff Assembly Editor: create definitions for Linear, Area, Count, and Volume; duplicate, rename, and delete assemblies; edit parameter defaults/bounds; add, remove, reorder, and configure output components; and build formulas from measured quantity, constants, parameters, and arithmetic.
+- Optional dimensional validation for assembly formulas. New definitions and built-in templates enable checks by default: addition/subtraction require matching dimensions, multiplication/division propagate dimensions, and recognized component output units are checked. Older project definitions retain their previous behavior until validation is enabled.
 - A unified right-side dock for Takeoff Items and Properties, with draggable tab ordering and independently movable native OS windows that can be docked again.
 - JSON project files that retain drawing references, calibration, takeoff items, and measurements.
 - A separate AI-provider crate with an OpenAI Responses API adapter. It accepts page images and returns typed, reviewable takeoff proposals; it does not silently write measurements into a bid.
@@ -35,7 +36,7 @@ PlanCrawler is an early-stage, native desktop takeoff application. Its goal is t
 
 ## Current limitations
 
-This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: stronger dimensional/unit-aware validation, a shared assembly template library across projects, a broader construction formula/input library, bid-ready Excel workbook export and richer detailed CSV options, numeric/dimension-aware precision input, multiple calibration zones and scale carryover, drawing layers and advanced annotation tools, OCR and symbol libraries, automatic legend recognition, revision comparison, and a built-in local vision-model runtime. Initial vector path snapping and orthogonal/45-degree constraints are implemented; embedded image bounds/content are not currently indexed.
+This is an early MVP, not yet a feature-complete replacement for PlanSwift or Bluebeam. Still planned: broader dimensional coverage (including mass-based units), explicit unit conversion, dimensional checking for custom unit labels, a shared assembly template library across projects, a broader construction formula/input library, bid-ready Excel workbook export and richer detailed CSV options, numeric/dimension-aware precision input, multiple calibration zones and scale carryover, drawing layers and advanced annotation tools, OCR and symbol libraries, automatic legend recognition, revision comparison, and a built-in local vision-model runtime. Initial vector path snapping and orthogonal/45-degree constraints are implemented; embedded image bounds/content are not currently indexed.
 
 ## Quick start
 

@@ -110,6 +110,14 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Delete a saved assembly and verify the confirmation explains linked items will be unassigned; confirm deletion and verify item overrides are cleared and the project still validates.
 - [ ] Change a linked assembly's measurement kind and Apply; verify incompatible takeoff items are detached rather than left referencing an invalid definition.
 - [ ] Close and reopen the editor with unsaved draft changes; verify only changes explicitly applied to the project are persisted.
+- [ ] Verify built-in assemblies and newly created definitions have **Validate formula dimensions** enabled by default.
+- [ ] Confirm Area × depth produces a Volume output and Linear × cross-section area produces a Volume output without validation errors.
+- [ ] Attempt to add/subtract incompatible dimensions (for example, Area + Length); verify Apply is blocked and the error identifies the incompatible operation.
+- [ ] Change a valid component output from m³ to m²; verify the output-dimension mismatch blocks Apply.
+- [ ] Verify LF, SF, CY, metric length/area/volume labels, and ea are recognized as their expected dimensions.
+- [ ] Disable dimensional validation and verify a legacy/custom formula can still be saved when its labels are not recognized.
+- [ ] Open a project created before dimensional validation; verify its assemblies default to unchecked and remain loadable. Enable validation on a compatible definition, save, reopen, and confirm the setting persists.
+- [ ] Use an unknown/custom unit label in a parameter or output; verify the expression is not dimension-checked and no conversion is implied.
 
 ### Measurement and scale
 

@@ -3,7 +3,7 @@
 ## Latest implementation — SI-backed assembly unit conversion (2026-12-18)
 
 - Added conversion between recognized parameter/output units and SI values, including mass/density/count dimensions. New and built-in assemblies enable conversion by default; older saved definitions remain compatible until the option is enabled.
-- The user reports that the preceding Windows build was tested and working. This conversion milestone itself still needs exact-revision Rust CI and a Windows test package/manual regression.
+- The user reports that the preceding Windows build was tested and working. This conversion milestone itself still needs exact-revision Rust CI run [50403536435](https://github.com/maizesclanker/PlanCrawler/actions/runs/50403536435) and a Windows test package/manual regression.
 - Next: complete verification, then implement the bid-ready Excel workbook, expand construction assemblies, and add shared assembly-template import/export.
 
 ## Latest implementation — dimensional formula validation (2026-12-18)

@@ -1,3 +1,15 @@
+## 2026-12-18 — Dimension-aware takeoff assembly formulas
+
+- Continued from the latest main-branch state after editable keyboard shortcuts and the Dimension/theme/automatic-item milestone. Reviewed the assembly core, editor, backlog, roadmap, changelog, workflow guide, and regression plan.
+- Added a unit-dimension model for length, area, volume, count, and dimensionless values. Formula addition/subtraction require matching known dimensions; multiplication/division combine exponents; recognized component output units are compared with the inferred formula dimension.
+- Recognizes common metric and imperial labels plus construction abbreviations (LF, SF, CY, EA). Unknown/custom labels remain untyped, preserving custom-label flexibility but skipping dimensional guarantees for those expressions.
+- Added the Validate formula dimensions control. New definitions and built-in assemblies enable checks by default. A missing serialized flag defaults to false, preserving existing .plan assemblies; users can enable checks on legacy definitions after reviewing them.
+- Values remain in SI; unit labels do not convert values. Mass dimensions, explicit conversion, and custom-unit definitions are intentionally deferred.
+- Added five core regression tests covering built-in preset validity, incompatible addition, output-unit mismatch, common unit aliases, and backward-compatible deserialization/upgrading of legacy assemblies.
+- Source commits: 7e0f701ca17f633d3723196db7cc79a33929cb7e, 8f7c6f04509e629c35d29363d4c24fce32e55c84, 9872e966b38b5b2581feb742223a65b1d25a35e1, 5d8095aaba48141bee1bc111ffe0937181cd0a31, and latest source commit 1719547137dfce9014c2a459cab24653ffe41f9c.
+- Rust CI run 50400164218 was in progress when this note was written. Local Cargo build was unavailable because the container could not resolve github.com. The Windows package workflow is manual/tag-triggered under the current policy; no exact-revision Windows runtime result is available.
+- Manual Windows regression should cover built-in outputs, failed Apply for incompatible formulas, legacy-project loading, toggling validation, save/reopen persistence, and unknown custom unit labels. See docs/REGRESSION_TEST_PLAN.md.
+
 ## 2026-12-09 — Configurable recovery preferences
 
 - User confirmed Debian desktop access is available again and can run a quick manual test while implementation continues.

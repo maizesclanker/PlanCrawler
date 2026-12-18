@@ -2,6 +2,14 @@
 
 ## Latest implementation — 2026-12-18
 
+## Latest implementation — formula dimensional validation (2026-12-18)
+
+- Added dimensional checks for recognized length, area, volume, count, and dimensionless units. New and built-in assemblies enable validation by default; older definitions remain compatible until the user enables it.
+- Five core regression tests cover preset validity, incompatible addition, component output mismatch, construction aliases, and legacy JSON compatibility.
+- Source revision 1719547 is awaiting Rust CI run [50400164218](https://github.com/maizesclanker/PlanCrawler/actions/runs/50400164218). Windows manual regression remains outstanding.
+- Next: verify the exact revision, manually test assembly validation on Windows, then extend unit coverage/conversions and continue civil/site assemblies and bid-ready exports.
+
+
 - Added Preferences keyboard-shortcut editor, per-user persistence, clear/reassign/reset actions, and optional Dimension binding. Escape now cancels the active command and switches to Pan/Selection by default.
 - Rust CI passed on `f9a531c` (105 tests, formatting and Clippy). The next verification gate is the Windows x64 package and manual checks for key capture, conflicting bindings, modifier combinations, restart persistence, Escape during in-progress geometry, and focus guards.
 - Follow-up priorities: persist the other global preferences (theme/units/cursor), add numeric dimension entry and formatting, improve dimensional validation for takeoff formulas, and expand civil/site assemblies and bid-ready exports.
@@ -12,7 +20,7 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 ## Active priorities — 2026-12-17
 
 1. **CI and manual Windows validation (highest priority).** Confirm the assembly-editor source commit builds and passes Rust CI, then exercise W start/finish, arcs, OSNAP, editor CRUD/formulas, existing presets, CSV, and save/reopen on a representative plan.
-2. **Improve formula confidence.** Add dimensional compatibility checks and explicit unit semantics/conversions; reject dimensionally incompatible formulas before they affect schedules. A live sample formula preview is implemented.
+2. **Extend formula confidence.** Initial dimension checks now cover recognized length, area, volume, count, and dimensionless labels. Add mass-based dimensions, explicit unit conversions, and a supported custom-unit definition model; continue testing against estimating workflows.
 3. **Reusable template exchange.** Add import/export or a shared project-independent library while keeping each project's copied definitions independently editable.
 4. **Expand construction assemblies.** Add footing/curb variants and relevant site items including erosion control and traffic control; keep formula evaluation deterministic, SI-based, and tested.
 5. **Bid-ready exports.** Add per-measurement CSV and Excel summary/detail sheets with drawing/page references, units, waste-adjusted totals, and uncalibrated warnings.

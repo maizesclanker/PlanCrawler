@@ -1,12 +1,13 @@
 # PlanCrawler conversation archive index
 
-_Last curated: 2026-12-17_
+_Last curated: 2026-12-18_
 
 This index covers PlanCrawler-related ChatGPT project conversations known to the current assistant context. It does not include unrelated PdfPuller or SiteCalc conversations.
 
 ## Available summaries
 
 | Date | Conversation / topic | Summary file |
+| 2026-12-18 | Dimension-aware takeoff assembly formulas, legacy compatibility, and regression coverage | [2026-12-18-dimensional-validation.md](conversations/2026-12-18-dimensional-validation.md) |
 | 2026-12-11 | Create Rust Takeoff Software — vector-backed PDF renderer | See `SESSION_LOG.md`; SVG scene pipeline, viewport-only rendering, known fidelity limits, and pending Windows validation. |
 |---|---|---|
 | 2026-12-01 | Create Rust Takeoff Software — initial foundation | [2026-12-01-foundation.md](conversations/2026-12-01-foundation.md) |
@@ -20,6 +21,7 @@ This index covers PlanCrawler-related ChatGPT project conversations known to the
 - 2026-12-17 — Fixed arc preview rendering so only the curved segment is drawn and midpoint construction legs are hidden. See [2026-12-17 arc preview summary](conversations/2026-12-17-arc-preview.md) and `SESSION_LOG.md`.
 - 2026-12-17 — Updated W to commit pending takeoff/markup actions and start a new drawing for the selected takeoff item when idle; added the first reusable civil/site assembly formula engine, templates, per-item overrides, component schedule, and CSV rows. See the latest `SESSION_LOG.md`, `docs/TAKEOFF_WORKFLOW.md`, and `docs/ROADMAP.md`.
 - 2026-12-17 — Added the visual Takeoff Assembly Editor for project-owned definitions, parameters, components, recursive formulas, and live sample-quantity preview. See the latest `SESSION_LOG.md`, `docs/TAKEOFF_WORKFLOW.md`, and `docs/REGRESSION_TEST_PLAN.md`; CI and Windows field validation are tracked there.
+- 2026-12-18 — Added dimension-aware validation for known assembly formula units, with a legacy-compatible opt-in flag and editor control. See [the 2026-12-18 dimensional-validation summary](conversations/2026-12-18-dimensional-validation.md), CURRENT_STATE.md, and the regression test plan.
 - 2026-12-17 — Re-ranked the next PlanCrawler milestones after 84 passing tests and successful Windows/Debian packaging: real-plan Windows validation, civil/site takeoff assemblies, bid-ready exports, geometry precision, multi-zone calibration, then advanced review/AI work. See `docs/ROADMAP.md`, `project_context/BACKLOG.md`, and the latest `SESSION_LOG.md` entry.
 
 ## Archive completeness

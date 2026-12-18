@@ -1,3 +1,12 @@
+## Latest implementation — dimension-aware takeoff assembly formulas (2026-12-18)
+
+- Added formula dimension inference in the core crate for length, area, volume, count, and dimensionless values. Addition/subtraction reject mismatched known dimensions; multiplication/division propagate exponents; recognized component output labels are checked against the inferred result.
+- Added recognition for common metric/imperial labels and civil-estimating abbreviations including LF, SF, CY, and EA. Unknown/custom labels remain untyped, preserving existing flexible labels but skipping dimensional guarantees for those expressions.
+- Added Validate formula dimensions to the Takeoff Assembly Editor. New definitions and built-in templates enable it by default. The serialized flag defaults to false when absent, so pre-feature project assemblies load with their previous permissive behavior and can be upgraded individually.
+- Numeric parameters and measured quantities remain SI-based. Unit labels are used for dimensional classification only; no conversion is performed. Mass-based units, explicit conversions, and custom unit definitions remain future work.
+- Regression coverage added for built-in preset validity, incompatible formula additions, output-unit mismatches, construction-unit aliases, and older serialized assemblies without the new flag.
+- Source commits: formula engine 7e0f701, editor control 8f7c6f0, label-normalization correction 9872e96, test-fixture correction 5d8095a, and formatting correction 1719547. Rust CI run [50400164218](https://github.com/maizesclanker/PlanCrawler/actions/runs/50400164218) is in progress; its result is not yet known. A local Cargo build could not be run because this environment cannot resolve github.com. A Windows package/runtime build for this exact revision has not been run.
+
 ## Latest implementation — editable keyboard shortcuts and Escape behavior (2026-12-18)
 
 - Replaced the fixed keyboard shortcut tuple with a centralized action/binding table covering all previously handled commands: project operations, undo/redo (including Ctrl/Cmd+Shift+Z), delete/copy/cut/paste, page navigation, fit page, Select/Pan, calibration, linear/area/perimeter/count, Pen, revision cloud, W finish/start, and A arc midpoint.

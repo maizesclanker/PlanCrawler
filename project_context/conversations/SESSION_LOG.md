@@ -1,3 +1,9 @@
+## 2026-12-18 — Unit conversion formatting follow-up
+
+- Rust CI run `50403095314` on source `2d3a42f` stopped at `cargo fmt --all --check`; workspace tests and Clippy were skipped. The formatter-only differences were applied in subsequent source commits `0871db0`, `b13d3bee`, and `f92eba8` (including the inch-symbol alias correction).
+- Latest source commit is `f92eba833652468a07490668bf460209aa1c6581`; Rust CI run `50403536435` was in progress when this note was appended. Do not report the conversion feature as CI-verified until formatting, tests, and Clippy pass on the exact commit.
+- The user confirmed the preceding Windows build was tested and working. This does not verify the new unit conversion feature; Windows package/manual regression is still required.
+
 ## 2026-12-18 — SI-backed assembly unit conversion
 
 - The user confirmed the preceding Windows build was tested and working. Continued with the next recommended milestone: unit conversion for assembly inputs and outputs. This confirmation applies to the prior build, not this new conversion revision.

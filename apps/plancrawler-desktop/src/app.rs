@@ -1879,8 +1879,7 @@ impl PlanCrawlerApp {
         else {
             return format!("{:.1} px (uncalibrated)", start.distance_to(end));
         };
-        let distance_m =
-            (dx * scale.meters_per_pixel_x()).hypot(dy * scale.meters_per_pixel_y());
+        let distance_m = (dx * scale.meters_per_pixel_x()).hypot(dy * scale.meters_per_pixel_y());
         match self.unit_system {
             UnitSystem::Metric => format!("{distance_m:.3} m"),
             UnitSystem::Imperial => format!(

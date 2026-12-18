@@ -81,3 +81,6 @@ For each future PlanCrawler conversation:
 - 2026-12-15 — Fixed PDF page-switch flashing by keeping the outgoing page as a tile preview until the incoming viewport is fully rendered; added a two-page inactive LRU and preserved preview zoom/pan. See latest `SESSION_LOG.md`, `CURRENT_STATE.md`, and `PDF_RENDERER_DESIGN.md`.
 
 - 2026-12-15 — Implemented the initial vector PDF object-snap index and full-width AutoCAD-style bottom OSNAP bar (END/MID/INT/NEA/CEN/QUAD), with page-space indexing, zoom-independent screen-pixel tolerance, cursor snap markers, and background index construction. Rust CI (82 tests/format/Clippy) and Debian packaging passed; Windows packaging is pending. Source commit `bcab51c`; see renderer design, current state, backlog, and session log.
+
+
+- 2026-12-17 — Resumed PlanCrawler development from `main`; confirmed Rust CI (96 tests), Windows x64 packaging, and Debian 13 packaging all passed for source `90b1a180c4d027da86f027d1d6fb43888e92add8`. Updated current state, backlog, and regression plan. Next implementation target is the visual takeoff assembly-definition editor after manual Windows field validation; see latest `SESSION_LOG.md`.

@@ -19,6 +19,7 @@ This index covers PlanCrawler-related ChatGPT project conversations known to the
 
 - 2026-12-17 — Fixed arc preview rendering so only the curved segment is drawn and midpoint construction legs are hidden. See [2026-12-17 arc preview summary](conversations/2026-12-17-arc-preview.md) and `SESSION_LOG.md`.
 - 2026-12-17 — Updated W to commit pending takeoff/markup actions and start a new drawing for the selected takeoff item when idle; added the first reusable civil/site assembly formula engine, templates, per-item overrides, component schedule, and CSV rows. See the latest `SESSION_LOG.md`, `docs/TAKEOFF_WORKFLOW.md`, and `docs/ROADMAP.md`.
+- 2026-12-17 — Added the first visual Takeoff Assembly Editor for project-owned definitions, parameters, components, and formula trees. See the latest `SESSION_LOG.md`, `docs/TAKEOFF_WORKFLOW.md`, and `docs/REGRESSION_TEST_PLAN.md`; CI and Windows field validation are tracked there.
 - 2026-12-17 — Re-ranked the next PlanCrawler milestones after 84 passing tests and successful Windows/Debian packaging: real-plan Windows validation, civil/site takeoff assemblies, bid-ready exports, geometry precision, multi-zone calibration, then advanced review/AI work. See `docs/ROADMAP.md`, `project_context/BACKLOG.md`, and the latest `SESSION_LOG.md` entry.
 
 ## Archive completeness

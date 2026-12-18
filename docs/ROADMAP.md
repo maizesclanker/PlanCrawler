@@ -37,7 +37,8 @@ The roadmap is directional; milestones will change as users test the application
 - [ ] Multiple calibration zones per page, named scale regions, and scale carryover controls.
 - [x] Initial reusable takeoff assembly model in `plancrawler-core`, with validated formula trees, parameter definitions/defaults, per-item overrides, and component outputs.
 - [x] First civil/site assembly presets: concrete slab, sidewalk, curb/gutter, aggregate base, excavation, and backfill; component waste and SI-unit quantity rollups appear in the takeoff panel and CSV export.
-- [ ] Full visual assembly-definition editor: create/copy/rename assemblies, add/edit component formulas, define parameters/ranges/units, and manage a project or shared template library.
+- [x] Project-level visual assembly editor: create, duplicate, rename, and delete definitions; manage parameter defaults/bounds; add, edit, remove, and reorder output components; build validated recursive formulas from quantities, constants, parameters, and arithmetic.
+- [ ] Formula preview, comprehensive dimensional/unit-aware validation, and a shared assembly template library that can be reused across projects.
 - [ ] Expand assembly coverage (curb variants, footings, granular excavation/backfill factors, erosion-control and traffic-control bid items) and add more formula operators/input types where required by validated use cases.
 - [x] CSV export includes base takeoff schedule rows and assigned assembly component quantities.
 - [ ] CSV export for detailed per-measurement takeoff data, drawing/page references, configurable grouping, and richer estimate fields.

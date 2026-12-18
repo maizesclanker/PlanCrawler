@@ -6,12 +6,12 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 
 ## Active priorities — 2026-12-17
 
-1. **Manual Windows validation (highest priority).** Test W start/finish behavior for Linear, Area, Volume, Perimeter, Count, Pen, and Rev cloud. Test repeated finish/start cycles, incomplete shapes, calibration guard, and keyboard focus behavior.
-2. **Validate initial takeoff assemblies.** Use a calibrated test page to check slab/sidewalk volumes, aggregate base, excavation/backfill depths, curb/gutter cross-section, waste, parameter overrides, CSV rows, and save/reopen. Confirm old projects with no assembly properties still load.
-3. **Complete assembly-definition management.** Build a full visual editor for project-owned templates, components, formulas, units, default/range constraints, add/remove/reorder, duplicate/rename, and safe validation.
-4. **Expand construction assemblies.** Add common footing/curb variants and relevant civil/site items. Keep formula evaluation deterministic and unit-aware in `plancrawler-core`, with explicit test fixtures and no arbitrary script execution.
-5. **Bid-ready exports.** Add per-measurement CSV and Excel summary/detail sheets with drawing/page references, quantities, units, waste-adjusted totals, and uncalibrated warnings.
-6. **Precision and scale.** Validate sampled arc measurement accuracy; add analytic arcs if needed, numeric length/angle entry, dimension-aware constraints, and multiple named calibration zones.
+1. **CI and manual Windows validation (highest priority).** Confirm the assembly-editor source commit builds and passes Rust CI, then exercise W start/finish, arcs, OSNAP, editor CRUD/formulas, existing presets, CSV, and save/reopen on a representative plan.
+2. **Improve formula confidence.** Add an in-editor sample quantity/output preview, dimensional compatibility checks, and explicit unit semantics/conversions; reject incompatible formulas before they affect schedules.
+3. **Reusable template exchange.** Add import/export or a shared project-independent library while keeping each project's copied definitions independently editable.
+4. **Expand construction assemblies.** Add footing/curb variants and relevant site items including erosion control and traffic control; keep formula evaluation deterministic, SI-based, and tested.
+5. **Bid-ready exports.** Add per-measurement CSV and Excel summary/detail sheets with drawing/page references, units, waste-adjusted totals, and uncalibrated warnings.
+6. **Precision and scale.** Validate sampled arc measurement error; add analytic arcs if warranted, numeric length/angle entry, dimension-aware constraints, and multiple named calibration zones.
 7. **Plan review/AI/release.** Annotation layers, revision comparison, OCR/symbol assist, human-approved AI proposals, local provider option, large-plan profiling, accessibility and privacy review.
 
 ## Latest source changes — 2026-12-17
@@ -21,9 +21,11 @@ This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.
 - Project persistence, per-item assembly parameters, and component schedule: `0431d6a`.
 - Assembly compatibility, schedule and backward-compatible project tests: `cf9f38a`.
 - Desktop assembly selection, parameter editing, preview and CSV export: `c16fa44`.
-- Follow-up: remove unused assembly template parameter `92d4b4a`; surface assembly calculation errors in UI/CSV `9d92b54`.
-- Latest source: `90b1a180c4d027da86f027d1d6fb43888e92add8`. Rust formatting, Clippy, and 96 workspace tests passed [run 50176116472](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116472). Debian 13 package passed [run 50176116461](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116461); Windows x64 packaging also passed [run 50176116459](https://github.com/maizesclanker/PlanCrawler/actions/runs/50176116459). Both versioned artifacts are available until 2027-01-16.
-- This is the initial assembly milestone, not a complete formula editor or bid workbook. Keep the remaining work above open.
+- Assembly editor implementation: `c2459054f49a09aa97de96dcfe6ae87bc4cd89ee`.
+- Component reorder boundary correction: `d28b3c70bb9b7a338b44b956467436707ccf8185`.
+- Rustfmt correction: `630bce961d34e686a5b7e5e74b17768179235121`.
+- Rust CI on the latest editor commit is running as run 50194623502. Debian and Windows package workflows are running as 50194623488 and 50194623406 respectively. The prior verified baseline remains 96 passing workspace tests and successful Windows/Debian packaging on `90b1a18`.
+- The editor provides project-level CRUD, parameter defaults/bounds, component add/edit/remove/reordering, waste settings, recursive formula editing, and apply-time validation. Formula preview, dimensional analysis, and shared template exchange remain open.
 
 ## Immediate follow-up / verification
 

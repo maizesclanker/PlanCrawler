@@ -1,6 +1,6 @@
 # PlanCrawler manual regression test plan
 
-_Latest fully verified baseline: 2026-12-17, source commit `90b1a180c4d027da86f027d1d6fb43888e92add8`. The assembly editor is in `630bce961d34e686a5b7e5e74b17768179235121`; its Rust, Windows, and Debian CI workflows are being checked separately.
+_Latest fully verified baseline: 2026-12-17, source commit `90b1a180c4d027da86f027d1d6fb43888e92add8`. The assembly editor and live preview are in `8c780cca33da581b5bc0ecb6dc930f383efda5d9`; Rust, Windows, and Debian CI workflows are being checked separately.
 
 This checklist supplements CI and should be run against the latest Windows x64 package on the user's target machine. A Debian 13 package is also produced in CI, but the user currently tests primarily on Windows. CI cannot prove visual fidelity on real PDFs, native window-manager behavior, or every live egui interaction.
 
@@ -74,6 +74,7 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Add an input parameter; edit its label, unit, default, minimum, and maximum; verify invalid bounds/default combinations block Apply.
 - [ ] Add multiple output components; edit names, units, waste, and formulas; move components up/down; remove a component; verify order and settings persist after Apply and save/reopen.
 - [ ] Build formulas using measured quantity, constants, input parameters, and nested arithmetic; verify unknown parameter references, division by zero, negative outputs, and non-finite values cannot be applied.
+- [ ] Change the formula preview sample quantity and verify component base/waste outputs update immediately using default parameter values; compare against a hand calculation.
 - [ ] Narrow a parameter's range below an already-linked takeoff item's override; verify Apply is blocked and the existing project definition is unchanged.
 - [ ] Delete a saved assembly and verify the confirmation explains linked items will be unassigned; confirm deletion and verify item overrides are cleared and the project still validates.
 - [ ] Change a linked assembly's measurement kind and Apply; verify incompatible takeoff items are detached rather than left referencing an invalid definition.

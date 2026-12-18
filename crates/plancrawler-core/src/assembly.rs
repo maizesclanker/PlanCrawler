@@ -55,7 +55,7 @@ impl UnitDimension {
             .replace('^', "")
             .chars()
             .filter(|character| {
-                !character.is_whitespace() && !matches!(character, '_' | '-' | '.' | '·')
+                !character.is_whitespace() && !matches!(*character, '_' | '-' | '.' | '·')
             })
             .collect::<String>();
 

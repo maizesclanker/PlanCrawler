@@ -7,7 +7,7 @@ pub mod storage;
 
 pub use assembly::{
     AssemblyComponent, AssemblyError, AssemblyFormula, AssemblyParameter, AssemblyQuantity,
-    TakeoffAssembly,
+    TakeoffAssembly, UnitDefinition, UnitDimension,
 };
 pub use bundle::{BundleError, export_project_bundle, import_project_bundle};
 pub use geometry::{

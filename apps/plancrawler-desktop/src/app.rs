@@ -869,6 +869,7 @@ pub struct PlanCrawlerApp {
     show_assembly_editor: bool,
     assembly_editor_selection: Option<Uuid>,
     assembly_editor_draft: Option<TakeoffAssembly>,
+    assembly_preview_quantity: f64,
     confirm_delete_assembly: bool,
     unit_system: UnitSystem,
     show_orthogonal_crosshairs: bool,
@@ -1001,6 +1002,7 @@ impl PlanCrawlerApp {
             show_assembly_editor: false,
             assembly_editor_selection: None,
             assembly_editor_draft: None,
+            assembly_preview_quantity: 100.0,
             confirm_delete_assembly: false,
             unit_system: UnitSystem::Imperial,
             show_orthogonal_crosshairs: false,
@@ -4750,6 +4752,44 @@ impl PlanCrawlerApp {
                                 && to < draft.components.len()
                             {
                                 draft.components.swap(from, to);
+                            }
+
+                            ui.separator();
+                            ui.heading("Formula preview");
+                            ui.horizontal(|ui| {
+                                ui.label(format!(
+                                    "Sample takeoff quantity ({})",
+                                    draft.geometry_kind.unit_label()
+                                ));
+                                ui.add(
+                                    egui::DragValue::new(&mut self.assembly_preview_quantity)
+                                        .speed(1.0)
+                                        .range(0.0..=1_000_000_000.0),
+                                );
+                            });
+                            match draft.evaluate(
+                                self.assembly_preview_quantity,
+                                &std::collections::BTreeMap::new(),
+                            ) {
+                                Ok(preview) => {
+                                    for result in preview {
+                                        ui.small(format!(
+                                            "{}: {:.4} {} (with waste: {:.4} {})",
+                                            result.component_name,
+                                            result.quantity,
+                                            result.unit,
+                                            result.waste_adjusted_quantity,
+                                            result.unit
+                                        ));
+                                    }
+                                    ui.small("Preview uses the assembly's default parameter values.");
+                                }
+                                Err(error) => {
+                                    ui.colored_label(
+                                        Color32::YELLOW,
+                                        format!("Preview unavailable: {error}"),
+                                    );
+                                }
                             }
 
                             ui.separator();

@@ -4691,9 +4691,10 @@ impl PlanCrawlerApp {
                                 }
                             });
                             let formula_parameters = draft.parameters.clone();
+                            let component_count = draft.components.len();
                             let mut remove_component = None;
                             let mut move_component = None;
-                            for index in 0..draft.components.len() {
+                            for index in 0..component_count {
                                 ui.push_id(("assembly_component", index), |ui| {
                                     let component = &mut draft.components[index];
                                     ui.group(|ui| {
@@ -4704,7 +4705,7 @@ impl PlanCrawlerApp {
                                             }
                                             if ui
                                                 .add_enabled(
-                                                    index + 1 < assembly_list.len().max(draft.components.len()),
+                                                    index + 1 < component_count,
                                                     egui::Button::new("↓"),
                                                 )
                                                 .clicked()

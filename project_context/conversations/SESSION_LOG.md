@@ -1,3 +1,14 @@
+## 2026-12-18 — SI-backed assembly unit conversion
+
+- The user confirmed the preceding Windows build was tested and working. Continued with the next recommended milestone: unit conversion for assembly inputs and outputs. This confirmation applies to the prior build, not this new conversion revision.
+- Added public UnitDefinition/UnitDimension core APIs. Recognized parameter inputs (defaults, overrides, minimums, maximums) are expressed in their declared unit and converted to SI before formula evaluation. Recognized component outputs are converted from SI to their declared unit; waste is then applied to the output-unit quantity.
+- Expanded dimensional algebra to length, mass, and count; area, volume, density, mass-per-area, and mass-per-count are represented by dimensional exponents. The unit catalogue includes metric/US customary units, LF/SF/SY/CY, common density labels, and per-count mass labels.
+- Explicit conventions: gal = US liquid gallon; ton = US short ton. Unknown/custom labels remain unconverted. New definitions and built-in templates enable conversion; older serialized definitions default conversion off to preserve their previous SI-as-entered behavior.
+- Added tests for inches-to-SI, area and volume conversion, lb/kg/short ton, US gallon/fluid ounce, density dimensions, slab output in ft³, Count × lb/ea to ton, Volume × lb/ft³ to ton, and legacy conversion-off behavior.
+- Source commits: format cleanup `50fb134ba86bd66327fd507a14d0614326ed710e`; core conversion `bcb70bd658a1e3854629456515b24f8545dd8d12`; public exports `d01c8dd90b9e81c4d04cecec77dedfffefba00b6`; editor controls `17791d41ea252477de1b5d6a907d639f6e482bda`; alias correction `5521fa9ceed0ac58e2923e9aecd8c584d09afad5`; latest tests `2d3a42f286497c30d411943f6257eefc512f36a0`.
+- Exact-revision Rust CI is not yet confirmed. Earlier CI failures were at formatting-only checks on earlier commits; do not infer test or Clippy status. No Windows package for the unit-conversion revision has been produced or manually tested.
+- Follow-up: run Rust CI to completion, fix formatting/lint/test findings, then produce a Windows package and manually compare standard preset outputs plus inch/foot/volume/mass conversions. Next product milestone after verification is a bid-ready Excel summary/detail workbook.
+
 ## 2026-12-18 — Dimension-aware takeoff assembly formulas
 
 - Continued from the latest main-branch state after editable keyboard shortcuts and the Dimension/theme/automatic-item milestone. Reviewed the assembly core, editor, backlog, roadmap, changelog, workflow guide, and regression plan.

@@ -169,3 +169,11 @@ These are user-approved requirements or established architecture decisions. Chan
 - Each takeoff item may link to one compatible assembly and store independent parameter overrides. Components have a name, output unit, formula, and waste percentage. The base takeoff schedule remains available separately from the assembly component schedule.
 - New projects are seeded with the initial civil/site templates. Missing assembly fields in older project JSON default safely, and old items do not receive an assembly implicitly.
 - Initial templates are Concrete slab, Sidewalk, Aggregate base, Excavation, Backfill, and Curb and gutter. A full assembly-definition editor, broad unit/dimensional analysis, larger template library, and Excel bid workbook are still future work.
+
+
+## Visual assembly editor behavior — 2026-12-17
+
+- The first definition editor manages project-owned assemblies; editing a copied definition never mutates another project's definition or the built-in preset source.
+- Definition changes are staged as a draft and affect schedules only after the user presses Apply changes. Invalid formula trees, duplicate names, invalid parameter ranges, or linked-item overrides that no longer fit the definition prevent applying the draft.
+- Deleting an assembly or changing its measurement kind clears affected takeoff-item links and per-item overrides rather than leaving invalid project references.
+- Formula editing exposes only the serializable safe AST operations (measured quantity, constants, parameters, add, subtract, multiply, divide). Unit strings are descriptive labels at this stage; full dimensional analysis, conversions, formula preview, and cross-project template sharing remain future work.

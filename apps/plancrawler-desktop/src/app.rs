@@ -13,7 +13,8 @@ use pdfium_render::prelude::*;
 use plancrawler_core::{
     Drawing, LineType, MarkupBounds, Measurement, MeasurementGeometry, ObjectStyle, PageMarkup,
     PageMarkupGeometry, PageScale, Point2D, Project, RecoverySettings, RecoverySnapshot,
-    TakeoffAssembly, TakeoffItem, TakeoffKind, export_project_bundle, import_project_bundle,
+    AssemblyComponent, AssemblyFormula, AssemblyParameter, TakeoffAssembly, TakeoffItem,
+    TakeoffKind, export_project_bundle, import_project_bundle,
     list_recovery_snapshots, load_project, load_recovery_settings, load_recovery_snapshot,
     remove_recovery_snapshot, save_project, save_recovery_settings, save_recovery_snapshot,
 };
@@ -865,6 +866,10 @@ pub struct PlanCrawlerApp {
     new_item_kind: NewItemKind,
     new_item_depth_m: String,
     new_item_assembly_id: Option<Uuid>,
+    show_assembly_editor: bool,
+    assembly_editor_selection: Option<Uuid>,
+    assembly_editor_draft: Option<TakeoffAssembly>,
+    confirm_delete_assembly: bool,
     unit_system: UnitSystem,
     show_orthogonal_crosshairs: bool,
     crosshair_color: [u8; 3],
@@ -993,6 +998,10 @@ impl PlanCrawlerApp {
             new_item_kind: NewItemKind::Area,
             new_item_depth_m: "0.15".to_owned(),
             new_item_assembly_id: None,
+            show_assembly_editor: false,
+            assembly_editor_selection: None,
+            assembly_editor_draft: None,
+            confirm_delete_assembly: false,
             unit_system: UnitSystem::Imperial,
             show_orthogonal_crosshairs: false,
             crosshair_color: [255, 255, 255],
@@ -4131,7 +4140,20 @@ impl PlanCrawlerApp {
 
     fn show_takeoff_panel_contents(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
-            ui.heading("Takeoff items");
+            ui.horizontal(|ui| {
+                ui.heading("Takeoff items");
+                if ui.button("Manage assemblies…").clicked() {
+                    self.show_assembly_editor = true;
+                    if self.assembly_editor_selection.is_none() {
+                        self.assembly_editor_selection =
+                            self.project.assemblies.first().map(|assembly| assembly.id);
+                        self.assembly_editor_draft = self
+                            .assembly_editor_selection
+                            .and_then(|id| self.project.assemblies.iter().find(|a| a.id == id))
+                            .cloned();
+                    }
+                }
+            });
             ui.small(format!(
                 "Display units: {} (Preferences)",
                 self.unit_system.label()
@@ -4390,6 +4412,573 @@ impl PlanCrawlerApp {
                 }
             });
         });
+        self.show_assembly_editor_window(ui.ctx());
+    }
+
+    fn show_assembly_editor_window(&mut self, ctx: &egui::Context) {
+        if !self.show_assembly_editor {
+            return;
+        }
+
+        let mut open = self.show_assembly_editor;
+        egui::Window::new("Takeoff Assembly Editor")
+            .id(egui::Id::new("takeoff_assembly_editor"))
+            .open(&mut open)
+            .default_width(900.0)
+            .default_height(680.0)
+            .resizable(true)
+            .show(ctx, |ui| self.show_assembly_editor_contents(ui));
+        self.show_assembly_editor = open;
+    }
+
+    fn new_assembly_draft(kind: TakeoffKind) -> TakeoffAssembly {
+        let (name, unit) = match kind {
+            TakeoffKind::Linear => ("New linear assembly", "m"),
+            TakeoffKind::Area => ("New area assembly", "m²"),
+            TakeoffKind::Count => ("New count assembly", "ea"),
+            TakeoffKind::Volume => ("New volume assembly", "m³"),
+        };
+        TakeoffAssembly::new(
+            name,
+            kind,
+            Vec::new(),
+            vec![AssemblyComponent {
+                name: "Output".to_owned(),
+                unit: unit.to_owned(),
+                formula: AssemblyFormula::Quantity,
+                waste_percent: 0.0,
+            }],
+        )
+    }
+
+    fn show_assembly_editor_contents(&mut self, ui: &mut egui::Ui) {
+        let assembly_list: Vec<(Uuid, String)> = self
+            .project
+            .assemblies
+            .iter()
+            .map(|assembly| (assembly.id, assembly.name.clone()))
+            .collect();
+
+        let mut apply_clicked = false;
+        let mut delete_clicked = false;
+
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.set_min_width(205.0);
+                ui.heading("Project assemblies");
+                ui.small(format!("{} definition(s)", assembly_list.len()));
+                egui::ScrollArea::vertical()
+                    .id_salt("assembly_editor_list")
+                    .max_height(420.0)
+                    .show(ui, |ui| {
+                        for (id, name) in &assembly_list {
+                            if ui
+                                .selectable_label(
+                                    self.assembly_editor_selection == Some(*id),
+                                    name,
+                                )
+                                .clicked()
+                            {
+                                self.assembly_editor_selection = Some(*id);
+                                self.assembly_editor_draft = self
+                                    .project
+                                    .assemblies
+                                    .iter()
+                                    .find(|assembly| assembly.id == *id)
+                                    .cloned();
+                                self.confirm_delete_assembly = false;
+                            }
+                        }
+                    });
+
+                ui.separator();
+                ui.label("New assembly");
+                ui.horizontal_wrapped(|ui| {
+                    for (kind, label) in [
+                        (TakeoffKind::Linear, "Linear"),
+                        (TakeoffKind::Area, "Area"),
+                        (TakeoffKind::Count, "Count"),
+                        (TakeoffKind::Volume, "Volume"),
+                    ] {
+                        if ui.small_button(label).clicked() {
+                            let draft = Self::new_assembly_draft(kind);
+                            self.assembly_editor_selection = Some(draft.id);
+                            self.assembly_editor_draft = Some(draft);
+                            self.confirm_delete_assembly = false;
+                        }
+                    }
+                });
+
+                let has_selection = self.assembly_editor_draft.is_some();
+                ui.add_enabled_ui(has_selection, |ui| {
+                    if ui.button("Duplicate").clicked() {
+                        if let Some(mut duplicate) = self.assembly_editor_draft.clone() {
+                            duplicate.id = Uuid::new_v4();
+                            duplicate.name = format!("{} Copy", duplicate.name);
+                            self.assembly_editor_selection = Some(duplicate.id);
+                            self.assembly_editor_draft = Some(duplicate);
+                            self.confirm_delete_assembly = false;
+                        }
+                    }
+                    if ui.button("Delete…").clicked() {
+                        self.confirm_delete_assembly = true;
+                    }
+                });
+
+                if self.confirm_delete_assembly {
+                    ui.group(|ui| {
+                        ui.label("Delete this assembly?");
+                        ui.small("Linked takeoff items will be unassigned.");
+                        ui.horizontal(|ui| {
+                            if ui.button("Delete").clicked() {
+                                delete_clicked = true;
+                            }
+                            if ui.button("Cancel").clicked() {
+                                self.confirm_delete_assembly = false;
+                            }
+                        });
+                    });
+                }
+            });
+
+            ui.separator();
+
+            ui.vertical(|ui| {
+                ui.set_min_width(570.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("assembly_editor_detail")
+                    .show(ui, |ui| {
+                        if let Some(draft) = self.assembly_editor_draft.as_mut() {
+                            ui.heading("Assembly definition");
+                            ui.horizontal(|ui| {
+                                ui.label("Name");
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut draft.name)
+                                        .desired_width(300.0),
+                                );
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label("Measurement type");
+                                egui::ComboBox::from_id_salt("assembly_geometry_kind")
+                                    .selected_text(match draft.geometry_kind {
+                                        TakeoffKind::Linear => "Linear",
+                                        TakeoffKind::Area => "Area",
+                                        TakeoffKind::Count => "Count",
+                                        TakeoffKind::Volume => "Volume",
+                                    })
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(
+                                            &mut draft.geometry_kind,
+                                            TakeoffKind::Linear,
+                                            "Linear",
+                                        );
+                                        ui.selectable_value(
+                                            &mut draft.geometry_kind,
+                                            TakeoffKind::Area,
+                                            "Area",
+                                        );
+                                        ui.selectable_value(
+                                            &mut draft.geometry_kind,
+                                            TakeoffKind::Count,
+                                            "Count",
+                                        );
+                                        ui.selectable_value(
+                                            &mut draft.geometry_kind,
+                                            TakeoffKind::Volume,
+                                            "Volume",
+                                        );
+                                    });
+                            });
+                            ui.small(format!("Definition ID: {}", draft.id));
+                            ui.separator();
+
+                            ui.collapsing("Inputs / parameters", |ui| {
+                                ui.small(
+                                    "Parameters are independently overrideable on each takeoff item.",
+                                );
+                                let mut remove_parameter = None;
+                                for index in 0..draft.parameters.len() {
+                                    ui.push_id(("assembly_parameter", index), |ui| {
+                                        let parameter = &mut draft.parameters[index];
+                                        ui.group(|ui| {
+                                            ui.horizontal(|ui| {
+                                                ui.strong(&parameter.label);
+                                                ui.small(format!("Key: {}", parameter.key));
+                                                if ui.small_button("Remove").clicked() {
+                                                    remove_parameter = Some(index);
+                                                }
+                                            });
+                                            ui.horizontal(|ui| {
+                                                ui.label("Label");
+                                                ui.add(
+                                                    egui::TextEdit::singleline(&mut parameter.label)
+                                                        .desired_width(150.0),
+                                                );
+                                                ui.label("Unit");
+                                                ui.add(
+                                                    egui::TextEdit::singleline(&mut parameter.unit)
+                                                        .desired_width(65.0),
+                                                );
+                                            });
+                                            ui.horizontal(|ui| {
+                                                ui.label("Default");
+                                                ui.add(
+                                                    egui::DragValue::new(&mut parameter.default_value)
+                                                        .speed(0.01),
+                                                );
+                                                let mut has_minimum = parameter.minimum.is_some();
+                                                if ui.checkbox(&mut has_minimum, "Minimum").changed() {
+                                                    parameter.minimum =
+                                                        has_minimum.then_some(0.0);
+                                                }
+                                                if let Some(minimum) = parameter.minimum.as_mut() {
+                                                    ui.add(
+                                                        egui::DragValue::new(minimum)
+                                                            .speed(0.01)
+                                                            .prefix("≥ "),
+                                                    );
+                                                }
+                                                let mut has_maximum = parameter.maximum.is_some();
+                                                if ui.checkbox(&mut has_maximum, "Maximum").changed() {
+                                                    parameter.maximum =
+                                                        has_maximum.then_some(10.0);
+                                                }
+                                                if let Some(maximum) = parameter.maximum.as_mut() {
+                                                    ui.add(
+                                                        egui::DragValue::new(maximum)
+                                                            .speed(0.01)
+                                                            .prefix("≤ "),
+                                                    );
+                                                }
+                                            });
+                                        });
+                                    });
+                                }
+                                if let Some(index) = remove_parameter {
+                                    draft.parameters.remove(index);
+                                }
+                                if ui.button("Add input").clicked() {
+                                    let mut suffix = draft.parameters.len() + 1;
+                                    let key = loop {
+                                        let candidate = format!("parameter_{suffix}");
+                                        if !draft.parameters.iter().any(|p| p.key == candidate) {
+                                            break candidate;
+                                        }
+                                        suffix += 1;
+                                    };
+                                    draft.parameters.push(AssemblyParameter {
+                                        key,
+                                        label: format!("Input {suffix}"),
+                                        unit: "m".to_owned(),
+                                        default_value: 0.15,
+                                        minimum: Some(0.0),
+                                        maximum: Some(10.0),
+                                    });
+                                }
+                            });
+
+                            ui.separator();
+                            ui.horizontal(|ui| {
+                                ui.heading("Output components");
+                                if ui.button("Add component").clicked() {
+                                    let unit = draft.geometry_kind.unit_label().to_owned();
+                                    draft.components.push(AssemblyComponent {
+                                        name: format!("Component {}", draft.components.len() + 1),
+                                        unit,
+                                        formula: AssemblyFormula::Quantity,
+                                        waste_percent: 0.0,
+                                    });
+                                }
+                            });
+                            let formula_parameters = draft.parameters.clone();
+                            let mut remove_component = None;
+                            let mut move_component = None;
+                            for index in 0..draft.components.len() {
+                                ui.push_id(("assembly_component", index), |ui| {
+                                    let component = &mut draft.components[index];
+                                    ui.group(|ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.strong(format!("Component {}", index + 1));
+                                            if ui.add_enabled(index > 0, egui::Button::new("↑")).clicked() {
+                                                move_component = Some((index, index - 1));
+                                            }
+                                            if ui
+                                                .add_enabled(
+                                                    index + 1 < assembly_list.len().max(draft.components.len()),
+                                                    egui::Button::new("↓"),
+                                                )
+                                                .clicked()
+                                            {
+                                                move_component = Some((index, index + 1));
+                                            }
+                                            if ui.small_button("Remove").clicked() {
+                                                remove_component = Some(index);
+                                            }
+                                        });
+                                        ui.horizontal(|ui| {
+                                            ui.label("Name");
+                                            ui.add(
+                                                egui::TextEdit::singleline(&mut component.name)
+                                                    .desired_width(170.0),
+                                            );
+                                            ui.label("Output unit");
+                                            ui.add(
+                                                egui::TextEdit::singleline(&mut component.unit)
+                                                    .desired_width(75.0),
+                                            );
+                                            ui.label("Waste %");
+                                            ui.add(
+                                                egui::DragValue::new(&mut component.waste_percent)
+                                                    .speed(0.1)
+                                                    .range(0.0..=1000.0),
+                                            );
+                                        });
+                                        Self::show_assembly_formula_editor(
+                                            ui,
+                                            &mut component.formula,
+                                            &formula_parameters,
+                                            egui::Id::new(("assembly_formula", index)),
+                                        );
+                                    });
+                                });
+                            }
+                            if let Some(index) = remove_component {
+                                draft.components.remove(index);
+                            }
+                            if let Some((from, to)) = move_component
+                                && to < draft.components.len()
+                            {
+                                draft.components.swap(from, to);
+                            }
+
+                            ui.separator();
+                            let validation_error = draft.validate().err().map(|error| error.to_string());
+                            let duplicate_name = self.project.assemblies.iter().any(|existing| {
+                                existing.id != draft.id
+                                    && existing.name.trim().eq_ignore_ascii_case(draft.name.trim())
+                            });
+                            let linked_override_error = self
+                                .project
+                                .takeoff_items
+                                .iter()
+                                .filter(|item| item.assembly_id == Some(draft.id))
+                                .find_map(|item| {
+                                    draft
+                                        .resolve_parameters(&item.assembly_parameters)
+                                        .err()
+                                        .map(|error| {
+                                            format!(
+                                                "Takeoff item '{}' has an override incompatible with this definition: {error}",
+                                                item.name
+                                            )
+                                        })
+                                });
+                            let apply_error = validation_error
+                                .or(linked_override_error)
+                                .or_else(|| {
+                                    duplicate_name.then(|| {
+                                        "Another assembly already uses this name.".to_owned()
+                                    })
+                                });
+                            if let Some(error) = &apply_error {
+                                ui.colored_label(Color32::YELLOW, error);
+                            } else {
+                                ui.small("Changes are staged in this editor until applied.");
+                            }
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add_enabled(
+                                        apply_error.is_none(),
+                                        egui::Button::new("Apply changes"),
+                                    )
+                                    .clicked()
+                                {
+                                    apply_clicked = true;
+                                }
+                            });
+                        } else {
+                            ui.heading("Assembly definition");
+                            ui.label("Select an assembly or create a new one.");
+                            ui.small(
+                                "Assemblies are stored in the project and can be reused by compatible takeoff items.",
+                            );
+                        }
+                    });
+            });
+        });
+
+        if delete_clicked
+            && let Some(assembly_id) = self.assembly_editor_selection
+        {
+            self.project.assemblies.retain(|assembly| assembly.id != assembly_id);
+            for item in &mut self.project.takeoff_items {
+                if item.assembly_id == Some(assembly_id) {
+                    item.assembly_id = None;
+                    item.assembly_parameters.clear();
+                }
+            }
+            self.project.touch();
+            self.assembly_editor_selection = self.project.assemblies.first().map(|a| a.id);
+            self.assembly_editor_draft = self
+                .assembly_editor_selection
+                .and_then(|id| self.project.assemblies.iter().find(|a| a.id == id))
+                .cloned();
+            self.confirm_delete_assembly = false;
+            self.status = "Takeoff assembly deleted; linked items were unassigned.".to_owned();
+        }
+
+        if apply_clicked
+            && let Some(draft) = self.assembly_editor_draft.clone()
+        {
+            if let Some(index) = self
+                .project
+                .assemblies
+                .iter()
+                .position(|assembly| assembly.id == draft.id)
+            {
+                let previous_kind = self.project.assemblies[index].geometry_kind;
+                if previous_kind != draft.geometry_kind {
+                    for item in &mut self.project.takeoff_items {
+                        if item.assembly_id == Some(draft.id) {
+                            item.assembly_id = None;
+                            item.assembly_parameters.clear();
+                        }
+                    }
+                }
+                self.project.assemblies[index] = draft;
+            } else {
+                self.project.assemblies.push(draft);
+            }
+            self.project.touch();
+            self.status = "Takeoff assembly changes applied to the project.".to_owned();
+        }
+    }
+
+    fn show_assembly_formula_editor(
+        ui: &mut egui::Ui,
+        formula: &mut AssemblyFormula,
+        parameters: &[AssemblyParameter],
+        id: egui::Id,
+    ) {
+        let current_kind = match formula {
+            AssemblyFormula::Quantity => 0,
+            AssemblyFormula::Constant { .. } => 1,
+            AssemblyFormula::Parameter { .. } => 2,
+            AssemblyFormula::Add { .. } => 3,
+            AssemblyFormula::Subtract { .. } => 4,
+            AssemblyFormula::Multiply { .. } => 5,
+            AssemblyFormula::Divide { .. } => 6,
+        };
+        let mut selected_kind = current_kind;
+        ui.horizontal(|ui| {
+            ui.label("Formula");
+            egui::ComboBox::from_id_salt(id.with("formula_kind"))
+                .selected_text(match current_kind {
+                    0 => "Measured quantity",
+                    1 => "Constant",
+                    2 => "Input parameter",
+                    3 => "Add",
+                    4 => "Subtract",
+                    5 => "Multiply",
+                    _ => "Divide",
+                })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut selected_kind, 0, "Measured quantity");
+                    ui.selectable_value(&mut selected_kind, 1, "Constant");
+                    ui.add_enabled_ui(!parameters.is_empty(), |ui| {
+                        ui.selectable_value(&mut selected_kind, 2, "Input parameter");
+                    });
+                    ui.separator();
+                    ui.selectable_value(&mut selected_kind, 3, "Add");
+                    ui.selectable_value(&mut selected_kind, 4, "Subtract");
+                    ui.selectable_value(&mut selected_kind, 5, "Multiply");
+                    ui.selectable_value(&mut selected_kind, 6, "Divide");
+                });
+        });
+
+        if selected_kind != current_kind {
+            *formula = match selected_kind {
+                0 => AssemblyFormula::Quantity,
+                1 => AssemblyFormula::Constant { value: 1.0 },
+                2 => AssemblyFormula::Parameter {
+                    key: parameters
+                        .first()
+                        .map(|parameter| parameter.key.clone())
+                        .unwrap_or_default(),
+                },
+                3 => AssemblyFormula::Add {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Constant { value: 1.0 }),
+                },
+                4 => AssemblyFormula::Subtract {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Constant { value: 1.0 }),
+                },
+                5 => AssemblyFormula::Multiply {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Constant { value: 1.0 }),
+                },
+                _ => AssemblyFormula::Divide {
+                    left: Box::new(AssemblyFormula::Quantity),
+                    right: Box::new(AssemblyFormula::Constant { value: 1.0 }),
+                },
+            };
+        }
+
+        match formula {
+            AssemblyFormula::Quantity => {
+                ui.small("Uses the measured takeoff quantity.");
+            }
+            AssemblyFormula::Constant { value } => {
+                ui.horizontal(|ui| {
+                    ui.label("Value");
+                    ui.add(egui::DragValue::new(value).speed(0.01));
+                });
+            }
+            AssemblyFormula::Parameter { key } => {
+                let selected_label = parameters
+                    .iter()
+                    .find(|parameter| parameter.key == *key)
+                    .map(|parameter| parameter.label.as_str())
+                    .unwrap_or("Missing input");
+                egui::ComboBox::from_id_salt(id.with("parameter_key"))
+                    .selected_text(selected_label)
+                    .show_ui(ui, |ui| {
+                        for parameter in parameters {
+                            ui.selectable_value(
+                                key,
+                                parameter.key.clone(),
+                                format!("{} ({})", parameter.label, parameter.unit),
+                            );
+                        }
+                    });
+            }
+            AssemblyFormula::Add { left, right }
+            | AssemblyFormula::Subtract { left, right }
+            | AssemblyFormula::Multiply { left, right }
+            | AssemblyFormula::Divide { left, right } => {
+                ui.indent(id.with("formula_children"), |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Left");
+                        Self::show_assembly_formula_editor(
+                            ui,
+                            left,
+                            parameters,
+                            id.with("left"),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Right");
+                        Self::show_assembly_formula_editor(
+                            ui,
+                            right,
+                            parameters,
+                            id.with("right"),
+                        );
+                    });
+                });
+            }
+        }
     }
 
     fn show_properties_panel_contents(&mut self, ui: &mut egui::Ui) {

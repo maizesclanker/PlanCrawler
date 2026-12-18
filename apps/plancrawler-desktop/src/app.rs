@@ -4424,7 +4424,7 @@ impl PlanCrawlerApp {
 
         let mut open = self.show_assembly_editor;
         egui::Window::new("Takeoff Assembly Editor")
-            .id(egui::Id::new("takeoff_assembly_editor"))
+            .id(egui::Id::unique("takeoff_assembly_editor"))
             .open(&mut open)
             .default_width(900.0)
             .default_height(680.0)
@@ -4513,14 +4513,14 @@ impl PlanCrawlerApp {
 
                 let has_selection = self.assembly_editor_draft.is_some();
                 ui.add_enabled_ui(has_selection, |ui| {
-                    if ui.button("Duplicate").clicked() {
-                        if let Some(mut duplicate) = self.assembly_editor_draft.clone() {
-                            duplicate.id = Uuid::new_v4();
-                            duplicate.name = format!("{} Copy", duplicate.name);
-                            self.assembly_editor_selection = Some(duplicate.id);
-                            self.assembly_editor_draft = Some(duplicate);
-                            self.confirm_delete_assembly = false;
-                        }
+                    if ui.button("Duplicate").clicked()
+                        && let Some(mut duplicate) = self.assembly_editor_draft.clone()
+                    {
+                        duplicate.id = Uuid::new_v4();
+                        duplicate.name = format!("{} Copy", duplicate.name);
+                        self.assembly_editor_selection = Some(duplicate.id);
+                        self.assembly_editor_draft = Some(duplicate);
+                        self.confirm_delete_assembly = false;
                     }
                     if ui.button("Delete…").clicked() {
                         self.confirm_delete_assembly = true;
@@ -4696,9 +4696,8 @@ impl PlanCrawlerApp {
                             let component_count = draft.components.len();
                             let mut remove_component = None;
                             let mut move_component = None;
-                            for index in 0..component_count {
+                            for (index, component) in draft.components.iter_mut().enumerate() {
                                 ui.push_id(("assembly_component", index), |ui| {
-                                    let component = &mut draft.components[index];
                                     ui.group(|ui| {
                                         ui.horizontal(|ui| {
                                             ui.strong(format!("Component {}", index + 1));
@@ -4740,7 +4739,7 @@ impl PlanCrawlerApp {
                                             ui,
                                             &mut component.formula,
                                             &formula_parameters,
-                                            egui::Id::new(("assembly_formula", index)),
+                                            egui::Id::unique(("assembly_formula", index)),
                                         );
                                     });
                                 });

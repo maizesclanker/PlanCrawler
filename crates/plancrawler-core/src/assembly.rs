@@ -139,7 +139,7 @@ impl UnitDefinition {
             }
             "ft" | "foot" | "feet" | "'" | "lf" | "linearft" | "linearfoot" | "linearfeet"
             | "linealft" | "linealfoot" => Self::new(UnitDimension::length(1), 0.3048),
-            "in" | "inch" | "inches" | "\""=> Self::new(UnitDimension::length(1), 0.0254),
+            "in" | "inch" | "inches" | "\"" => Self::new(UnitDimension::length(1), 0.0254),
             "yd" | "yard" | "yards" => Self::new(UnitDimension::length(1), 0.9144),
 
             // Area: SI base is square metres.

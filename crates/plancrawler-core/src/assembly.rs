@@ -173,8 +173,8 @@ impl UnitDefinition {
             // Volume: SI base is cubic metres.
             "m3" | "cum" | "cubicmeter" | "cubicmeters" | "cubicmetre"
             | "cubicmetres" => Self::new(UnitDimension::length(3), 1.0),
-            "cm3" | "cu cm" => Self::new(UnitDimension::length(3), 0.000001),
-            "mm3" | "cu mm" => Self::new(UnitDimension::length(3), 0.000000001),
+            "cm3" | "cucm" => Self::new(UnitDimension::length(3), 0.000001),
+            "mm3" | "cumm" => Self::new(UnitDimension::length(3), 0.000000001),
             "ft3" | "cuft" | "cf" | "cubicfoot" | "cubicfeet" => {
                 Self::new(UnitDimension::length(3), 0.028316846592)
             }
@@ -189,6 +189,9 @@ impl UnitDefinition {
             }
             "gal" | "gallon" | "gallons" | "usgal" | "usgallon" | "usgallons" => {
                 Self::new(UnitDimension::length(3), 0.003785411784)
+            }
+            "floz" | "fluidounce" | "fluidounces" | "usfloz" => {
+                Self::new(UnitDimension::length(3), 0.0000295735295625)
             }
 
             // Mass: SI base is kilograms. "ton" is a US short ton.

@@ -1,6 +1,6 @@
 # PlanCrawler manual regression test plan
 
-_Latest fully verified baseline: 2026-12-17, source commit `90b1a180c4d027da86f027d1d6fb43888e92add8`. The assembly editor and live preview are in `8c780cca33da581b5bc0ecb6dc930f383efda5d9`; Rust, Windows, and Debian CI workflows are being checked separately.
+_Latest user-reported manual baseline: the user confirmed that the preceding Windows build was tested and working. The SI-backed unit-conversion source is now at `f92eba833652468a07490668bf460209aa1c6581`; it still requires its own Rust CI result and Windows package/manual regression.
 
 This checklist supplements CI and should be run against the latest Windows x64 package on the user's target machine. A Debian 13 package is also produced in CI, but the user currently tests primarily on Windows. CI cannot prove visual fidelity on real PDFs, native window-manager behavior, or every live egui interaction.
 

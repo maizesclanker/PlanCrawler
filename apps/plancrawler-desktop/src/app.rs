@@ -296,7 +296,10 @@ fn load_key_bindings(path: &Path) -> std::io::Result<HashMap<ShortcutAction, Opt
         Err(error) => return Err(error),
     };
 
-    for line in contents.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
+    for line in contents
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+    {
         let fields = line.split('\t').collect::<Vec<_>>();
         if fields.len() != 5 {
             continue;
@@ -1410,10 +1413,12 @@ impl PlanCrawlerApp {
             .unwrap_or((RecoverySettings::default(), None));
         let (key_bindings, key_bindings_error) = recovery_directory
             .as_ref()
-            .map(|directory| match load_key_bindings(&key_bindings_path(directory)) {
-                Ok(bindings) => (bindings, None),
-                Err(error) => (default_key_bindings(), Some(error.to_string())),
-            })
+            .map(
+                |directory| match load_key_bindings(&key_bindings_path(directory)) {
+                    Ok(bindings) => (bindings, None),
+                    Err(error) => (default_key_bindings(), Some(error.to_string())),
+                },
+            )
             .unwrap_or((default_key_bindings(), None));
         let mut app = Self {
             project: Project::new("Untitled Project"),
@@ -2035,10 +2040,8 @@ impl PlanCrawlerApp {
                                         self.key_binding_capture = Some(action);
                                     }
 
-                                    let assigned = self
-                                        .key_bindings
-                                        .get(&action)
-                                        .is_some_and(Option::is_some);
+                                    let assigned =
+                                        self.key_bindings.get(&action).is_some_and(Option::is_some);
                                     if assigned
                                         && self.key_binding_capture != Some(action)
                                         && ui.small_button("Clear").clicked()
@@ -8555,5 +8558,4 @@ mod tests {
         }
         assert_eq!(ShortcutAction::ALL.len(), 25);
     }
-
 }

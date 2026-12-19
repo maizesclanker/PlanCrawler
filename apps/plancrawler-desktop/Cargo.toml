@@ -15,6 +15,7 @@ image.workspace = true
 pdfium-render.workspace = true
 plancrawler-core = { path = "../../crates/plancrawler-core" }
 rfd.workspace = true
+rust_xlsxwriter.workspace = true
 uuid.workspace = true
 zpdf = { version = "=0.23.0", default-features = false }
 zpdf-svg-export = "=0.23.0"

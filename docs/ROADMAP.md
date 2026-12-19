@@ -72,18 +72,17 @@ The roadmap is directional; milestones will change as users test the application
 - [ ] Local model adapter and documented provider capability contract.
 - [ ] Human-verified evaluation set and regression metrics.
 
-## Recommended development sequence — reviewed 2026-12-17
+## Recommended development sequence — reviewed 2026-12-18
 
-1. **Field validation of the current drawing/takeoff foundation.** Use the latest Windows build on representative civil/site plans. Verify PDF visual fidelity and navigation, each OSNAP mode, Shift constraints, arc-only preview/committed geometry, scale alignment, and save/reopen. Capture reproducible failures before extending the geometry engine.
-2. **Strengthen takeoff assemblies.** The core formula engine, first six civil/site presets, per-item parameters, component schedules, CSV component rows, visual editor, dimensional checks, and initial SI-backed unit conversion are implemented. Next expand custom-unit workflows, add more construction-specific assemblies, and build a project-independent template library.
-3. **Bid-ready exports.** Expand CSV and add an Excel workbook with an estimate summary plus detailed measurement records, drawing/page references, units, waste-adjusted totals, uncalibrated-item warnings, and configurable metric/imperial presentation.
-4. **Geometry and input precision.** Preserve exact circular-arc parameters rather than relying only on tessellated display points if measurement-accuracy tests show a need; add numeric length/angle entry, offsets/parallel geometry, and dimension-aware snap constraints. Keep display zoom separate from measurement coordinates.
-5. **Scale-region workflow.** Add multiple named calibration zones per page and explicit region/scale carryover, with clear handling for measurements that cross region boundaries.
-6. **Plan-review productivity.** Add text search/selection, annotation layers and visibility, callouts/text/arrows/stamps, bookmarks/hyperlinks, and revision comparison.
-7. **AI-assisted workflows.** Add proposal review/edit/approval UI, image tiling, OCR/legend and symbol assistance, cross-sheet context, and a local provider adapter only after a human-verified evaluation set is established.
-8. **Release readiness.** Continue large-plan performance/fidelity testing, accessibility/keyboard workflows, security/privacy review, signed installers, and documented migration/recovery procedures.
-
-The current implementation already includes a vector-backed PDF viewport renderer, tile caching/spatial culling, initial path-based object snaps, and portable project bundles. Their remaining work is validation and targeted refinement, not initial implementation. See [the PDF renderer design](PDF_RENDERER_DESIGN.md) and [the manual regression plan](REGRESSION_TEST_PLAN.md).
+1. **Windows field validation.** Run the current package against representative civil/site PDFs. Confirm the new Excel workbook opens in Excel or LibreOffice, reconciles to the takeoff panel/CSV, includes correct drawing/page links, applies waste once, respects Metric/Imperial display, and clearly flags unscaled measurements. Also recheck drawing fidelity, OSNAP, arc geometry, and save/reopen.
+2. **Reusable assembly library.** Add import/export for project-independent templates while keeping copied definitions editable within each project. Include versioned template metadata and validation on import.
+3. **Expand civil/site assemblies.** Add curb/footing variants, aggregate excavation/backfill factors, erosion-control and traffic-control bid items, and additional construction-specific parameter/formula presets.
+4. **Estimate refinement.** Add configurable detailed CSV, optional unit-cost/extended-cost fields, estimate grouping, and export selection controls without creating a second quantity-calculation path.
+5. **Unit and input precision.** Extend custom unit definitions and derived units; add numeric length/angle entry, offsets/parallel geometry, and rounding/precision controls.
+6. **Scale-region workflow.** Add multiple named calibration zones per page and explicit region/scale carryover, with clear handling for measurements that cross region boundaries.
+7. **Plan-review productivity.** Add text search/selection, annotation layers and visibility, callouts/text/arrows/stamps, bookmarks/hyperlinks, and revision comparison.
+8. **AI-assisted workflows.** Add proposal review/edit/approval UI, image tiling, OCR/legend and symbol assistance, cross-sheet context, and a local provider adapter only after a human-verified evaluation set is established.
+9. **Release readiness.** Continue large-plan performance/fidelity testing, accessibility/keyboard workflows, security/privacy review, signed installers, and documented migration/recovery procedures.
 
 ## Production readiness — 1.0
 

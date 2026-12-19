@@ -152,7 +152,7 @@ The right panel groups measurements by takeoff item. Uncalibrated pages do not c
 
 ## Save and move a project
 
-Use **File → Save** or **File → Save As** to save a .plan file. The File menu also provides **Open project**, **Import PDF**, and **Export takeoff schedule (CSV)**. The Edit menu provides Undo, Redo, Cut, Copy, Paste, and Delete for selected PlanCrawler overlays. The file contains the project model and external PDF paths, including assigned takeoff assemblies and their parameter overrides. For a portable project folder that includes the referenced PDFs, use **File → Export portable bundle** and **File → Import portable bundle**. Missing PDF paths can also be repaired with **Relink PDF** in the Drawings panel.
+Use **File → Save** or **File → Save As** to save a .plan file. The File menu also provides **Open project**, **Import PDF**, **Export takeoff schedule (CSV)**, and **Export estimate workbook (Excel)**. The Edit menu provides Undo, Redo, Cut, Copy, Paste, and Delete for selected PlanCrawler overlays. The file contains the project model and external PDF paths, including assigned takeoff assemblies and their parameter overrides. For a portable project folder that includes the referenced PDFs, use **File → Export portable bundle** and **File → Import portable bundle**. Missing PDF paths can also be repaired with **Relink PDF** in the Drawings panel.
 
 
 ### Floating the Drawings panel

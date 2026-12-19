@@ -2,8 +2,18 @@ name: Build Windows Desktop
 
 on:
   push:
+    branches: [main]
     tags:
       - 'v*'
+    paths:
+      - 'apps/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain'
+      - 'rust-toolchain.toml'
+      - 'packaging/**'
+      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
 concurrency:

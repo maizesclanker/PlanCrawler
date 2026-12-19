@@ -48,7 +48,7 @@ The roadmap is directional; milestones will change as users test the application
 - [ ] Expand assembly coverage (curb variants, footings, granular excavation/backfill factors, erosion-control and traffic-control bid items) and add more formula operators/input types where required by validated use cases.
 - [x] CSV export includes base takeoff schedule rows and assigned assembly component quantities.
 - [ ] CSV export for detailed per-measurement takeoff data, drawing/page references, configurable grouping, and richer estimate fields.
-- [ ] Excel (.xlsx) workbook export with a bid summary sheet, detailed measurement sheet(s), drawing/page references, units, waste-adjusted totals, and unscaled-item warnings.
+- [x] Excel (.xlsx) estimate workbook export: Estimate Summary, per-measurement drawing/page detail, assembly component detail, and consolidated Materials Summary. Uses the active metric/imperial preference, waste-adjusted totals, and explicit unscaled-measurement warnings.
 - [ ] Export options for metric/imperial presentation, selected takeoff items, and drawing/page grouping.
 - [x] Portable project asset packaging and missing-file repair (validated project bundle import/export and PDF relinking).
 

@@ -4,6 +4,7 @@ mod app;
 mod panel_ui;
 mod pdf_snap;
 mod pdf_vector;
+mod xlsx_export;
 
 use app::PlanCrawlerApp;
 

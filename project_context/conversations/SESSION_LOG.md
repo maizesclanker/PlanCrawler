@@ -1,3 +1,17 @@
+## 2026-12-18 — Multi-sheet Excel estimate workbook
+
+- Continued after the prior Windows build had been reported working; the next feature implemented was a bid-oriented native Excel workbook export.
+- Added pinned `rust_xlsxwriter = 0.106.0`, the `xlsx_export` module, and **File → Export estimate workbook (Excel)…**. The existing CSV export is unchanged.
+- The workbook contains Estimate Summary, Measurements, Component Detail, and Materials Summary. Summary/component quantities use the project's canonical schedule and assembly evaluator; individual records use the same core geometry calculator with their own drawing/page scale and depth.
+- The Measurements sheet includes drawing title, source PDF name, page, geometry ID/type, note, timestamp, item waste, and scale status. Unscaled length/area/volume measurements are explicitly marked and left without a numeric quantity rather than assigning an assumed scale. Count measurements work without calibration.
+- Metric/Imperial presentation follows Preferences for supported base units. Assembly component units remain their declared output units unless they are supported SI length/area/volume units converted for imperial display.
+- Added tests for creating an XLSX container from a calibrated Area takeoff and from an unscaled Linear takeoff.
+- Source commits: workbook module `7a756c600e8d3f055eef78ca3d3a6b50bf0cac63`; workspace dependency `345a7c2ef2148598f6c9e57f597d36d12cfd9412`; desktop dependency `0541f239b60b24cb4bd2bd7410611e3e295909cd`; module registration `c7740f0f6623ade8b11b46d7ef59252b22810f2c`; File menu integration `a4f09c179a97283f3b4330009ec2dbc9af3a5190`; cleanup/import ordering `38260c6077c5fa762a88e3479e470762ab4b5a38` and `130137be1bfbcdeef753fd37cda2f6c164ccd994`; rustfmt revision `33cf935cf0c6e02ac301fd57640911addf95dfc8`.
+- Rust CI run [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) for source `33cf935cf0c6e02ac301fd57640911addf95dfc8` has passed formatting and all workspace tests; Clippy remains in progress. Windows packaging and manual Excel/LibreOffice review are not yet verified.
+- The user's previous successful Windows test predates this feature; do not imply the Excel exporter was manually exercised.
+- Updated README/Windows README, CHANGELOG, TAKEOFF_WORKFLOW, ROADMAP, REGRESSION_TEST_PLAN, CURRENT_STATE, BACKLOG, conversation index, and added this handoff note.
+- Next: confirm Clippy, arrange a Windows test build, and manually reconcile the four workbook tabs against the app's Takeoff panel and CSV export. After verification, prioritize project-independent assembly-template import/export and civil/site assembly expansion.
+
 ## 2026-12-18 — Unit conversion formatting follow-up
 
 - Rust CI run `50403095314` on source `2d3a42f` stopped at `cargo fmt --all --check`; workspace tests and Clippy were skipped. The formatter-only differences were applied in subsequent source commits `0871db0`, `b13d3bee`, and `f92eba8` (including the inch-symbol alias correction).

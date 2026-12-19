@@ -366,7 +366,7 @@ fn write_measurement_row(
 
     let (_, unit) = calculated_quantity
         .map(|quantity| display_takeoff_quantity(item.kind, quantity, imperial))
-        .unwrap_or_else(|| display_takeoff_quantity(item.kind, 0.0, imperial));
+        .unwrap_or(display_takeoff_quantity(item.kind, 0.0, imperial));
     let waste_adjusted = calculated_quantity.map(|quantity| {
         display_takeoff_quantity(
             item.kind,

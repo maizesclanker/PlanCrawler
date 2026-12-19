@@ -14,7 +14,7 @@
 - Formula dimensions now include mass. This supports Area × thickness → volume, Volume × lb/ft³ → mass, and Count × lb/ea → mass. `gal` means US liquid gallon and `ton` means US short ton.
 - `convert_units` uses `serde(default)` false, preserving legacy projects that predate conversion. Unknown/custom unit labels remain unconverted; conversion is never guessed from arbitrary text.
 - Added tests for unit round-trips, slab thickness in inches to cubic feet, count × unit-weight to short tons, volume × bulk density to short tons, fluid units, and legacy conversion-off behavior.
-- The user confirmed the preceding Windows build was tested and working. That confirmation predates the unit-conversion change and does not substitute for testing this new revision. Latest source commit: `f92eba833652468a07490668bf460209aa1c6581`; exact-revision Rust CI run [50403536435](https://github.com/maizesclanker/PlanCrawler/actions/runs/50403536435) is in progress, and a Windows package/manual regression is still pending.
+- The user confirmed the preceding Windows build was tested and working. That confirmation predates the unit-conversion change and does not substitute for testing this new revision. Latest unit-conversion source revision: `f60c90eac64f728455f6ccb6084c8f79c383c377`; Rust CI [50404090729](https://github.com/maizesclanker/PlanCrawler/actions/runs/50404090729) passed formatting, all workspace tests, and Clippy. The conversion feature still requires Windows package/manual regression.
 
 ## Latest implementation — dimension-aware takeoff assembly formulas (2026-12-18)
 

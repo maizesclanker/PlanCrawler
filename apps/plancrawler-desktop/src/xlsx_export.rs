@@ -1,4 +1,3 @@
-
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -257,7 +256,14 @@ fn write_measurement_detail(
     warning_format: &Format,
 ) -> Result<(), XlsxError> {
     let worksheet = workbook.add_worksheet().set_name("Measurements")?;
-    worksheet.merge_range(0, 0, 0, 13, "PlanCrawler — Measurement Detail", title_format)?;
+    worksheet.merge_range(
+        0,
+        0,
+        0,
+        13,
+        "PlanCrawler — Measurement Detail",
+        title_format,
+    )?;
     worksheet.merge_range(
         1,
         0,
@@ -301,8 +307,7 @@ fn write_measurement_detail(
     }
     worksheet.set_freeze_panes(header_row + 1, 2)?;
     for (column, width) in [
-        24.0, 13.0, 22.0, 24.0, 18.0, 38.0, 15.0, 16.0, 10.0, 13.0, 22.0, 42.0, 34.0,
-        23.0,
+        24.0, 13.0, 22.0, 24.0, 18.0, 38.0, 15.0, 16.0, 10.0, 13.0, 22.0, 42.0, 34.0, 23.0,
     ]
     .into_iter()
     .enumerate()
@@ -341,24 +346,26 @@ fn write_measurement_row(
 
     let calculated_quantity = if let Some(scale) = page_scale {
         Some(
-            compute_quantity(&measurement.geometry, scale, item.kind, item.depth_m)
-                .map_err(|error| {
+            compute_quantity(&measurement.geometry, scale, item.kind, item.depth_m).map_err(
+                |error| {
                     XlsxError::ParameterError(format!(
                         "Measurement {} could not be calculated: {error}",
                         measurement.id
                     ))
-                })?,
+                },
+            )?,
         )
     } else if item.kind == TakeoffKind::Count {
         let unit_scale = PageScale::new(1.0, 1.0).expect("unit scale is valid");
         Some(
-            compute_quantity(&measurement.geometry, unit_scale, item.kind, item.depth_m)
-                .map_err(|error| {
+            compute_quantity(&measurement.geometry, unit_scale, item.kind, item.depth_m).map_err(
+                |error| {
                     XlsxError::ParameterError(format!(
                         "Count measurement {} could not be calculated: {error}",
                         measurement.id
                     ))
-                })?,
+                },
+            )?,
         )
     } else {
         None
@@ -414,12 +421,7 @@ fn write_measurement_row(
         worksheet.write_string(row_index, 8, unit)?;
         worksheet.write_string(row_index, 10, "UNSCALED")?;
     }
-    worksheet.write_with_format(
-        row_index,
-        9,
-        item.waste_percent.max(0.0),
-        percent_format,
-    )?;
+    worksheet.write_with_format(row_index, 9, item.waste_percent.max(0.0), percent_format)?;
     worksheet.write_string(row_index, 11, scale_status)?;
     worksheet.write_string(row_index, 12, measurement.note.as_deref().unwrap_or(""))?;
     worksheet.write_string(row_index, 13, measurement.created_at.to_rfc3339())?;
@@ -442,7 +444,14 @@ fn write_component_detail(
     warning_format: &Format,
 ) -> Result<(), XlsxError> {
     let worksheet = workbook.add_worksheet().set_name("Component Detail")?;
-    worksheet.merge_range(0, 0, 0, 8, "PlanCrawler — Assembly Component Detail", title_format)?;
+    worksheet.merge_range(
+        0,
+        0,
+        0,
+        8,
+        "PlanCrawler — Assembly Component Detail",
+        title_format,
+    )?;
     let header_row = 2;
     write_headers(worksheet, header_row, COMPONENT_HEADERS, header_format)?;
 
@@ -508,7 +517,14 @@ fn write_material_summary(
     warning_format: &Format,
 ) -> Result<(), XlsxError> {
     let worksheet = workbook.add_worksheet().set_name("Materials Summary")?;
-    worksheet.merge_range(0, 0, 0, 5, "PlanCrawler — Consolidated Materials", title_format)?;
+    worksheet.merge_range(
+        0,
+        0,
+        0,
+        5,
+        "PlanCrawler — Consolidated Materials",
+        title_format,
+    )?;
     worksheet.merge_range(
         1,
         0,
@@ -533,7 +549,8 @@ fn write_material_summary(
 
     let mut row_index = header_row + 1;
     for ((component, source_unit), total) in totals {
-        let (quantity, unit) = display_component_quantity(total.base_quantity, &source_unit, imperial);
+        let (quantity, unit) =
+            display_component_quantity(total.base_quantity, &source_unit, imperial);
         let (waste_quantity, _) =
             display_component_quantity(total.waste_adjusted_quantity, &source_unit, imperial);
         worksheet.write_string(row_index, 0, component)?;
@@ -543,7 +560,12 @@ fn write_material_summary(
         worksheet.write_number(row_index, 4, total.takeoff_items.len() as f64)?;
         worksheet.write_number(row_index, 5, total.unscaled_count as f64)?;
         if total.unscaled_count > 0 {
-            worksheet.write_with_format(row_index, 5, total.unscaled_count as f64, warning_format)?;
+            worksheet.write_with_format(
+                row_index,
+                5,
+                total.unscaled_count as f64,
+                warning_format,
+            )?;
         }
         row_index += 1;
     }
@@ -552,10 +574,7 @@ fn write_material_summary(
         worksheet.autofilter(header_row, 0, row_index - 1, 5)?;
     }
     worksheet.set_freeze_panes(header_row + 1, 0)?;
-    for (column, width) in [30.0, 12.0, 19.0, 24.0, 26.0, 24.0]
-        .into_iter()
-        .enumerate()
-    {
+    for (column, width) in [30.0, 12.0, 19.0, 24.0, 26.0, 24.0].into_iter().enumerate() {
         worksheet.set_column_width(column as u16, width)?;
     }
     Ok(())
@@ -573,11 +592,7 @@ fn write_headers(
     Ok(())
 }
 
-fn display_takeoff_quantity(
-    kind: TakeoffKind,
-    quantity: f64,
-    imperial: bool,
-) -> (f64, String) {
+fn display_takeoff_quantity(kind: TakeoffKind, quantity: f64, imperial: bool) -> (f64, String) {
     if !imperial {
         return (quantity, kind.unit_label().to_owned());
     }
@@ -589,11 +604,7 @@ fn display_takeoff_quantity(
     }
 }
 
-fn display_component_quantity(
-    quantity: f64,
-    unit: &str,
-    imperial: bool,
-) -> (f64, String) {
+fn display_component_quantity(quantity: f64, unit: &str, imperial: bool) -> (f64, String) {
     if !imperial {
         return (quantity, unit.to_owned());
     }
@@ -635,7 +646,8 @@ mod tests {
         let mut drawing = plancrawler_core::Drawing::new("C-101".into(), "C-101.pdf".into(), 1);
         drawing.page_mut(0).unwrap().scale = Some(PageScale::new(1.0, 1.0).unwrap());
         let drawing_id = project.add_drawing(drawing);
-        let item_id = project.add_takeoff_item(TakeoffItem::new("Concrete paving", TakeoffKind::Area));
+        let item_id =
+            project.add_takeoff_item(TakeoffItem::new("Concrete paving", TakeoffKind::Area));
         project.add_measurement(Measurement::new(
             drawing_id,
             0,
@@ -666,7 +678,8 @@ mod tests {
             "C-102.pdf".into(),
             1,
         ));
-        let item_id = project.add_takeoff_item(TakeoffItem::new("Unscaled pipe", TakeoffKind::Linear));
+        let item_id =
+            project.add_takeoff_item(TakeoffItem::new("Unscaled pipe", TakeoffKind::Linear));
         project.add_measurement(Measurement::new(
             drawing_id,
             0,

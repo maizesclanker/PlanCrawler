@@ -1,3 +1,10 @@
+## 2026-12-18 — Windows package job status
+
+- Confirmed Rust CI [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) passed formatting, workspace tests, and Clippy for the workbook source.
+- The workflow-trigger update commit `e14f090c4aaeae680fc87404229c9054994a4b05` passed a fresh Rust CI run [50419375312](https://github.com/maizesclanker/PlanCrawler/actions/runs/50419375312).
+- Windows x64 packaging run [50419375325](https://github.com/maizesclanker/PlanCrawler/actions/runs/50419375325) is still at **Build desktop application**; PDFium download, portable ZIP assembly, and artifact upload have not completed. No Windows artifact is available yet.
+- Do not mark the workbook as manually verified. The next gate is to open the Windows package, export a representative project, and reconcile its four sheets against the app and CSV.
+
 ## 2026-12-18 — Excel workbook Rust CI and Windows packaging trigger
 
 - Confirmed Rust CI run [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) completed successfully on workbook source `33cf935cf0c6e02ac301fd57640911addf95dfc8`: formatting, all workspace tests, and Clippy passed.

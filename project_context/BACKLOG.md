@@ -4,7 +4,7 @@
 
 - Added native .xlsx export to the File menu with Estimate Summary, per-measurement drawing/page detail, Assembly Component Detail, and consolidated Materials Summary sheets. Existing CSV export remains unchanged.
 - Workbook quantities come from the core project schedule and assembly evaluator; per-measurement quantities use the core geometry calculator. Metric/Imperial display follows Preferences. Unscaled geometry is explicitly flagged and never assigned a guessed quantity.
-- Rust CI on workbook source 33cf935cf0c6e02ac301fd57640911addf95dfc8 [run 50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) has passed formatting and workspace tests; Clippy is the remaining step. Windows packaging and manual Excel verification are not yet complete.
+- Rust CI on workbook source 33cf935cf0c6e02ac301fd57640911addf95dfc8 [run 50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) passed formatting, workspace tests, and Clippy. A latest-main Windows x64 package run [50419375325](https://github.com/maizesclanker/PlanCrawler/actions/runs/50419375325) is underway; manual Excel verification is not yet complete.
 
 ## Verified milestone — SI-backed assembly unit conversion (2026-12-18)
 

@@ -327,7 +327,6 @@ fn write_measurement_row(
     let drawing = drawings.get(&measurement.drawing_id).copied();
     let item = items.get(&measurement.takeoff_item_id).copied();
     let (Some(drawing), Some(item)) = (drawing, item) else {
-        worksheet.write_string(row_index, 11, "INVALID PROJECT REFERENCE")?;
         worksheet.write_with_format(row_index, 11, "INVALID PROJECT REFERENCE", warning_format)?;
         return Ok(());
     };
@@ -365,7 +364,7 @@ fn write_measurement_row(
         None
     };
 
-    let (quantity_display, unit) = calculated_quantity
+    let (_, unit) = calculated_quantity
         .map(|quantity| display_takeoff_quantity(item.kind, quantity, imperial))
         .unwrap_or_else(|| display_takeoff_quantity(item.kind, 0.0, imperial));
     let waste_adjusted = calculated_quantity.map(|quantity| {
@@ -627,7 +626,7 @@ fn geometry_label(geometry: &MeasurementGeometry) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plancrawler_core::{Drawing, Measurement, Point2D, TakeoffItem};
+    use plancrawler_core::{Measurement, Point2D, TakeoffItem};
     use std::fs;
 
     #[test]

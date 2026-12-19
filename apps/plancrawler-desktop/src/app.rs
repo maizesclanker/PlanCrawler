@@ -19,6 +19,7 @@ use plancrawler_core::{
     save_project, save_recovery_settings, save_recovery_snapshot,
 };
 use uuid::Uuid;
+use crate::xlsx_export::export_estimate_workbook;
 
 use crate::{
     panel_ui::{dock_button, float_button, redock_tab, reorder_tab, tab_button},
@@ -2208,6 +2209,29 @@ impl PlanCrawlerApp {
         }
     }
 
+    fn export_takeoff_xlsx_dialog(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("takeoff-estimate.xlsx")
+            .add_filter("Excel workbooks", &["xlsx"])
+            .save_file()
+        else {
+            return;
+        };
+
+        match export_estimate_workbook(
+            &self.project,
+            self.unit_system == UnitSystem::Imperial,
+            &path,
+        ) {
+            Ok(()) => {
+                self.status = format!("Estimate workbook exported to {}.", path.display());
+            }
+            Err(error) => {
+                self.status = format!("Could not export estimate workbook: {error}");
+            }
+        }
+    }
+
     fn import_pdf_dialog(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("PDF documents", &["pdf"])
@@ -4223,6 +4247,10 @@ impl PlanCrawlerApp {
                     }
                     if ui.button("Export takeoff schedule (CSV)…").clicked() {
                         self.export_takeoff_csv_dialog();
+                        ui.close();
+                    }
+                    if ui.button("Export estimate workbook (Excel)…").clicked() {
+                        self.export_takeoff_xlsx_dialog();
                         ui.close();
                     }
                 });

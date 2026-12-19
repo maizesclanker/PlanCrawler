@@ -150,6 +150,17 @@ Changes apply immediately to the selected object, are stored in the project, and
 
 The right panel groups measurements by takeoff item. Uncalibrated pages do not contribute physical quantities; calibrate them before relying on linear, area, or volume schedules. Count markers do not require scale calibration. Review every overlay and compare representative dimensions to known plan dimensions.
 
+## Export an estimate workbook
+
+Choose **File → Export estimate workbook (Excel)…** and select a destination `.xlsx` file. The workbook contains four sheets:
+
+- **Estimate Summary** — one row per takeoff item with base quantity, item waste, waste-adjusted quantity, measurement count, unscaled count, and assigned assembly.
+- **Measurements** — one row per recorded measurement with takeoff item, drawing title, source PDF filename, page number/title, measurement ID, geometry type, quantity, waste, note, and creation timestamp. Unscaled length/area/volume measurements are explicitly marked and their quantity is left blank rather than estimated.
+- **Component Detail** — each assigned assembly component with its declared output unit, component waste, base quantity, waste-adjusted quantity, and contributing measurement/unscaled counts.
+- **Materials Summary** — component totals grouped by component name and output unit across takeoff items.
+
+The workbook uses the current Metric/Imperial quantity preference for supported base units. Assembly components retain their declared output unit unless they use a supported SI length, area, or volume label that is converted for imperial display. Formula calculation remains in the core schedule/assembly engine, so the workbook and CSV export use the same project quantities. Review all unscaled warnings before using the file for a bid.
+
 ## Save and move a project
 
 Use **File → Save** or **File → Save As** to save a .plan file. The File menu also provides **Open project**, **Import PDF**, **Export takeoff schedule (CSV)**, and **Export estimate workbook (Excel)**. The Edit menu provides Undo, Redo, Cut, Copy, Paste, and Delete for selected PlanCrawler overlays. The file contains the project model and external PDF paths, including assigned takeoff assemblies and their parameter overrides. For a portable project folder that includes the referenced PDFs, use **File → Export portable bundle** and **File → Import portable bundle**. Missing PDF paths can also be repaired with **Relink PDF** in the Drawings panel.

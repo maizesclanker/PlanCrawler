@@ -28,7 +28,7 @@ Do not move pdfium.dll out of the application folder. It is the native PDF rende
 
 ## Current limitations
 
-This is an MVP test build, not a finished commercial takeoff system. Excel export, revision comparison, multi-zone calibration, and the AI proposal review UI are still planned.
+This is an MVP test build, not a finished commercial takeoff system. The new Excel workbook export still needs Windows-package verification and hands-on review. Revision comparison, multi-zone calibration, and the AI proposal review UI remain planned.
 
 The project stores paths to original PDF files rather than embedding the PDFs. Keep source drawings accessible when reopening a saved project.
 

@@ -42,7 +42,7 @@ Added two exporter tests:
 
 ## Verification status
 
-Rust CI run [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) targets exporter source `33cf935cf0c6e02ac301fd57640911addf95dfc8`. Formatting and all workspace tests passed. Clippy was the remaining step at the time this summary was written.
+Rust CI run [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) targets exporter source `33cf935cf0c6e02ac301fd57640911addf95dfc8` and passed formatting, all workspace tests, and Clippy. After making the Windows package workflow run on relevant `main` changes, latest-main Windows x64 run [50419375325](https://github.com/maizesclanker/PlanCrawler/actions/runs/50419375325) was queued/in progress.
 
 A Windows test package has not yet been confirmed for this revision, and the user has not manually opened/reconciled the new workbook in Excel or LibreOffice. The prior user report that the application worked applies to an earlier build and must not be treated as manual verification of this feature.
 

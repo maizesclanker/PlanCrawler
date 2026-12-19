@@ -1,10 +1,16 @@
 # Project backlog and next steps
 
-## Latest implementation — SI-backed assembly unit conversion (2026-12-18)
+## Latest implementation — Excel estimate workbook (2026-12-18)
 
-- Added conversion between recognized parameter/output units and SI values, including mass/density/count dimensions. New and built-in assemblies enable conversion by default; older saved definitions remain compatible until the option is enabled.
-- The user reports that the preceding Windows build was tested and working. This conversion milestone itself still needs exact-revision Rust CI run [50403536435](https://github.com/maizesclanker/PlanCrawler/actions/runs/50403536435) and a Windows test package/manual regression.
-- Next: complete verification, then implement the bid-ready Excel workbook, expand construction assemblies, and add shared assembly-template import/export.
+- Added native .xlsx export to the File menu with Estimate Summary, per-measurement drawing/page detail, Assembly Component Detail, and consolidated Materials Summary sheets. Existing CSV export remains unchanged.
+- Workbook quantities come from the core project schedule and assembly evaluator; per-measurement quantities use the core geometry calculator. Metric/Imperial display follows Preferences. Unscaled geometry is explicitly flagged and never assigned a guessed quantity.
+- Rust CI on workbook source 33cf935cf0c6e02ac301fd57640911addf95dfc8 [run 50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) has passed formatting and workspace tests; Clippy is the remaining step. Windows packaging and manual Excel verification are not yet complete.
+
+## Verified milestone — SI-backed assembly unit conversion (2026-12-18)
+
+- Added recognized metric/US customary and construction unit conversions, mass/density/count dimensions, and legacy-compatible conversion settings.
+- Rust CI passed formatting, all workspace tests, and Clippy on source f60c90eac64f728455f6ccb6084c8f79c383c377 [run 50404090729](https://github.com/maizesclanker/PlanCrawler/actions/runs/50404090729).
+- Windows package/manual regression for unit conversion remains part of the next hands-on verification gate.
 
 ## Latest implementation — dimensional formula validation (2026-12-18)
 
@@ -15,19 +21,19 @@
 ## Latest implementation — editable keyboard shortcuts (2026-12-18)
 
 - Added Preferences keyboard-shortcut editing, per-user persistence, clear/reassign/reset actions, and optional Dimension binding. Escape cancels the active command and switches to Pan/Selection by default.
-- Rust CI passed on `f9a531c` (105 tests, formatting and Clippy).
+- Rust CI passed on f9a531c (105 tests, formatting and Clippy).
 
 This is a prioritized working list. The canonical roadmap remains [docs/ROADMAP.md](../docs/ROADMAP.md); update both when priorities or status change.
 
 ## Active priorities — 2026-12-18
 
-1. **Verify the unit-conversion revision.** Run Rust formatting, workspace tests, and Clippy on the exact source commit; produce a Windows test package and exercise conversions, waste, save/reopen, and legacy assembly behavior.
-2. **Bid-ready Excel export.** Create an estimate summary, detailed measurement sheets, and consolidated material summary with drawing/page references, units, waste-adjusted quantities, and uncalibrated warnings.
-3. **Expand construction assemblies.** Add footing/curb variants and relevant civil/site items including erosion control and traffic control.
-4. **Reusable assembly library.** Add import/export for project-independent templates while preserving project-local copies and overrides.
-5. **Extend unit semantics.** Add custom unit definitions, additional estimating units, and precision/rounding tests.
-6. **Precision and scale.** Numeric length/angle entry, offsets, analytic arcs if warranted, and multiple named calibration zones.
-7. **Plan review/AI/release.** Annotation layers, revision comparison, OCR/symbol assist, human-approved AI proposals, large-plan profiling, accessibility, and privacy review.
+1. **Finish workbook verification.** Confirm Clippy on the exact source, produce a Windows test package, and inspect the workbook in Excel/LibreOffice. Reconcile against the takeoff panel and CSV using calibrated, unscaled, assembly, waste, and Metric/Imperial examples.
+2. **Reusable assembly library.** Add import/export for project-independent templates while preserving project-local copies, per-item overrides, and unit definitions.
+3. **Expand construction assemblies.** Add curb/footing variants, granular excavation/backfill factors, erosion-control and traffic-control bid items, and other validated civil/site presets.
+4. **Estimate refinement.** Add detailed CSV controls, optional unit-cost/extended-cost columns, estimate grouping, and export selection without introducing a second quantity calculation path.
+5. **Extend unit semantics.** Add custom unit definitions and more derived estimating units, plus precision/rounding tests.
+6. **Precision and scale.** Numeric length/angle entry, offsets, analytic arcs if needed, and multiple named calibration zones.
+7. **Plan review/AI/release.** Annotation layers, revision comparison, OCR/symbol assist, human-approved AI proposals, large-plan profiling, accessibility, privacy, installers, and release hardening.
 
 ## Active priorities — 2026-12-17
 

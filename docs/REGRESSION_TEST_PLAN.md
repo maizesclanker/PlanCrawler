@@ -1,6 +1,6 @@
 # PlanCrawler manual regression test plan
 
-_Latest user-reported manual baseline: the user confirmed that the pre-conversion Windows build was tested and working. SI-backed unit conversion passed Rust CI (format, workspace tests, Clippy) on source `f60c90eac64f728455f6ccb6084c8f79c383c377`. The Excel workbook source is `33cf935cf0c6e02ac301fd57640911addf95dfc8`; its Rust CI is still running and Windows package/manual regression has not been completed.
+_Latest user-reported manual baseline: the user confirmed that the pre-conversion Windows build was tested and working. SI-backed unit conversion passed Rust CI (format, workspace tests, Clippy) on source `f60c90eac64f728455f6ccb6084c8f79c383c377`. The Excel workbook source is `33cf935cf0c6e02ac301fd57640911addf95dfc8`; Rust CI [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) passed formatting, workspace tests, and Clippy. Latest-main Windows package run [50419375325](https://github.com/maizesclanker/PlanCrawler/actions/runs/50419375325) is underway; manual workbook regression has not been completed.
 
 This checklist supplements CI and should be run against the latest Windows x64 package on the user's target machine. A Debian 13 package is also produced in CI, but the user currently tests primarily on Windows. CI cannot prove visual fidelity on real PDFs, native window-manager behavior, or every live egui interaction.
 

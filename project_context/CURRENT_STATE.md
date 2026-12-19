@@ -1,3 +1,11 @@
+## Latest implementation — multi-sheet Excel estimate workbook (2026-12-18)
+
+- Added `apps/plancrawler-desktop/src/xlsx_export.rs` and a pinned `rust_xlsxwriter = 0.106.0` dependency. The File menu now offers **Export estimate workbook (Excel)…** while keeping CSV export unchanged.
+- Workbook sheets: Estimate Summary (per-item base/waste-adjusted quantity, units, measurement and unscaled counts, assembly); Measurements (one row per measurement with drawing/PDF/page, ID, geometry, quantity, waste, note, timestamp); Component Detail (assembly component rows and component waste); Materials Summary (totals grouped by component name and output unit).
+- Export uses `Project::schedule()` and `Project::assembly_schedule()` for rollups. Individual measurement rows use the same core `compute_quantity()` with the same page scale/depth. Quantity presentation follows the active Metric/Imperial preference. Unscaled length/area/volume measurements are shown as UNSCALED, excluded from calibrated totals, and never assigned a guessed quantity.
+- Added workbook generation tests for a calibrated area takeoff and an unscaled linear takeoff; both confirm that an XLSX container is created. Exact-source Rust CI run [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) for `33cf935cf0c6e02ac301fd57640911addf95dfc8` is still in progress; it has passed formatting and is running workspace tests. Clippy, Windows package build, and manual Windows/Excel review remain pending.
+- The user-confirmed working Windows build predates the workbook change. Do not report the workbook feature as manually tested until the latest Windows package has been exercised.
+
 ## Latest implementation — SI-backed assembly unit conversion (2026-12-18)
 
 - Added public `UnitDefinition` and `UnitDimension` types to `plancrawler-core`, with conversion factors to SI base units and reverse conversion for outputs.

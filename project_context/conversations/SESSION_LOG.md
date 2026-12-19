@@ -1,3 +1,11 @@
+## 2026-12-18 — Excel workbook Rust CI and Windows packaging trigger
+
+- Confirmed Rust CI run [50418647670](https://github.com/maizesclanker/PlanCrawler/actions/runs/50418647670) completed successfully on workbook source `33cf935cf0c6e02ac301fd57640911addf95dfc8`: formatting, all workspace tests, and Clippy passed.
+- The Windows build workflow previously ran only on `v*` tags or manual dispatch. Added a filtered `main` branch push trigger for application/core/dependency/packaging and workflow changes so test packages are produced automatically for relevant development updates.
+- Triggered latest-main Windows x64 packaging run [50419375325](https://github.com/maizesclanker/PlanCrawler/actions/runs/50419375325) on workflow commit `e14f090c4aaeae680fc87404229c9054994a4b05`; a fresh Rust CI run [50419375312](https://github.com/maizesclanker/PlanCrawler/actions/runs/50419375312) also started because the CI workflow watches `.github/workflows/**`.
+- No Windows artifact/manual test result is confirmed yet. Once the Windows run completes, inspect artifact availability and ask the user to open the generated build and review the Excel workbook on their machine.
+- Next feature priority after Windows validation: project-independent assembly template import/export, then additional civil/site assemblies.
+
 ## 2026-12-18 — Multi-sheet Excel estimate workbook
 
 - Continued after the prior Windows build had been reported working; the next feature implemented was a bid-oriented native Excel workbook export.

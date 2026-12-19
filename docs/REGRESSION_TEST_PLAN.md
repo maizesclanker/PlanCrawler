@@ -1,6 +1,6 @@
 # PlanCrawler manual regression test plan
 
-_Latest user-reported manual baseline: the user confirmed that the preceding Windows build was tested and working. The SI-backed unit-conversion source is now at `f92eba833652468a07490668bf460209aa1c6581`; it still requires its own Rust CI result and Windows package/manual regression.
+_Latest user-reported manual baseline: the user confirmed that the pre-conversion Windows build was tested and working. SI-backed unit conversion passed Rust CI (format, workspace tests, Clippy) on source `f60c90eac64f728455f6ccb6084c8f79c383c377`. The Excel workbook source is `33cf935cf0c6e02ac301fd57640911addf95dfc8`; its Rust CI is still running and Windows package/manual regression has not been completed.
 
 This checklist supplements CI and should be run against the latest Windows x64 package on the user's target machine. A Debian 13 package is also produced in CI, but the user currently tests primarily on Windows. CI cannot prove visual fidelity on real PDFs, native window-manager behavior, or every live egui interaction.
 
@@ -126,6 +126,22 @@ Test breakdown from the Rust CI log: 4 AI tests, 16 core tests, and 20 desktop t
 - [ ] Verify Volume × lb/ft³ and Count × lb/ea produce the correct short-ton and mass totals. Verify density units such as kg/m³ and g/cm³ are dimensionally recognized.
 - [ ] Disable conversion on a legacy assembly and verify the prior numeric behavior is preserved; enable conversion and verify the same definition uses declared input/output units after save/reopen.
 - [ ] Verify component waste is applied after output conversion and matches a hand calculation.
+
+### Excel estimate workbook export
+
+- [ ] Verify **File → Export estimate workbook (Excel)…** opens a save dialog with an .xlsx filename/filter and updates the status line on success/failure.
+- [ ] Open the exported workbook in Microsoft Excel and/or LibreOffice Calc; verify it opens without repair warnings and contains Estimate Summary, Measurements, Component Detail, and Materials Summary sheets.
+- [ ] Reconcile the Estimate Summary quantities, units, item waste percentages, waste-adjusted totals, measurement counts, unscaled counts, and assembly names against the takeoff panel and CSV export.
+- [ ] Verify the Measurements sheet has one row per recorded measurement and contains the takeoff item, drawing title, PDF filename, page number/title, measurement ID, geometry type, quantity/unit, waste, note, and timestamp.
+- [ ] Verify a calibrated Linear, Area, Perimeter, and Volume measurement is calculated from the same page scale and depth used by the project schedule. Compare against a hand calculation.
+- [ ] Remove page calibration from a length/area/volume drawing; verify the detailed row says UNSCALED, leaves quantity blank, the summary increments the unscaled count, and the note warns that it is excluded from calibrated totals. Confirm Count measurements remain countable without calibration.
+- [ ] Assign a takeoff assembly and verify the Component Detail sheet contains each component with its declared unit, component waste, base quantity, waste-adjusted quantity, and source counts.
+- [ ] Verify Materials Summary groups rows by component name and declared output unit across takeoff items, and totals base/waste-adjusted amounts without combining unlike units.
+- [ ] Verify waste is applied once at the correct level: item waste to base takeoff rows, component waste to assembly components. Compare the materials rollup to component detail.
+- [ ] Switch Preferences between Imperial and Metric and export both workbooks; verify supported base units change display and component units remain correct.
+- [ ] Export a project with no assemblies and a project with no measurements; verify all four sheets still exist with their headers and no invalid/placeholder quantity totals.
+- [ ] Export a project with a legacy assembly definition, custom unit labels, and a converted assembly; verify all displayed output units and quantities match the project schedule without implicit conversion of unknown labels.
+- [ ] Verify worksheet header filters, frozen header rows/columns, number formatting, and warning visibility on a long drawing set.
 
 ### Measurement and scale
 
